@@ -30,8 +30,7 @@ final class MaterialName {
 	String singular;
 	String plural;
 	int gender = 0;
-	private final Material id;
-	final HashMap<NonNullPair<Short, Short>, NonNullPair<String, String>> names = new HashMap<>();
+	Material id;
 	
 	public MaterialName(final Material id, final String singular, final String plural, final int gender) {
 		this.id = id;
@@ -40,30 +39,12 @@ final class MaterialName {
 		this.gender = gender;
 	}
 	
-	public String toString(final short dataMin, final short dataMax, final boolean p) {
-//		if (names == null)
-//			return p ? plural : singular;
-		@SuppressWarnings("null")
-		NonNullPair<String, String> s = names.get(new NonNullPair<>(Short.valueOf(dataMin), Short.valueOf(dataMax)));
-		if (s != null)
-			return p ? s.getSecond() : s.getFirst();
-		if (dataMin == -1 && dataMax == -1 || dataMin == 0 && dataMax == 0)
-			return p ? plural : singular;
-		s = names.get(new NonNullPair<>((short) -1, (short) -1));
-		if (s != null)
-			return p ? s.getSecond() : s.getFirst();
+	public String toString(boolean p) {
 		return p ? plural : singular;
 	}
 	
-	public String getDebugName(final short dataMin, final short dataMax, final boolean p) {
-//		if (names == null)
-//			return p ? plural : singular;
-		@SuppressWarnings("null")
-		final NonNullPair<String, String> s = names.get(new NonNullPair<>(Short.valueOf(dataMin), Short.valueOf(dataMax)));
-		if (s != null)
-			return p ? s.getSecond() : s.getFirst();
-		if (dataMin == -1 && dataMax == -1 || dataMin == 0 && dataMax == 0)
-			return p ? plural : singular;
-		return (p ? plural : singular) + ":" + (dataMin == -1 ? 0 : dataMin) + (dataMin == dataMax ? "" : "-" + (dataMax == -1 ? (id <= Skript.MAXBLOCKID ? 15 : Short.MAX_VALUE) : dataMax));
+	public String getDebugName(boolean p) {
+		// TODO more useful debug name wouldn't hurt
+		return p ? plural : singular;
 	}
 }
