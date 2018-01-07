@@ -44,7 +44,7 @@ public class ExprCmdCooldown extends SimpleExpression<Timespan> {
 
     static {
         Skript.registerExpression(ExprCmdCooldown.class, Timespan.class, ExpressionType.SIMPLE,
-                "[the] cooldown [(of [the] command)]");
+                "[the] cooldown [((of|for) [the] [current] command)]");
     }
 
     @Nullable
