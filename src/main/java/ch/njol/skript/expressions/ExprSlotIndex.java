@@ -53,15 +53,14 @@ public class ExprSlotIndex extends SimplePropertyExpression<Slot, Integer> {
 		
 		return 0; // Slot does not have index. At all
 	}
-	
-	@Override
-	public Class<? extends Integer> getReturnType() {
-		return Integer.class;
-	}
 
 	@Override
 	protected String getPropertyName() {
 		return "slot";
 	}
 	
+	@Override
+	public Class<? extends Integer> getReturnType() {
+		return Integer.class;
+	}
 }
