@@ -8,6 +8,7 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.ExceptionUtils;
 import ch.njol.skript.util.FileUtils;
 import ch.njol.skript.util.Task;
+import ch.njol.skript.util.Utils;
 import ch.njol.skript.util.Version;
 import ch.njol.util.NotifyingReference;
 import org.jetbrains.annotations.Nullable;
@@ -23,9 +24,8 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
-import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -108,7 +108,7 @@ public class FlatFileStorage extends VariablesStorage {
 	/**
 	 * Create a new CSV storage of the given name.
 	 *
-	 * @param type the database type i.e. CSV.
+	 * @param type the databse type i.e. CSV.
 	 */
 	FlatFileStorage(String type) {
 		super(type);
@@ -120,6 +120,7 @@ public class FlatFileStorage extends VariablesStorage {
 	 * Doesn't lock the connection, as required by
 	 * {@link Variables#variableLoaded(String, Object, VariablesStorage)}.
 	 */
+	@SuppressWarnings("deprecation")
 	@Override
 	protected boolean load_i(SectionNode sectionNode) {
 		SkriptLogger.setNode(null);
@@ -170,7 +171,7 @@ public class FlatFileStorage extends VariablesStorage {
 					// Invalid CSV line
 
 					Skript.error("invalid amount of commas in line " + lineNum + " ('" + line + "')");
-					if (!invalid.isEmpty())
+					if (invalid.length() != 0)
 						invalid.append(", ");
 
 					invalid.append(split == null ? "<unknown>" : split[0]);
@@ -184,7 +185,6 @@ public class FlatFileStorage extends VariablesStorage {
 					Object deserializedValue;
 					if (update2_1) {
 						// Use old deserialization if variables come from old Skript version
-						// noinspection removal
 						deserializedValue = Classes.deserialize(split[1], split[2]);
 					} else {
 						deserializedValue = Classes.deserialize(split[1], decode(split[2]));
@@ -192,7 +192,7 @@ public class FlatFileStorage extends VariablesStorage {
 
 					if (deserializedValue == null) {
 						// Couldn't deserialize variable
-						if (!invalid.isEmpty())
+						if (invalid.length() != 0)
 							invalid.append(", ");
 
 						invalid.append(split[0]);
@@ -213,7 +213,7 @@ public class FlatFileStorage extends VariablesStorage {
 			if (unsuccessfulVariableCount > 0) {
 				Skript.error(unsuccessfulVariableCount + " variable" + (unsuccessfulVariableCount == 1 ? "" : "s") +
 						" could not be loaded!");
-				Skript.error("Affected variables: " + invalid);
+				Skript.error("Affected variables: " + invalid.toString());
 			}
 
 			if (ioException != null) {
@@ -321,7 +321,7 @@ public class FlatFileStorage extends VariablesStorage {
 	}
 
 	@Override
-	protected boolean save(String name, @Nullable String type, byte @Nullable [] value) {
+	protected boolean save(String name, @Nullable String type, @Nullable byte[] value) {
 		synchronized (connectionLock) {
 			synchronized (changesWriter) {
 				if (!loaded && type == null) {
@@ -401,13 +401,13 @@ public class FlatFileStorage extends VariablesStorage {
 					//  the data in the actual file may be partially lost)
 					File tempFile = new File(file.getParentFile(), file.getName() + ".temp");
 
-					try (PrintWriter pw = new PrintWriter(tempFile, StandardCharsets.UTF_8)) {
+					try (PrintWriter pw = new PrintWriter(tempFile, "UTF-8")) {
 						pw.println("# === Skript's variable storage ===");
 						pw.println("# Please do not modify this file manually!");
 						pw.println("#");
 						pw.println("# version: " + Skript.getVersion());
 						pw.println();
-						save(pw, "", Variables.getVariables());
+						save(pw, Variables.getVariables());
 						pw.println();
 						pw.flush();
 						pw.close();
@@ -439,58 +439,37 @@ public class FlatFileStorage extends VariablesStorage {
 
 	/**
 	 * Saves the variables.
-	 * <p>
-	 * This method uses the sorted variables map to save the variables in order.
 	 *
 	 * @param pw the print writer to write the CSV lines too.
-	 * @param parent The parent's name with {@link Variable#SEPARATOR} at the end.
-	 * @param map the variables map.
+	 * @param variables the variables to save, by full name.
 	 */
-	@SuppressWarnings("unchecked")
-	private void save(PrintWriter pw, String parent, TreeMap<String, Object> map) {
-		if (parent.startsWith(Variable.EPHEMERAL_VARIABLE_TOKEN))
-			// Skip ephemeral variables
-			return;
+	private void save(PrintWriter pw, Map<String, Object> variables) {
+		for (Entry<String, Object> entry : variables.entrySet()) {
+			String name = entry.getKey();
 
-		// Iterate over all children
-		for (Entry<String, Object> childEntry : map.entrySet()) {
-			Object childNode = childEntry.getValue();
-			String childKey = childEntry.getKey();
+			if (name.startsWith(Variable.EPHEMERAL_VARIABLE_TOKEN))
+				// Skip ephemeral variables
+				continue;
 
-			if (childNode == null)
-				continue; // Leaf node
+			try {
+				// Loop over storages to make sure this variable is ours to store
+				for (VariablesStorage storage : Variables.STORAGES) {
+					if (storage.accept(name)) {
+						if (storage == this) {
+							// Serialize the value
+							SerializedVariable.Value serializedValue = Classes.serialize(entry.getValue());
 
-			if (childNode instanceof TreeMap) {
-				// TreeMap found, recurse
-				save(pw, parent + childKey + Variable.SEPARATOR, (TreeMap<String, Object>) childNode);
-			} else {
-				// Remove variable separator if needed
-				String name = childKey == null ? parent.substring(0, parent.length() - Variable.SEPARATOR.length()) : parent + childKey;
-
-				if (name.startsWith(Variable.EPHEMERAL_VARIABLE_TOKEN))
-					// Skip ephemeral variables
-					continue;
-
-				try {
-					// Loop over storages to make sure this variable is ours to store
-					for (VariablesStorage storage : Variables.STORAGES) {
-						if (storage.accept(name)) {
-							if (storage == this) {
-								// Serialize the value
-								SerializedVariable.Value serializedValue = Classes.serialize(childNode);
-
-								// Write the CSV line
-								if (serializedValue != null)
-									writeCSV(pw, name, serializedValue.type, encode(serializedValue.data));
-							}
-
-							break;
+							// Write the CSV line
+							if (serializedValue != null)
+								writeCSV(pw, name, serializedValue.type, encode(serializedValue.data));
 						}
+
+						break;
 					}
-				} catch (Exception ex) {
-					//noinspection ThrowableNotThrown
-					Skript.exception(ex, "Error saving variable named " + name);
 				}
+			} catch (Exception ex) {
+				//noinspection ThrowableNotThrown
+				Skript.exception(ex, "Error saving variable named " + name);
 			}
 		}
 	}
@@ -529,71 +508,51 @@ public class FlatFileStorage extends VariablesStorage {
 	}
 
 	/**
+	 * A regex pattern of a line in a CSV file.
+	 * <ul>
+	 * <li>{@code (?<=^|,)}: assert that the match is preceded by the start of the line or a comma</li>
+	 * <li>{@code (?:([^",]*)|"((?:[^"]+|"")*)")}: match either a quoted or unquoted value</li>
+	 * <ul>
+	 * 	<li>- {@code ([^",]*)}: match an unquoted value</li>
+	 * 	<li>- {@code "((?:[^"]+|"")*)"}: match a quoted value</li>
+	 * </ul>
+	 * <li>{@code (?:,|$)}: match either a comma or the end of the line</li>
+	 * </ul>
+	 */
+	private static final Pattern CSV_LINE_PATTERN = Pattern.compile("(?<=^|,)\\s*(?:([^\",]*)|\"((?:[^\"]+|\"\")*)\")\\s*(?:,|$)");
+
+	/**
 	 * Splits the given CSV line into its values.
-	 * Supports quoted fields (which may contain commas) and doubled-quote
-	 * escaping ("" -> ") inside quoted fields. Unquoted values are trimmed;
-	 * quoted values are taken verbatim (aside from unescaping).
 	 *
 	 * @param line the CSV line.
-	 * @return the array of values, or null if the line is malformed.
+	 * @return the array of values.
+	 *
+	 * @see #CSV_LINE_PATTERN
 	 */
 	@Nullable
 	static String[] splitCSV(String line) {
-		int n = line.length();
-		int pos = 0;
-		List<String> result = new ArrayList<>();
+		Matcher matcher = CSV_LINE_PATTERN.matcher(line);
 
-		while (true) {
-			// skip leading whitespace before a value
-			while (pos < n && Character.isWhitespace(line.charAt(pos)))
-				pos++;
+		int lastEnd = 0;
+		ArrayList<String> result = new ArrayList<>();
 
-			if (pos < n && line.charAt(pos) == '"') {
-				// quoted value
-				pos++; // consume opening quote
-				StringBuilder value = new StringBuilder();
-				boolean closed = false;
-				while (pos < n) {
-					char c = line.charAt(pos);
-					if (c == '"') {
-						if (pos + 1 < n && line.charAt(pos + 1) == '"') {
-							value.append('"'); // escaped quote
-							pos += 2;
-						} else {
-							pos++; // consume closing quote
-							closed = true;
-							break;
-						}
-					} else {
-						value.append(c);
-						pos++;
-					}
-				}
-				if (!closed)
-					return null; // unterminated quoted value
+		while (matcher.find()) {
+			if (lastEnd != matcher.start())
+				return null; // other stuff in between finds
 
-				// skip trailing whitespace after the closing quote
-				while (pos < n && Character.isWhitespace(line.charAt(pos)))
-					pos++;
-
-				result.add(value.toString());
+			if (matcher.group(1) != null) {
+				// unquoted, leave as is
+				result.add(matcher.group(1).trim());
 			} else {
-				// unquoted value: read until comma, rejecting stray quotes
-				int start = pos;
-				while (pos < n && line.charAt(pos) != ',') {
-					if (line.charAt(pos) == '"')
-						return null; // quote in the middle of an unquoted value
-					pos++;
-				}
-				result.add(line.substring(start, pos).trim());
+				// quoted, remove quotes
+				result.add(matcher.group(2).replace("\"\"", "\""));
 			}
 
-			if (pos >= n)
-				break; // end of line, done
-			if (line.charAt(pos) != ',')
-				return null; // expected a comma here, found something else
-			pos++; // consume the comma and parse the next value
+			lastEnd = matcher.end();
 		}
+
+		if (lastEnd != line.length())
+			return null; // other stuff after last find
 
 		return result.toArray(new String[0]);
 	}
@@ -639,6 +598,7 @@ public class FlatFileStorage extends VariablesStorage {
 	/**
 	 * Change the required amount of variable changes until variables are saved.
 	 * Cannot be zero or less.
+	 * @param value
 	 */
 	public static void setRequiredChangesForResave(int value) {
 		if (value <= 0) {
