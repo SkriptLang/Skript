@@ -607,6 +607,9 @@ public final class VariableStorageManager {
 			if (Skript.logVeryHigh()) {
 				Skript.info("Loaded " + listener.loaded + " variables from the database '" + storage.getName() + "' in "
 					+ (TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) / 100) / 10.0 + " seconds");
+				if (listener.stored > 0) {
+					Skript.info(listener.stored + " variables were found but not loaded yet. Use the 'load variable' syntax to access them.");
+				}
 			}
 		}
 
@@ -719,6 +722,7 @@ public final class VariableStorageManager {
 		private final Migration migration;
 		private int loaded;
 		private int unreadable;
+		private int stored;
 
 		/**
 		 * @param source    the storage that is loading
@@ -749,6 +753,13 @@ public final class VariableStorageManager {
 			}
 			loaded++;
 			progress.loaded();
+		}
+
+		@Override
+		public void stored(String name) {
+			if (name.endsWith(Variable.LIST_SUFFIX))
+				return;
+			stored++;
 		}
 
 	}

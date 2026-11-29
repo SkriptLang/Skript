@@ -7,10 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.skriptlang.skript.addon.SkriptAddon;
-import org.skriptlang.skript.variables.storage.CsvFormat;
-import org.skriptlang.skript.variables.storage.LoadListener;
-import org.skriptlang.skript.variables.storage.LoadReport;
-import org.skriptlang.skript.variables.storage.VariableStorage;
+import org.skriptlang.skript.variables.storage.*;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -125,6 +122,11 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	protected abstract String tableKey(String table);
 
+	@Override
+	protected final boolean supportsOnDemandLoading() {
+		return true;
+	}
+
 	// ------------ CONNECTION ----------------
 
 	/**
@@ -233,23 +235,80 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	// ---------------- LOADING -------------------
 
+	/**
+	 * Helper to de-deuplicate setting up connections and catching issues.
+	 *
+	 * @param <T> The type returned from a read action.
+	 */
+	@FunctionalInterface
+	private interface ReadAction<T> {
+		T read(Connection connection, LoadReport problems) throws SQLException, IOException;
+	}
+
 	@Override
 	protected final void load(LoadListener listener) throws IOException {
-		connectionLock.lock();
-		try {
-			Connection connection = connection();
+		readConnection((connection, problems) -> {
 			createSchema(connection);
 			loadedVersion = readVersion(connection);
 			lastSavedVersion = loadedVersion;
-			LoadReport problems = new LoadReport();
-			readRows(connection, listener, problems);
-			connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
-			problems.print("the table '" + table + "' of the database '" + getName() + "'", "these rows were skipped and left in the table");
+			if (loadsOnDemand()) {
+				readStoredNames(connection, listener, problems); // don't read values until they're asked for
+			} else {
+				readRows(connection, listener, problems);
+			}
+			return null;
+		});
+	}
+
+	@Override
+	protected final long load(LoadRequest request, LoadListener listener) throws IOException {
+		return readConnection((connection, problems) -> {
+			long version = readVersion(connection); // the first read, so it's from the same snapshot as the rows
+			readPrefixes(connection, request.prefixes(), listener, problems);
+			readExactNames(connection, request.names(), listener, problems);
+			return version;
+		});
+	}
+
+	private <T> T readConnection(ReadAction<T> action) throws IOException {
+		connectionLock.lock();
+		try {
+			Connection connection = connection();
+			try {
+				LoadReport problems = new LoadReport();
+				T result = action.read(connection, problems);
+				connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
+				problems.print("the table '" + table + "' of the database '" + getName() + "'",
+					"these rows were skipped and left in the table");
+				return result;
+			} catch (SQLException | IOException | RuntimeException e) {
+				rollbackQuietly(connection);
+				throw e;
+			}
 		} catch (SQLException e) {
 			dropConnection();
 			throw new IOException("Couldn't read the variables from the table '" + table + "': " + e.getMessage(), e);
 		} finally {
 			connectionLock.unlock();
+		}
+	}
+
+	/**
+	 * Passes each readable row to the listener, and counts the rest as problems.
+	 * The result must select name, type and value, in that order.
+	 */
+	private static void passRows(ResultSet rows, LoadListener listener, LoadReport problems) throws SQLException {
+		while (rows.next()) {
+			String name = rows.getString(1);
+			String type = rows.getString(2);
+			byte[] data = rows.getBytes(3);
+			if (name == null || type == null || data == null) {
+				problems.add(LoadReport.INVALID, name);
+			} else if (name.endsWith("::*")) {
+				problems.add(LoadReport.LIST_VALUES, name);
+			} else {
+				listener.loaded(name, new SerializedVariable.Value(type, data));
+			}
 		}
 	}
 
@@ -260,17 +319,74 @@ public abstract class JdbcStorage extends VariableStorage {
 		try (PreparedStatement statement = connection.prepareStatement("SELECT name, type, value FROM " + table)) {
 			statement.setFetchSize(loadFetchSize());
 			try (ResultSet rows = statement.executeQuery()) {
+				passRows(rows, listener, problems);
+			}
+		}
+	}
+
+	/**
+	 * Reads every variable's name, without its value, for a storage that loads on demand.
+	 * Basically the same as {@link #readRows(Connection, LoadListener, LoadReport)} but no values.
+	 */
+	private void readStoredNames(Connection connection, LoadListener listener, LoadReport problems) throws SQLException {
+		// the schema makes every column NOT NULL, so only the name needs reading
+		try (PreparedStatement statement = connection.prepareStatement("SELECT name FROM " + table)) {
+			statement.setFetchSize(loadFetchSize());
+			try (ResultSet rows = statement.executeQuery()) {
 				while (rows.next()) {
 					String name = rows.getString(1);
-					String type = rows.getString(2);
-					byte[] data = rows.getBytes(3);
-					if (name == null || type == null || data == null) {
-						problems.add(LoadReport.INVALID, name);
+					if (name == null) {
+						problems.add(LoadReport.INVALID, (String) null);
 					} else if (name.endsWith("::*")) {
 						problems.add(LoadReport.LIST_VALUES, name);
 					} else {
-						listener.loaded(name, new SerializedVariable.Value(type, data));
+						listener.stored(name);
 					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Reads every variable under each prefix.
+	 */
+	private void readPrefixes(Connection connection, List<String> prefixes, LoadListener listener, LoadReport problems) throws SQLException {
+		if (prefixes.isEmpty())
+			return;
+		try (PreparedStatement statement = connection.prepareStatement(
+			"SELECT name, type, value FROM " + table + " WHERE name >= ? AND name < ?")) {
+			statement.setFetchSize(loadFetchSize()); // a list can be big, so MySQL must stream it
+			for (String prefix : prefixes) {
+				statement.setString(1, prefix);
+				statement.setString(2, prefix.substring(0, prefix.length() - 1) + ';');
+				try (ResultSet rows = statement.executeQuery()) {
+					passRows(rows, listener, problems);
+				}
+			}
+		}
+	}
+
+	// how many names one read asks for. Old SQLite builds allow at most 999 parameters
+	private static final int NAMES_PER_READ = 500;
+
+	/**
+	 * Reads the variables with the given names. Names that aren't stored are just not returned.
+	 */
+	private void readExactNames(Connection connection, Set<String> names, LoadListener listener, LoadReport problems) throws SQLException {
+		List<String> all = new ArrayList<>(names);
+		// for each chunk
+		for (int start = 0; start < all.size(); start += NAMES_PER_READ) {
+			// set up sql statement
+			List<String> chunk = all.subList(start, Math.min(start + NAMES_PER_READ, all.size()));
+			String sql = "SELECT name, type, value FROM " + table
+				+ " WHERE name IN (" + "?, ".repeat(chunk.size() - 1) + "?)";
+			try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				// fill in statement arguments and execute
+				statement.setFetchSize(loadFetchSize());
+				for (int i = 0; i < chunk.size(); i++)
+					statement.setString(i + 1, chunk.get(i));
+				try (ResultSet rows = statement.executeQuery()) {
+					passRows(rows, listener, problems);
 				}
 			}
 		}

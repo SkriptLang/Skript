@@ -13,6 +13,8 @@ import org.junit.Test;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.variables.VariableMap;
 import org.skriptlang.skript.variables.storage.CsvFormat;
+import org.skriptlang.skript.variables.storage.LoadListener;
+import org.skriptlang.skript.variables.storage.LoadRequest;
 import org.skriptlang.skript.variables.storage.VariableStorage;
 import org.skriptlang.skript.variables.storage.VariableStorageManager;
 import org.skriptlang.skript.variables.storage.flatfile.FlatFileStorage;
@@ -476,6 +478,265 @@ public class SQLiteStorageTest {
 		assertEquals(Map.of("a", "1"), loaded());
 		// nothing is rewritten, so a later fix can still read it
 		assertEquals(List.of("a", "list::*"), names());
+	}
+
+	// ---- loading on demand ----
+
+	/**
+	 * Loads {@link #file} with {@code loading: on demand} into a new manager, and checks it worked.
+	 */
+	private VariableStorageManager loadOnDemand(VariableMap globals) {
+		return loadExpecting(globals, true, database("default", "sqlite", file, "loading: on demand"));
+	}
+
+	/**
+	 * Passes on the names an on-demand load reports, and fails the test if it reports a value.
+	 */
+	private static final class NameCollector implements LoadListener {
+
+		final List<String> names = new ArrayList<>();
+
+		@Override
+		public void loaded(String name, SerializedVariable.Value value) {
+			fail("an on-demand storage shouldn't pass the value of '" + name + "'");
+		}
+
+		@Override
+		public void stored(String name) {
+			names.add(name);
+		}
+
+	}
+
+	@Test
+	public void loadingOnDemandPutsNoValuesInMemory() throws SQLException {
+		createTables();
+		insert("a", "1");
+		insert("list::1", "one");
+		insert("list::sub::2", "two");
+
+		VariableMap globals = VariableMap.concurrent();
+		close(loadOnDemand(globals)); // frees the file for the next load
+		assertEquals("no values are put in memory, and SQLite didn't fall back to startup", Map.of(), globals.getAll());
+		// the same file, loaded at startup, still has everything, since closing saves nothing over it
+		assertEquals(Map.of("a", "1", "list::1", "one", "list::sub::2", "two"), loaded());
+	}
+
+	@Test
+	public void loadingOnDemandReportsEveryNameWithoutItsValue() throws Exception {
+		createTables();
+		insert("a", "1");
+		insert("list::1", "one");
+		insert("unicode::ä::名前", "wert");
+		insert("big", "x".repeat(100_000));
+		insert("list::*", "a list can't hold a value");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+
+		NameCollector collector = new NameCollector();
+		try (BlockingLogHandler ignored = new BlockingLogHandler().start()) { // the skipped list row is logged
+			storage.load(collector);
+		}
+		assertEquals(List.of("a", "big", "list::1", "unicode::ä::名前"), collector.names.stream().sorted().toList());
+		assertEquals("the broken row is still in the table", List.of("a", "big", "list::*", "list::1", "unicode::ä::名前"), names());
+	}
+
+	@Test
+	public void loadingOnDemandStillReadsTheVersionCounter() throws SQLException {
+		createTables();
+		sql("UPDATE " + TABLE + "_meta SET version = 7 WHERE id = 0");
+		assertEquals(7, storage(loadOnDemand(VariableMap.concurrent())).loadedVersion());
+	}
+
+	@Test
+	public void loadingOnDemandStillSaves() throws SQLException {
+		createTables();
+		insert("old", "kept");
+		VariableStorageManager manager = loadOnDemand(VariableMap.concurrent());
+		manager.set("a", "1");
+		manager.set("list::1", "one");
+		close(manager); // saves what's left
+
+		assertEquals(new Row(TEXT, "1"), row("a"));
+		assertEquals(new Row(TEXT, "one"), row("list::1"));
+		assertEquals("rows that weren't loaded are left alone", new Row(TEXT, "kept"), row("old"));
+	}
+
+	// ---- reading a load request ----
+
+	/**
+	 * Collects the values a request's read passes on, as text, and fails the test if a name is passed twice.
+	 */
+	static final class ValueCollector implements LoadListener {
+
+		final Map<String, String> values = new HashMap<>();
+
+		@Override
+		public void loaded(String name, SerializedVariable.Value value) {
+			String old = values.put(name, new String(value.data, StandardCharsets.UTF_8));
+			assertNull("'" + name + "' was read twice", old);
+		}
+
+		@Override
+		public void stored(String name) {
+			fail("a request's read shouldn't pass names without values, but passed '" + name + "'");
+		}
+
+	}
+
+	/**
+	 * Reads a request from an on-demand storage of {@link #file}, and returns what it read.
+	 */
+	private Map<String, String> read(LoadRequest request) throws IOException {
+		return read(storage(loadOnDemand(VariableMap.concurrent())), request);
+	}
+
+	private static Map<String, String> read(JdbcStorage storage, LoadRequest request) throws IOException {
+		ValueCollector collector = new ValueCollector();
+		try (BlockingLogHandler ignored = new BlockingLogHandler().start()) { // skipped rows are logged
+			storage.load(request, collector);
+		}
+		return collector.values;
+	}
+
+	@Test
+	public void aPrefixReadsItsWholeListAndNothingElse() throws Exception {
+		createTables();
+		insert("a", "parent");
+		insert("a::1", "one");
+		insert("a::b::2", "two");
+		insert("a::b::c::3", "three");
+		insert("a:x", "single colon");
+		insert("a:;x", "at the upper bound");
+		insert("ab::1", "sibling");
+		insert("b::a::1", "elsewhere");
+
+		assertEquals(Map.of("a::1", "one", "a::b::2", "two", "a::b::c::3", "three"),
+			read(LoadRequest.of(List.of("a::"), List.of())));
+	}
+
+	@Test
+	public void aUnicodePrefixReadsItsList() throws Exception {
+		createTables();
+		insert("ä::名前", "wert");
+		insert("ä::b::x", "tiefer");
+		insert("ä", "parent");
+		insert("äb::x", "sibling");
+		insert("a::x", "ascii");
+
+		assertEquals(Map.of("ä::名前", "wert", "ä::b::x", "tiefer"), read(LoadRequest.of(List.of("ä::"), List.of())));
+	}
+
+	@Test
+	public void severalPrefixesAreEachRead() throws Exception {
+		createTables();
+		insert("a::1", "one");
+		insert("b::1", "two");
+		insert("c::1", "not asked for");
+
+		assertEquals(Map.of("a::1", "one", "b::1", "two"), read(LoadRequest.of(List.of("b::", "a::"), List.of())));
+	}
+
+	@Test
+	public void exactNamesReadOnlyThemselves() throws Exception {
+		createTables();
+		insert("money", "5");
+		insert("money::1", "in the list");
+		insert("other", "not asked for");
+
+		assertEquals(Map.of("money", "5"), read(LoadRequest.names(List.of("money", "missing"))));
+	}
+
+	@Test
+	public void manyNamesAreReadInChunks() throws Exception {
+		createTables();
+		int count = 1_234; // two full chunks of 500 and a shorter last one
+		Map<String, String> expected = new HashMap<>();
+		List<String> asked = new ArrayList<>();
+		try (Connection connection = open(); PreparedStatement statement = connection.prepareStatement(
+				"INSERT INTO " + TABLE + " (name, type, value) VALUES (?, ?, ?)")) {
+			connection.setAutoCommit(false);
+			for (int i = 0; i < count; i++) {
+				statement.setString(1, "n" + i);
+				statement.setString(2, TEXT);
+				statement.setBytes(3, String.valueOf(i).getBytes(StandardCharsets.UTF_8));
+				statement.addBatch();
+				expected.put("n" + i, String.valueOf(i));
+				asked.add("n" + i);
+			}
+			statement.executeBatch();
+			connection.commit();
+		}
+		asked.add("missing");
+
+		assertEquals(expected, read(LoadRequest.names(asked)));
+	}
+
+	@Test
+	public void aNameAndThePrefixCoveringItAreReadOnce() throws Exception {
+		createTables();
+		insert("a::1", "one");
+		insert("a::2", "two");
+
+		// the collector fails on a second read of a name
+		assertEquals(Map.of("a::1", "one", "a::2", "two"), read(LoadRequest.of(List.of("a::"), List.of("a::1"))));
+	}
+
+	@Test
+	public void badRowsUnderAPrefixAreSkippedAndKept() throws Exception {
+		createTables();
+		insert("list::1", "one");
+		insert("list::*", "a list can't hold a value");
+
+		assertEquals(Map.of("list::1", "one"), read(LoadRequest.of(List.of("list::"), List.of("list::*"))));
+		assertEquals(List.of("list::*", "list::1"), names());
+	}
+
+	@Test
+	public void anEmptyRequestReadsNothing() throws Exception {
+		createTables();
+		insert("a", "1");
+
+		assertEquals(Map.of(), read(LoadRequest.of(List.of(), List.of())));
+	}
+
+	@Test
+	public void aReadReturnsTheCounterItSaw() throws Exception {
+		createTables();
+		insert("a", "1");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+		sql("UPDATE " + TABLE + "_meta SET version = 7 WHERE id = 0");
+
+		ValueCollector collector = new ValueCollector();
+		assertEquals(7, storage.load(LoadRequest.names(List.of("a")), collector));
+		assertEquals("the read doesn't move where polling starts", 0, storage.loadedVersion());
+	}
+
+	@Test
+	public void aReadSeesWhatThisServerSaved() throws Exception {
+		createTables();
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+		save(storage, List.of(), change("a::1", "saved"), change("b", "too"));
+
+		assertEquals(Map.of("a::1", "saved", "b", "too"), read(storage, LoadRequest.of(List.of("a::"), List.of("b"))));
+	}
+
+	@Test
+	public void aListenerThatThrowsLeavesTheStorageUsable() throws Exception {
+		createTables();
+		insert("a", "1");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+
+		LoadListener throwing = new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {
+				throw new IllegalStateException("thrown on purpose");
+			}
+		};
+		assertThrows(IllegalStateException.class, () -> storage.load(LoadRequest.names(List.of("a")), throwing));
+		// the transaction was rolled back, so the next read and save work
+		assertEquals(Map.of("a", "1"), read(storage, LoadRequest.names(List.of("a"))));
+		save(storage, List.of(), change("a", "2"));
+		assertEquals(new Row(TEXT, "2"), row("a"));
 	}
 
 	@Test
