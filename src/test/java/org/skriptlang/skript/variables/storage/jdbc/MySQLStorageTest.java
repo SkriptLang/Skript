@@ -12,6 +12,8 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.skriptlang.skript.variables.VariableMap;
+import org.skriptlang.skript.variables.storage.LoadListener;
+import org.skriptlang.skript.variables.storage.LoadRequest;
 import org.skriptlang.skript.variables.storage.VariableStorage;
 import org.skriptlang.skript.variables.storage.VariableStorageManager;
 
@@ -28,6 +30,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -528,6 +531,94 @@ public class MySQLStorageTest {
 		assertEquals((long) count, count("1 = 1"));
 		closeAll();
 		assertEquals(expected, loaded());
+	}
+
+	@Test
+	public void loadingOnDemandStreamsOnlyNames() throws Exception {
+		needsServer();
+		int count = 5_500; // enough rows that the names have to be streamed, like a full load's rows
+		SerializedVariable[] changes = new SerializedVariable[count];
+		for (int i = 0; i < count; i++)
+			changes[i] = change("many::" + i, String.valueOf(i));
+		save(loadedStorage(), List.of(), changes);
+		closeAll();
+
+		VariableMap globals = VariableMap.concurrent();
+		JdbcStorage storage = storage(loadExpecting(globals, true, database("default", "loading: on demand")));
+		assertEquals("no values are put in memory, and MySQL didn't fall back to startup", Map.of(), globals.getAll());
+
+		Set<String> names = new HashSet<>();
+		storage.load(new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {
+				fail("an on-demand storage shouldn't pass the value of '" + name + "'");
+			}
+
+			@Override
+			public void stored(String name) {
+				names.add(name);
+			}
+		});
+		assertEquals(count, names.size());
+		assertTrue(names.contains("many::0") && names.contains("many::" + (count - 1)));
+	}
+
+	/**
+	 * Reads a request from the storage, and returns what it read as text, failing if a name is read twice.
+	 */
+	private static Map<String, String> read(JdbcStorage storage, LoadRequest request) throws IOException {
+		Map<String, String> values = new HashMap<>();
+		storage.load(request, new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {
+				assertNull("'" + name + "' was read twice", values.put(name, new String(value.data, StandardCharsets.UTF_8)));
+			}
+
+			@Override
+			public void stored(String name) {
+				fail("a request's read shouldn't pass names without values, but passed '" + name + "'");
+			}
+		});
+		return values;
+	}
+
+	@Test
+	public void aPrefixReadsItsWholeListAndNothingElse() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "parent"), change("a::1", "one"), change("a::b::2", "two"),
+			change("a:x", "single colon"), change("a:;x", "at the upper bound"), change("ab::1", "sibling"),
+			change("A::1", "other case"), change("ä::名前", "wert"), change("äb::x", "sibling"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+
+		// the binary collation compares by code point, so the range holds exactly the list, case and all
+		assertEquals(Map.of("a::1", "one", "a::b::2", "two"), read(storage, LoadRequest.of(List.of("a::"), List.of())));
+		assertEquals(Map.of("ä::名前", "wert"), read(storage, LoadRequest.of(List.of("ä::"), List.of())));
+	}
+
+	@Test
+	public void manyNamesAreReadInChunks() throws Exception {
+		needsServer();
+		int count = 1_234; // two full chunks of 500 and a shorter last one
+		SerializedVariable[] changes = new SerializedVariable[count];
+		Map<String, String> expected = new HashMap<>();
+		List<String> asked = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			changes[i] = change("n" + i, String.valueOf(i));
+			expected.put("n" + i, String.valueOf(i));
+			asked.add("n" + i);
+		}
+		asked.add("missing");
+		JdbcStorage storage = loadedStorage();
+		save(storage, List.of(), changes);
+		closeAll();
+		storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+
+		assertEquals(expected, read(storage, LoadRequest.names(asked)));
+		assertEquals("the counter of the save", counter(), storage.load(LoadRequest.names(List.of()), new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {}
+		}));
 	}
 
 	// ---- limits ----

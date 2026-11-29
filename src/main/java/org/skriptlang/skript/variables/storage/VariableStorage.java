@@ -49,7 +49,8 @@ import java.util.concurrent.locks.ReentrantLock;
  * <ol>
  *     <li><b>Configure:</b> Skript reads the storage's config section and calls {@link #configure(SectionNode)}.
  *     If it returns false, the storage is not used.</li>
- *     <li><b>Load:</b> {@link #load(LoadListener)} reads every stored variable and passes it to Skript.
+ *     <li><b>Load:</b> {@link #load(LoadListener)} reads every stored variable and passes it to Skript, unless the
+ *     storage is marked as on demand. This step will then only check names for any that need to be migrated.
  *     If it throws, Skript does not save to this storage, so that data which could not be read is not overwritten.</li>
  *     <li><b>Save:</b> while the server runs, changes to the storage's variables are queued for it.
  *     The storage's own saving thread drains the queue about every {@link #saveIntervalMillis()} ms
@@ -96,15 +97,13 @@ public abstract class VariableStorage implements Closeable {
 	private String @Nullable [] prefixes; // null accepts every name
 	private @Nullable File file;
 	private boolean ownsFile = false;
-
-	// set by the manager if loading failed: the storage keeps its names, but nothing is saved to it.
-	// written before the storages are published, so it needs no volatile
+	private boolean onDemand; // whether to load variable on demand instead of all at startup
 	boolean loadFailed;
 
 	// the changes waiting to be saved
 	private final ChangeQueue queue = new ChangeQueue();
 
-	// whether the storage asked for all of its variables to be saved again. taken by the refresher on the main thread
+	// whether the storage asked for all of its variables to be saved again.
 	private final AtomicBoolean resaveRequested = new AtomicBoolean();
 
 	// saving thread stuff
@@ -165,6 +164,11 @@ public abstract class VariableStorage implements Closeable {
 		}
 
 		if (!loadBackupConfig(node)) {
+			releaseFile();
+			return false;
+		}
+
+		if (!loadLoadingConfig(node)) {
 			releaseFile();
 			return false;
 		}
@@ -406,6 +410,36 @@ public abstract class VariableStorage implements Closeable {
 	}
 
 	/**
+	 * Reads the {@code loading} option, which can either be {@code startup}, the default, which loads every variable
+	 * when the server starts, or {@code on demand}, which loads nothing on startup and relies on scripts loading the ones they need.
+	 * A storage that can't {@link #supportsOnDemandLoading() load on demand} warns and loads at startup instead,
+	 * rather than failing, which would stop its variables from being saved.
+	 *
+	 * @param node the configuration node
+	 * @return false if the option is invalid; an error is printed in that case
+	 */
+	private boolean loadLoadingConfig(SectionNode node) {
+		String loading = getConfigOptional(node, "loading", String.class, "startup");
+		if (loading == null)
+			return false;
+		switch (loading.trim().toLowerCase(Locale.ENGLISH)) {
+			case "startup" -> onDemand = false;
+			case "on demand" -> onDemand = true;
+			default -> {
+				Skript.error("The entry for 'loading' in the database '" + getName() + "' must be 'startup' or "
+					+ "'on demand', not '" + loading + "'");
+				return false;
+			}
+		}
+		if (onDemand && !supportsOnDemandLoading()) {
+			Skript.warning("The database '" + getName() + "' of type '" + type + "' can't load its variables on demand, "
+				+ "so it loads them all at startup. Use an SQLite or MySQL database for variables you want to load on demand");
+			onDemand = false;
+		}
+		return true;
+	}
+
+	/**
 	 * Creates the given file if needed, checks it can be used, and registers it to this storage.
 	 * Prints an error and leaves {@link #file} unset if anything fails.
 	 *
@@ -546,6 +580,22 @@ public abstract class VariableStorage implements Closeable {
 	protected abstract void load(LoadListener listener) throws IOException;
 
 	/**
+	 * Reads the stored variables the request covers, and passes each to the listener's loaded method.
+	 * Names that aren't stored are skipped without a message. Only called for storages that
+	 * support on-demand loading, and never at the same time as load(LoadListener) or another call to this.
+	 *
+	 * @return the storage's version counter as of the read, or UNKNOWN_VERSION if it has none
+	 */
+	protected long load(LoadRequest request, LoadListener listener) throws IOException {
+		throw new UnsupportedOperationException("The storage '" + getName() + "' can't load on demand");
+	}
+
+	/**
+	 * Returned by load(LoadRequest, LoadListener) by a storage that has no version counter.
+	 */
+	public static final long UNKNOWN_VERSION = -1;
+
+	/**
 	 * Saves a batch of changes. Called on this storage's saving thread, one batch at a time, in order.
 	 * <p>
 	 * Apply {@link Batch#clears()} first, then {@link Batch#changes()}.
@@ -579,6 +629,26 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	protected boolean supportsBackups() {
 		return false;
+	}
+
+	/**
+	 * Whether this storage supports random access and partial loading, which {@code loading: on demand} needs.
+	 * If false, {@code loading: on demand} is ignored with a warning, and every variable is loaded at startup.
+	 * Called once, while configuring, before {@link #configure(SectionNode)}.
+	 *
+	 * @return true if this storage can load its variables on demand
+	 */
+	protected boolean supportsOnDemandLoading() {
+		return false;
+	}
+
+	/**
+	 * Whether this storage loads its variables on demand instead of all at startup.
+	 *
+	 * @return true for storages that have {@code loading} set to {@code on demand} and return true for {@link #supportsOnDemandLoading()}
+	 */
+	protected final boolean loadsOnDemand() {
+		return onDemand;
 	}
 
 	/**

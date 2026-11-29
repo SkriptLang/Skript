@@ -64,6 +64,16 @@ class RecordingStorage extends VariableStorage {
 	long stopTimeoutMillis = 30_000;
 
 	/**
+	 * Returned by {@link #supportsOnDemandLoading()}.
+	 */
+	boolean onDemandSupported;
+
+	/**
+	 * What {@link #loadsOnDemand()} said during {@link #configure(SectionNode)}, or null before it's called.
+	 */
+	@Nullable Boolean onDemandInConfigure;
+
+	/**
 	 * The {@link System#nanoTime()} of every call to {@link #save(Batch)}, including failed calls.
 	 */
 	final List<Long> saveAttemptTimes = new CopyOnWriteArrayList<>();
@@ -247,7 +257,13 @@ class RecordingStorage extends VariableStorage {
 
 	@Override
 	protected boolean configure(SectionNode node) {
+		onDemandInConfigure = loadsOnDemand();
 		return true;
+	}
+
+	@Override
+	protected boolean supportsOnDemandLoading() {
+		return onDemandSupported;
 	}
 
 	@Override
