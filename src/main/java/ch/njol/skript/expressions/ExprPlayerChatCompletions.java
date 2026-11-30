@@ -31,8 +31,7 @@ import ch.njol.util.coll.CollectionUtils;
 public class ExprPlayerChatCompletions extends SimplePropertyExpression<Player, String> {
 
 	static {
-		if (Skript.methodExists(Player.class, "addCustomChatCompletions", Collection.class))
-			register(ExprPlayerChatCompletions.class, String.class, "[custom] chat completion[s]", "players");
+		register(ExprPlayerChatCompletions.class, String.class, "[custom] chat completion[s]", "players");
 	}
 
 	@Override

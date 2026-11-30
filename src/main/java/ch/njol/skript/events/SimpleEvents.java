@@ -618,18 +618,16 @@ public class SimpleEvents {
 			.examples("on bat toggle sleep:")
 			.since("2.11");
 
-		if (Skript.classExists("org.bukkit.event.block.VaultDisplayItemEvent")) {
-			Skript.registerEvent("Vault Display Item", SimpleEvent.class, VaultDisplayItemEvent.class,
-					"vault display[ing] item")
-				.description("Called when a vault in a trial chamber is about to display an item.")
-				.examples(
-					"""
-					on vault display item:
-						set event-item to a netherite ingot	
-					"""
-				)
-				.since("2.12");
-		}
+		Skript.registerEvent("Vault Display Item", SimpleEvent.class, VaultDisplayItemEvent.class,
+				"vault display[ing] item")
+			.description("Called when a vault in a trial chamber is about to display an item.")
+			.examples(
+				"""
+				on vault display item:
+					set event-item to a netherite ingot	
+				"""
+			)
+			.since("2.12");
 
 		Skript.registerEvent("Villager Career Change", SimpleEvent.class, VillagerCareerChangeEvent.class,
 				"villager career chang(e[d]|ing)")

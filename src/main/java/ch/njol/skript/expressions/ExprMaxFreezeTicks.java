@@ -23,8 +23,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprMaxFreezeTicks extends SimplePropertyExpression<Entity, Timespan> {
 
 	static {
-		if (Skript.methodExists(Entity.class, "getMaxFreezeTicks"))
-			register(ExprMaxFreezeTicks.class, Timespan.class, "max[imum] freeze time", "entities");
+		register(ExprMaxFreezeTicks.class, Timespan.class, "max[imum] freeze time", "entities");
 	}
 
 	@Override

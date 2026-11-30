@@ -37,7 +37,6 @@ public class CondHasItemCooldown extends Condition {
 	// Cooldown groups were added in Minecraft 1.21.2
 	// a link to the data component can be found here https://minecraft.wiki/w/Data_component_format#use_cooldown
 	// The cooldown is applied to the material if no cooldown group is defined on the provided itemstack.
-	private static final boolean SUPPORTS_COOLDOWN_GROUP = Skript.methodExists(HumanEntity.class, "hasCooldown", ItemStack.class);
 
 	static {
 		Skript.registerCondition(CondHasItemCooldown.class, 
@@ -66,9 +65,7 @@ public class CondHasItemCooldown extends Condition {
 			return SimpleExpression.check(itemTypes, itemType -> {
 				if (!itemType.hasType())
 					return false;
-				if (SUPPORTS_COOLDOWN_GROUP)
-					return itemType.satisfies(player::hasCooldown);
-				return itemType.satisfies(item -> player.hasCooldown(item.getType()));
+				return itemType.satisfies(player::hasCooldown);
 			}, false, this.itemTypes.getAnd());
 		}, isNegated());
 	}

@@ -19,9 +19,7 @@ import ch.njol.skript.expressions.base.SimplePropertyExpression;
 public class ExprClientViewDistance extends SimplePropertyExpression<Player, Long> {
 	
 	static {
-		if (Skript.methodExists(Player.class, "getClientViewDistance")) {
-			register(ExprClientViewDistance.class, Long.class, "client view distance[s]", "players");
-		}
+		register(ExprClientViewDistance.class, Long.class, "client view distance[s]", "players");
 	}
 	
 	@Nullable

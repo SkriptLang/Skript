@@ -24,8 +24,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprBeaconRange extends SimplePropertyExpression<Block, Double> {
 
 	static {
-		if (Skript.methodExists(Beacon.class, "getEffectRange"))
-			register(ExprBeaconRange.class, Double.class, "beacon [effect] range", "blocks");
+		register(ExprBeaconRange.class, Double.class, "beacon [effect] range", "blocks");
 	}
 
 	@Override

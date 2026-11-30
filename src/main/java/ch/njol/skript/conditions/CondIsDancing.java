@@ -21,8 +21,6 @@ import org.bukkit.entity.Piglin;
 @Since("2.11")
 public class CondIsDancing extends PropertyCondition<LivingEntity> {
 
-	private static final boolean SUPPORTS_PIGLINS = Skript.methodExists(Piglin.class, "isDancing");
-
 	static {
 		register(CondIsDancing.class, "dancing", "livingentities");
 	}
@@ -33,7 +31,7 @@ public class CondIsDancing extends PropertyCondition<LivingEntity> {
 			return allay.isDancing();
 		} else if (entity instanceof Parrot parrot) {
 			return parrot.isDancing();
-		} else if (SUPPORTS_PIGLINS && entity instanceof Piglin piglin) {
+		} else if (entity instanceof Piglin piglin) {
 			return piglin.isDancing();
 		}
 		return false;
@@ -55,11 +53,7 @@ public class CondIsDancing extends PropertyCondition<LivingEntity> {
 				}
 			}
 			case Parrot ignored -> error("It is not possible to force whether a parrot is dancing.");
-			case Piglin piglin -> {
-				if (SUPPORTS_PIGLINS) {
-					piglin.setDancing(dancing);
-				}
-			}
+			case Piglin piglin -> piglin.setDancing(dancing);
 			default -> { }
 		}
 	}

@@ -31,7 +31,6 @@ public class EffConnect extends Effect {
 	public static final String BUNGEE_CHANNEL = "BungeeCord";
 	public static final String GET_SERVERS_CHANNEL = "GetServers";
 	public static final String CONNECT_CHANNEL = "Connect";
-	private static final boolean TRANSFER_METHOD_EXISTS = Skript.methodExists(Player.class, "transfer", String.class, int.class);
 
 	static {
 		Skript.registerEffect(EffConnect.class,
@@ -54,10 +53,6 @@ public class EffConnect extends Effect {
 
 		if (transfer) {
 			port = (Expression<Number>) exprs[2];
-			if (!TRANSFER_METHOD_EXISTS) {
-				Skript.error("Transferring players via IP is not available on this version.");
-				return false;
-			}
 		}
 		return true;
 	}

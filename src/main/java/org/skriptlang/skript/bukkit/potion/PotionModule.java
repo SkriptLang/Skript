@@ -163,15 +163,13 @@ public class PotionModule extends HierarchicalAddonModule {
 			.since("2.14"));
 
 		// Added in 1.21
-		if (Skript.classExists("org.bukkit.potion.PotionEffectTypeCategory")) {
-			Classes.registerClass(new EnumClassInfo<>(PotionEffectTypeCategory.class, "potioneffecttypecategory", "potion effect type categories")
-				.user("potion ?effect ?type? categor(y|ies)")
-				.name("Potion Effect Type Category")
-				.description("Represents the type of effect a potion effect type has on an entity.")
-				.since("2.14"));
-			Comparators.registerComparator(PotionEffectType.class, PotionEffectTypeCategory.class,
-				(type, category) -> Relation.get(type.getCategory() == category));
-		}
+		Classes.registerClass(new EnumClassInfo<>(PotionEffectTypeCategory.class, "potioneffecttypecategory", "potion effect type categories")
+			.user("potion ?effect ?type? categor(y|ies)")
+			.name("Potion Effect Type Category")
+			.description("Represents the type of effect a potion effect type has on an entity.")
+			.since("2.14"));
+		Comparators.registerComparator(PotionEffectType.class, PotionEffectTypeCategory.class,
+			(type, category) -> Relation.get(type.getCategory() == category));
 
 		// SkriptPotionEffect -> PotionEffect
 		Converters.registerConverter(SkriptPotionEffect.class, PotionEffect.class, SkriptPotionEffect::asBukkitPotionEffect, Converter.NO_CHAINING);

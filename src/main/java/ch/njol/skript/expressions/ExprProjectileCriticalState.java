@@ -25,8 +25,6 @@ import ch.njol.util.coll.CollectionUtils;
 @Since("2.5.1")
 public class ExprProjectileCriticalState extends SimplePropertyExpression<Projectile, Boolean> {
 	
-	private static final boolean abstractArrowExists = Skript.classExists("org.bukkit.entity.AbstractArrow");
-	
 	static {
 		register(ExprProjectileCriticalState.class, Boolean.class, "(projectile|arrow) critical (state|ability|mode)", "projectiles");
 	}
@@ -34,9 +32,7 @@ public class ExprProjectileCriticalState extends SimplePropertyExpression<Projec
 	@Nullable
 	@Override
 	public Boolean convert(Projectile arrow) {
-		if (abstractArrowExists)
-			return arrow instanceof AbstractArrow ? ((AbstractArrow) arrow).isCritical() : null;
-		return arrow instanceof Arrow ? ((Arrow) arrow).isCritical() : null;
+		return arrow instanceof AbstractArrow abstractArrow ? abstractArrow.isCritical() : null;
 	}
 	
 	@Nullable
@@ -50,11 +46,8 @@ public class ExprProjectileCriticalState extends SimplePropertyExpression<Projec
 		if (delta == null) return;
 		boolean state = (Boolean) delta[0];
 		for (Projectile entity : getExpr().getAll(e)) {
-			if (abstractArrowExists && entity instanceof AbstractArrow) {
-				((AbstractArrow) entity).setCritical(state);
-			} else if (entity instanceof Arrow) {
-				((Arrow) entity).setCritical(state);
-			}
+			if (entity instanceof AbstractArrow abstractArrow)
+				abstractArrow.setCritical(state);
 		}
 	}
 	

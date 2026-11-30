@@ -25,9 +25,7 @@ import ch.njol.util.Kleenean;
 public class EffOpenBook extends Effect {
 	
 	static {
-		if (Skript.methodExists(Player.class, "openBook", ItemStack.class)) {
-			Skript.registerEffect(EffOpenBook.class, "(open|show) book %itemtype% (to|for) %players%");
-		}
+		Skript.registerEffect(EffOpenBook.class, "(open|show) book %itemtype% (to|for) %players%");
 	}
 	
 	@SuppressWarnings("null")

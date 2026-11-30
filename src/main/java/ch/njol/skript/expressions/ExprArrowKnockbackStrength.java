@@ -25,8 +25,6 @@ import ch.njol.util.coll.CollectionUtils;
 @Since("2.5.1")
 public class ExprArrowKnockbackStrength extends SimplePropertyExpression<Projectile, Long> {
 	
-	final static boolean abstractArrowExists = Skript.classExists("org.bukkit.entity.AbstractArrow");
-	
 	static {
 		register(ExprArrowKnockbackStrength.class, Long.class, "arrow knockback strength", "projectiles");
 	}
@@ -34,9 +32,7 @@ public class ExprArrowKnockbackStrength extends SimplePropertyExpression<Project
 	@Nullable
 	@Override
 	public Long convert(Projectile arrow) {
-		if (abstractArrowExists)
-			return arrow instanceof AbstractArrow ? (long) ((AbstractArrow) arrow).getKnockbackStrength() : null;
-		return arrow instanceof Arrow ? (long) ((Arrow) arrow).getKnockbackStrength() : null;
+		return arrow instanceof AbstractArrow abstractArrow ? (long) abstractArrow.getKnockbackStrength() : null;
 	}
 	
 	@Nullable
@@ -58,54 +54,28 @@ public class ExprArrowKnockbackStrength extends SimplePropertyExpression<Project
 		int strength = delta != null ? ((Number) delta[0]).intValue() : 0;
 		switch (mode) {
 			case REMOVE:
-				if (abstractArrowExists) {
-					for (Projectile entity : getExpr().getArray(e)) {
-						if (entity instanceof AbstractArrow) {
-							AbstractArrow abstractArrow = (AbstractArrow) entity;
-							int dmg = abstractArrow.getKnockbackStrength() - strength;
-							if (dmg < 0) dmg = 0;
-							abstractArrow.setKnockbackStrength(dmg);
-						}
-					}
-				} else {
-					for (Projectile entity : getExpr().getArray(e)) {
-						if (entity instanceof Arrow) {
-							Arrow arrow = (Arrow) entity;
-							int dmg = arrow.getKnockbackStrength() - strength;
-							if (dmg < 0) return;
-							arrow.setKnockbackStrength(dmg);
-						}
+				for (Projectile entity : getExpr().getArray(e)) {
+					if (entity instanceof AbstractArrow abstractArrow) {
+						int dmg = abstractArrow.getKnockbackStrength() - strength;
+						if (dmg < 0) dmg = 0;
+						abstractArrow.setKnockbackStrength(dmg);
 					}
 				}
 				break;
 			case ADD:
-				if (abstractArrowExists)
-					for (Projectile entity : getExpr().getArray(e)) {
-						if (entity instanceof AbstractArrow) {
-							AbstractArrow abstractArrow = (AbstractArrow) entity;
-							int dmg = abstractArrow.getKnockbackStrength() + strength;
-							if (dmg < 0) return;
-							abstractArrow.setKnockbackStrength(dmg);
-						}
+				for (Projectile entity : getExpr().getArray(e)) {
+					if (entity instanceof AbstractArrow abstractArrow) {
+						int dmg = abstractArrow.getKnockbackStrength() + strength;
+						if (dmg < 0) return;
+						abstractArrow.setKnockbackStrength(dmg);
 					}
-				else
-					for (Projectile entity : getExpr().getArray(e)) {
-						if (entity instanceof Arrow) {
-							Arrow arrow = (Arrow) entity;
-							int dmg = arrow.getKnockbackStrength() + strength;
-							if (dmg < 0) return;
-							arrow.setKnockbackStrength(dmg);
-						}
-					}
+				}
 				break;
 			case RESET:
 			case SET:
 				for (Projectile entity : getExpr().getArray(e)) {
-					if (abstractArrowExists) {
-						if (entity instanceof AbstractArrow) ((AbstractArrow) entity).setKnockbackStrength(strength);
-					} else if (entity instanceof Arrow) {
-						((Arrow) entity).setKnockbackStrength(strength);
-					}
+					if (entity instanceof AbstractArrow abstractArrow)
+						abstractArrow.setKnockbackStrength(strength);
 				}
 				break;
 			default:

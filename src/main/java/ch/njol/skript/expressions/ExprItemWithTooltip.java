@@ -25,11 +25,9 @@ import org.jetbrains.annotations.Nullable;
 public class ExprItemWithTooltip extends PropertyExpression<ItemType, ItemType> {
 
 	static {
-		if (Skript.methodExists(ItemMeta.class, "isHideTooltip")) {// this method was added in the same version as the additional tooltip item flag
-			Skript.registerExpression(ExprItemWithTooltip.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtypes% with[:out] [entire|:additional] tool[ ]tip[s]"
-			);
-		}
+		Skript.registerExpression(ExprItemWithTooltip.class, ItemType.class, ExpressionType.PROPERTY,
+			"%itemtypes% with[:out] [entire|:additional] tool[ ]tip[s]"
+		);
 	}
 
 	private boolean without, entire;

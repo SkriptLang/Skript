@@ -31,8 +31,7 @@ import org.skriptlang.skript.bukkit.entity.EntityData;
 public class ExprEntitySnapshot extends SimplePropertyExpression<Object, EntitySnapshot> {
 
 	static {
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot"))
-			register(ExprEntitySnapshot.class, EntitySnapshot.class, "entity snapshot", "entities/entitydatas");
+		register(ExprEntitySnapshot.class, EntitySnapshot.class, "entity snapshot", "entities/entitydatas");
 	}
 
 	@Override

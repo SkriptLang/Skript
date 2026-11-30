@@ -25,12 +25,10 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 public class ExprPotionEffectTypeCategory extends SimplePropertyExpression<PotionEffectType, PotionEffectTypeCategory> {
 
 	public static void register(SyntaxRegistry registry) {
-		if (Skript.classExists("org.bukkit.potion.PotionEffectTypeCategory")) {
-			registry.register(SyntaxRegistry.EXPRESSION, infoBuilder(ExprPotionEffectTypeCategory.class, PotionEffectTypeCategory.class,
-				"potion [effect [type]] category", "potioneffecttypes", false)
-					.supplier(ExprPotionEffectTypeCategory::new)
-					.build());
-		}
+		registry.register(SyntaxRegistry.EXPRESSION, infoBuilder(ExprPotionEffectTypeCategory.class, PotionEffectTypeCategory.class,
+			"potion [effect [type]] category", "potioneffecttypes", false)
+				.supplier(ExprPotionEffectTypeCategory::new)
+				.build());
 	}
 
 	@Override

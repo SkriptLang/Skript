@@ -71,12 +71,9 @@ public class EffSecSpawn extends EffectSection {
 	}
 
 	static {
-		String acceptedTypes = "%entitytypes%";
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot"))
-			acceptedTypes = "%entitytypes/entitysnapshots%";
 		Skript.registerSection(EffSecSpawn.class,
-				"(spawn|summon) " + acceptedTypes + " [%directions% %locations%]",
-				"(spawn|summon) %number% of " + acceptedTypes + " [%directions% %locations%]"
+				"(spawn|summon) %entitytypes/entitysnapshots% [%directions% %locations%]",
+				"(spawn|summon) %number% of %entitytypes/entitysnapshots% [%directions% %locations%]"
 		);
 		EventValues.registerEventValue(SpawnEvent.class, Entity.class, SpawnEvent::getEntity);
 	}

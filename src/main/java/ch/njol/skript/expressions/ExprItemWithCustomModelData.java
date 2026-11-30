@@ -24,16 +24,9 @@ import java.util.List;
 @Since({"2.5", "2.12 (boolean/string/color support)"})
 public class ExprItemWithCustomModelData extends PropertyExpression<ItemType, ItemType> {
 
-	private static final boolean USE_NEW_CMD = Skript.classExists("org.bukkit.inventory.meta.components.CustomModelDataComponent");
-
 	static {
-		if (USE_NEW_CMD) {
-			Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtype% with [custom] model data %numbers/booleans/strings/colors%");
-		} else {
-			Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtype% with [custom] model data %number%");
-		}
+		Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
+			"%itemtype% with [custom] model data %numbers/booleans/strings/colors%");
 	}
 	
 	@SuppressWarnings("null")
@@ -53,15 +46,6 @@ public class ExprItemWithCustomModelData extends PropertyExpression<ItemType, It
 		Object[] data = this.data.getArray(event);
 		if (data.length == 0)
 			return source;
-		if (!USE_NEW_CMD) {
-			return get(source, item -> {
-				ItemType clone = item.clone();
-				ItemMeta meta = clone.getItemMeta();
-				meta.setCustomModelData(((Number) data[0]).intValue());
-				clone.setItemMeta(meta);
-				return clone;
-			});
-		}
 		//create lists
 		List<Float> floats = new ArrayList<>();
 		List<Boolean> flags = new ArrayList<>();

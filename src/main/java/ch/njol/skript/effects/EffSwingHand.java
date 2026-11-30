@@ -26,8 +26,6 @@ public class EffSwingHand extends Effect {
 			"make %livingentities% swing [their] off[ ]hand");
 	}
 	
-	public static final boolean SWINGING_IS_SUPPORTED = Skript.methodExists(LivingEntity.class, "swingMainHand");
-	
 	@SuppressWarnings("null")
 	private Expression<LivingEntity> entities;
 	private boolean isMainHand;
@@ -35,10 +33,6 @@ public class EffSwingHand extends Effect {
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
-		if (!SWINGING_IS_SUPPORTED) {
-			Skript.error("The swing hand effect requires Minecraft 1.15.2 or newer");
-			return false;
-		}
 		entities = (Expression<LivingEntity>) exprs[0];
 		isMainHand = matchedPattern == 0;
 		return true;

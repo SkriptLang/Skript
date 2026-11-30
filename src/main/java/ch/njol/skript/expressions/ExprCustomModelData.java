@@ -44,18 +44,12 @@ import java.util.function.IntFunction;
 @Since({"2.5", "2.12 (floats/flags/strings/colours/full model data)"})
 public class ExprCustomModelData extends PropertyExpression<ItemType, Object> {
 
-	private static final boolean USE_NEW_CMD = Skript.classExists("org.bukkit.inventory.meta.components.CustomModelDataComponent");
-
 	static {
-		if (USE_NEW_CMD) {
-			List<String> patterns = new ArrayList<>();
-			patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("[custom] model data", "itemtypes")));
-			patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("[custom] model data (1:floats|2:flags|3:strings|4:colo[u]rs)", "itemtype")));
-			patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("(5:(complete|full)) [custom] model data", "itemtype")));
-			Skript.registerExpression(ExprCustomModelData.class, Object.class, ExpressionType.PROPERTY, patterns.toArray(String[]::new));
-		} else {
-			register(ExprCustomModelData.class, Object.class, "[custom] model data", "itemtypes");
-		}
+		List<String> patterns = new ArrayList<>();
+		patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("[custom] model data", "itemtypes")));
+		patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("[custom] model data (1:floats|2:flags|3:strings|4:colo[u]rs)", "itemtype")));
+		patterns.addAll(Arrays.asList(PropertyExpression.getPatterns("(5:(complete|full)) [custom] model data", "itemtype")));
+		Skript.registerExpression(ExprCustomModelData.class, Object.class, ExpressionType.PROPERTY, patterns.toArray(String[]::new));
 	}
 
 	private enum CMDType {
@@ -92,7 +86,7 @@ public class ExprCustomModelData extends PropertyExpression<ItemType, Object> {
 		for (ItemType from : source) {
 			ItemMeta meta = from.getItemMeta();
 			if (dataType == CMDType.SINGLE_INT) {
-				if (meta.hasCustomModelData() && (!USE_NEW_CMD || !meta.getCustomModelDataComponent().getFloats().isEmpty()))
+				if (meta.hasCustomModelData() && !meta.getCustomModelDataComponent().getFloats().isEmpty())
 					return new Integer[]{meta.getCustomModelData()};
 				return new Integer[]{0};
 			}
@@ -165,7 +159,7 @@ public class ExprCustomModelData extends PropertyExpression<ItemType, Object> {
 		long oldData = 0;
 		if (meta.hasCustomModelData()) {
 			//noinspection UnstableApiUsage
-			if (!USE_NEW_CMD || !meta.getCustomModelDataComponent().getFloats().isEmpty())
+			if (!meta.getCustomModelDataComponent().getFloats().isEmpty())
 				oldData = meta.getCustomModelData();
 		}
 

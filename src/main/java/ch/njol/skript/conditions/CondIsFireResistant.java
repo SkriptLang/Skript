@@ -19,8 +19,7 @@ import org.bukkit.tag.DamageTypeTags;
 public class CondIsFireResistant extends PropertyCondition<ItemType> {
 
 	static {
-		if (Skript.methodExists(ItemMeta.class, "isFireResistant"))
-			PropertyCondition.register(CondIsFireResistant.class, "(fire resistant|resistant to fire)", "itemtypes");
+		PropertyCondition.register(CondIsFireResistant.class, "(fire resistant|resistant to fire)", "itemtypes");
 	}
 
 	@Override

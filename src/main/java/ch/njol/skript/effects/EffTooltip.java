@@ -27,12 +27,10 @@ import org.jetbrains.annotations.Nullable;
 public class EffTooltip extends Effect {
 
 	static {
-		if (Skript.methodExists(ItemMeta.class, "setHideTooltip", boolean.class)) { // this method was added in the same version as the additional tooltip item flag
-			Skript.registerEffect(EffTooltip.class,
-				"(show|reveal|:hide) %itemtypes%'[s] [entire|:additional] tool[ ]tip",
-				"(show|reveal|:hide) [the] [entire|:additional] tool[ ]tip of %itemtypes%"
-			);
-		}
+		Skript.registerEffect(EffTooltip.class,
+			"(show|reveal|:hide) %itemtypes%'[s] [entire|:additional] tool[ ]tip",
+			"(show|reveal|:hide) [the] [entire|:additional] tool[ ]tip of %itemtypes%"
+		);
 	}
 
 	@SuppressWarnings("NotNullFieldNotInitialized")

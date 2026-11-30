@@ -739,46 +739,42 @@ public class DefaultFunctions {
 
 		// joml functions - for display entities
 		{
-			if (Skript.classExists("org.joml.Quaternionf")) {
-				Functions.registerFunction(new SimpleJavaFunction<>("quaternion", new Parameter[]{
-						new Parameter<>("w", DefaultClasses.NUMBER, true, null),
-						new Parameter<>("x", DefaultClasses.NUMBER, true, null),
-						new Parameter<>("y", DefaultClasses.NUMBER, true, null),
-						new Parameter<>("z", DefaultClasses.NUMBER, true, null)
-					}, Classes.getExactClassInfo(Quaternionf.class), true) {
-						@Override
-						public Quaternionf[] executeSimple(Object[][] params) {
-							double w = ((Number) params[0][0]).doubleValue();
-							double x = ((Number) params[1][0]).doubleValue();
-							double y = ((Number) params[2][0]).doubleValue();
-							double z = ((Number) params[3][0]).doubleValue();
-							return CollectionUtils.array(new Quaternionf(x, y, z, w));
-						}
-					})
-					.description("Returns a quaternion from the given W, X, Y and Z parameters. ")
-					.examples("quaternion(1, 5.6, 45.21, 10)")
-					.since("2.10");
-			}
+			Functions.registerFunction(new SimpleJavaFunction<>("quaternion", new Parameter[]{
+					new Parameter<>("w", DefaultClasses.NUMBER, true, null),
+					new Parameter<>("x", DefaultClasses.NUMBER, true, null),
+					new Parameter<>("y", DefaultClasses.NUMBER, true, null),
+					new Parameter<>("z", DefaultClasses.NUMBER, true, null)
+				}, Classes.getExactClassInfo(Quaternionf.class), true) {
+					@Override
+					public Quaternionf[] executeSimple(Object[][] params) {
+						double w = ((Number) params[0][0]).doubleValue();
+						double x = ((Number) params[1][0]).doubleValue();
+						double y = ((Number) params[2][0]).doubleValue();
+						double z = ((Number) params[3][0]).doubleValue();
+						return CollectionUtils.array(new Quaternionf(x, y, z, w));
+					}
+				})
+				.description("Returns a quaternion from the given W, X, Y and Z parameters. ")
+				.examples("quaternion(1, 5.6, 45.21, 10)")
+				.since("2.10");
 
-			if (Skript.classExists("org.joml.AxisAngle4f")) {
-				Functions.registerFunction(new SimpleJavaFunction<>("axisAngle", new Parameter[]{
-						new Parameter<>("angle", DefaultClasses.NUMBER, true, null),
-						new Parameter<>("axis", DefaultClasses.VECTOR, true, null)
-					}, Classes.getExactClassInfo(Quaternionf.class), true) {
-						@Override
-						public Quaternionf[] executeSimple(Object[][] params) {
-							float angle = (float) (((Number) params[0][0]).floatValue() / 180 * Math.PI);
-							Vector v = ((Vector) params[1][0]);
-							if (v.isZero() || !Double.isFinite(v.getX()) || !Double.isFinite(v.getY()) || !Double.isFinite(v.getZ()))
-								return new Quaternionf[0];
-							Vector3f axis = ((Vector) params[1][0]).toVector3f();
-							return CollectionUtils.array(new Quaternionf(new AxisAngle4f(angle, axis)));
-						}
-					})
-					.description("Returns a quaternion from the given angle (in degrees) and axis (as a vector). This represents a rotation around the given axis by the given angle.")
-					.examples("axisangle(90, (vector from player's facing))")
-					.since("2.10");
-			}
+			Functions.registerFunction(new SimpleJavaFunction<>("axisAngle", new Parameter[]{
+					new Parameter<>("angle", DefaultClasses.NUMBER, true, null),
+					new Parameter<>("axis", DefaultClasses.VECTOR, true, null)
+				}, Classes.getExactClassInfo(Quaternionf.class), true) {
+					@Override
+					public Quaternionf[] executeSimple(Object[][] params) {
+						float angle = (float) (((Number) params[0][0]).floatValue() / 180 * Math.PI);
+						Vector v = ((Vector) params[1][0]);
+						if (v.isZero() || !Double.isFinite(v.getX()) || !Double.isFinite(v.getY()) || !Double.isFinite(v.getZ()))
+							return new Quaternionf[0];
+						Vector3f axis = ((Vector) params[1][0]).toVector3f();
+						return CollectionUtils.array(new Quaternionf(new AxisAngle4f(angle, axis)));
+					}
+				})
+				.description("Returns a quaternion from the given angle (in degrees) and axis (as a vector). This represents a rotation around the given axis by the given angle.")
+				.examples("axisangle(90, (vector from player's facing))")
+				.since("2.10");
 		} // end joml functions
 
 		Functions.registerFunction(new SimpleJavaFunction<>("formatNumber", new Parameter[]{

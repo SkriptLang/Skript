@@ -24,18 +24,8 @@ import java.util.Locale;
 @Since("2.5, 2.12 (expanded data types)")
 public class CondHasCustomModelData extends PropertyCondition<ItemType> {
 
-	// 1.21.5+
-	private static final boolean HAS_HAS_COMPONENT = Skript.methodExists(ItemMeta.class, "hasCustomModelDataComponent");
-
 	static {
-		// 1.21.4+
-		if (Skript.methodExists(ItemMeta.class, "getCustomModelDataComponent")) {
-			// new style
-			register(CondHasCustomModelData.class, PropertyType.HAVE, "[custom] model data [1:floats|2:flags|3:strings|4:colo[u]rs]", "itemtypes");
-		} else {
-			// old style
-			register(CondHasCustomModelData.class, PropertyType.HAVE, "[custom] model data", "itemtypes");
-		}
+		register(CondHasCustomModelData.class, PropertyType.HAVE, "[custom] model data [1:floats|2:flags|3:strings|4:colo[u]rs]", "itemtypes");
 	}
 
 	private enum CMDType {
@@ -59,7 +49,7 @@ public class CondHasCustomModelData extends PropertyCondition<ItemType> {
 	public boolean check(ItemType item) {
 		ItemMeta meta = item.getItemMeta();
 		if (dataType == CMDType.ANY)
-			return HAS_HAS_COMPONENT ? meta.hasCustomModelDataComponent() : meta.hasCustomModelData();
+			return meta.hasCustomModelDataComponent();
 		CustomModelDataComponent component = meta.getCustomModelDataComponent();
 		return switch (dataType) {
 			case FLOATS -> !component.getFloats().isEmpty();

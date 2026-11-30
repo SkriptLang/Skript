@@ -157,8 +157,7 @@ public class ExprPassenger extends SimpleExpression<Entity> { // REMIND create '
 	
 	@Override
 	public boolean isSingle() {
-		// In case it doesn't have multiple passenger support, it's up to the source expression to determine if it's single, otherwise is always false
-		return !PassengerUtils.hasMultiplePassenger() ? vehicle.isSingle() : false;
+		return false;
 	}
 	
 	@SuppressWarnings("unchecked")

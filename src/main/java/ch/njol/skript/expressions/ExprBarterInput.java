@@ -28,10 +28,8 @@ import org.jetbrains.annotations.Nullable;
 public class ExprBarterInput extends SimpleExpression<ItemType> implements EventRestrictedSyntax {
 
 	static {
-		if (Skript.classExists("org.bukkit.event.entity.PiglinBarterEvent")) {
-			Skript.registerExpression(ExprBarterInput.class, ItemType.class,
-					ExpressionType.SIMPLE, "[the] [piglin] barter[ing] input");
-		}
+		Skript.registerExpression(ExprBarterInput.class, ItemType.class,
+				ExpressionType.SIMPLE, "[the] [piglin] barter[ing] input");
 	}
 
 	@Override

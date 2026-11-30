@@ -23,14 +23,12 @@ import org.jetbrains.annotations.Nullable;
 public class EffExplodeCreeper extends Effect {
 
 	static {
-		if (Skript.methodExists(Creeper.class, "explode")) {
-			Skript.registerEffect(EffExplodeCreeper.class, 
-					"instantly explode [creeper[s]] %livingentities%",
-					"explode [creeper[s]] %livingentities% instantly",
-					"ignite creeper[s] %livingentities%",
-					"start (ignition|explosion) [process] of [creeper[s]] %livingentities%",
-					"stop (ignition|explosion) [process] of [creeper[s]] %livingentities%");
-		}
+		Skript.registerEffect(EffExplodeCreeper.class, 
+				"instantly explode [creeper[s]] %livingentities%",
+				"explode [creeper[s]] %livingentities% instantly",
+				"ignite creeper[s] %livingentities%",
+				"start (ignition|explosion) [process] of [creeper[s]] %livingentities%",
+				"stop (ignition|explosion) [process] of [creeper[s]] %livingentities%");
 	}
 
 	@SuppressWarnings("null")
@@ -40,22 +38,9 @@ public class EffExplodeCreeper extends Effect {
 
 	private boolean stop;
 
-	/*
-	 * setIgnited() was added in Paper 1.13
-	 * ignite() was added in Spigot 1.14, so we can use setIgnited() 
-	 * to offer this functionality to Paper 1.13 users.
-	 */
-	private final boolean paper = Skript.methodExists(Creeper.class, "setIgnited", boolean.class);
-
 	@SuppressWarnings({"unchecked", "null"})
 	@Override
 	public boolean init(final Expression<?>[] exprs, final int matchedPattern, final Kleenean isDelayed, final ParseResult parseResult) {
-		if (matchedPattern == 4) {
-			if (!paper) {
-				Skript.error("Stopping the ignition process is only possible on Paper 1.13+", ErrorQuality.SEMANTIC_ERROR);
-				return false;
-			}
-		}
 		entities = (Expression<LivingEntity>) exprs[0];
 		instant = matchedPattern == 0;
 		stop = matchedPattern == 4;
@@ -71,11 +56,7 @@ public class EffExplodeCreeper extends Effect {
 				} else if (stop) {
 					((Creeper) le).setIgnited(false);
 				} else {
-					if (paper) {
-						((Creeper) le).setIgnited(true);
-					} else {
-						((Creeper) le).ignite();
-					}
+					((Creeper) le).setIgnited(true);
 				}
 			}
 		}

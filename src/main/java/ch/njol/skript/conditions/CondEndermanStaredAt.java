@@ -17,8 +17,7 @@ import org.bukkit.entity.LivingEntity;
 public class CondEndermanStaredAt extends PropertyCondition<LivingEntity> {
 
 	static {
-		if (Skript.methodExists(Enderman.class, "hasBeenStaredAt"))
-			register(CondEndermanStaredAt.class, PropertyType.HAVE, "been stared at", "livingentities");
+		register(CondEndermanStaredAt.class, PropertyType.HAVE, "been stared at", "livingentities");
 	}
 
 	@Override

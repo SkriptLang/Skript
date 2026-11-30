@@ -18,9 +18,8 @@ import org.jetbrains.annotations.Nullable;
 public class EffClearEntityStorage extends Effect {
 
 	static {
-		if (Skript.methodExists(EntityBlockStorage.class, "clearEntities"))
-			Skript.registerEffect(EffClearEntityStorage.class,
-				"(clear|empty) the (stored entities|entity storage) of %blocks%");
+		Skript.registerEffect(EffClearEntityStorage.class,
+			"(clear|empty) the (stored entities|entity storage) of %blocks%");
 	}
 
 	private Expression<Block> blocks;

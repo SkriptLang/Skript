@@ -39,8 +39,7 @@ import org.skriptlang.skript.bukkit.entity.EntityData;
 public class ExprSpawnEggEntity extends SimplePropertyExpression<Object, EntitySnapshot> {
 
 	static {
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot"))
-			register(ExprSpawnEggEntity.class, EntitySnapshot.class, "spawn egg entity", "itemstacks/itemtypes/slots");
+		register(ExprSpawnEggEntity.class, EntitySnapshot.class, "spawn egg entity", "itemstacks/itemtypes/slots");
 	}
 
 	@Override

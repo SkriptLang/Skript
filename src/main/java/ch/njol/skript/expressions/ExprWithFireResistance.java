@@ -27,10 +27,9 @@ import org.jetbrains.annotations.Nullable;
 public class ExprWithFireResistance extends PropertyExpression<ItemType, ItemType> {
 
 	static {
-		if (Skript.methodExists(ItemMeta.class, "setFireResistant", boolean.class))
-			Skript.registerExpression(ExprWithFireResistance.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtype% with[:out] fire[ ]resistance",
-				"fire resistant %itemtype%");
+		Skript.registerExpression(ExprWithFireResistance.class, ItemType.class, ExpressionType.PROPERTY,
+			"%itemtype% with[:out] fire[ ]resistance",
+			"fire resistant %itemtype%");
 	}
 
 	private boolean out;

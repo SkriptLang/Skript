@@ -17,8 +17,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprLastResourcePackResponse extends SimplePropertyExpression<Player, Status> {
 
 	static {
-		if (Skript.methodExists(Player.class, "getResourcePackStatus"))
-			register(ExprLastResourcePackResponse.class, Status.class, "[last] resource pack response[s]", "players");
+		register(ExprLastResourcePackResponse.class, Status.class, "[last] resource pack response[s]", "players");
 	}
 
 	@Override

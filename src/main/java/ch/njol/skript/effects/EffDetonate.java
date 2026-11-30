@@ -24,7 +24,6 @@ import ch.njol.util.Kleenean;
 @Since("2.10")
 public class EffDetonate extends Effect {
 
-	private static final boolean HAS_WINDCHARGE = Skript.classExists("org.bukkit.entity.WindCharge");
 
 	static {
 		Skript.registerEffect(EffDetonate.class, "detonate %entities%");
@@ -44,7 +43,7 @@ public class EffDetonate extends Effect {
 		for (Entity entity : entities.getArray(event)) {
 			if (entity instanceof Firework firework) {
 				firework.detonate();
-			} else if (HAS_WINDCHARGE && entity instanceof WindCharge windCharge) {
+			} else if (entity instanceof WindCharge windCharge) {
 				windCharge.explode();
 			} else if (entity instanceof ExplosiveMinecart explosiveMinecart) {
 				explosiveMinecart.explode();

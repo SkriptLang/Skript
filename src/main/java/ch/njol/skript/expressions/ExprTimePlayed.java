@@ -28,8 +28,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.5, 2.7 (offline players)")
 public class ExprTimePlayed extends SimplePropertyExpression<OfflinePlayer, Timespan> {
 
-	private static final boolean IS_OFFLINE_SUPPORTED = Skript.methodExists(OfflinePlayer.class, "getStatistic", Statistic.class);
-
 	static {
 		register(ExprTimePlayed.class, Timespan.class, "(time played|play[ ]time)", "offlineplayers");
 	}
@@ -55,14 +53,7 @@ public class ExprTimePlayed extends SimplePropertyExpression<OfflinePlayer, Time
 
 		long ticks = ((Timespan) delta[0]).getAs(Timespan.TimePeriod.TICK);
 		for (OfflinePlayer offlinePlayer : getExpr().getArray(event)) {
-			if (!IS_OFFLINE_SUPPORTED && !offlinePlayer.isOnline())
-				continue;
-
-			Timespan playerTimespan = getTimePlayed(offlinePlayer);
-			if (playerTimespan == null)
-				continue;
-
-			long playerTicks = playerTimespan.getAs(Timespan.TimePeriod.TICK);
+			long playerTicks = getTimePlayed(offlinePlayer).getAs(Timespan.TimePeriod.TICK);
 			switch (mode) {
 				case ADD:
 					ticks = playerTicks + ticks;
@@ -72,11 +63,7 @@ public class ExprTimePlayed extends SimplePropertyExpression<OfflinePlayer, Time
 					break;
 			}
 
-			if (IS_OFFLINE_SUPPORTED) {
-				offlinePlayer.setStatistic(Statistic.PLAY_ONE_MINUTE, (int) ticks);
-			} else if (offlinePlayer.isOnline()) {
-				offlinePlayer.getPlayer().setStatistic(Statistic.PLAY_ONE_MINUTE, (int) ticks); // No NPE due to isOnline check
-			}
+			offlinePlayer.setStatistic(Statistic.PLAY_ONE_MINUTE, (int) ticks);
 		}
 	}
 	
@@ -90,14 +77,8 @@ public class ExprTimePlayed extends SimplePropertyExpression<OfflinePlayer, Time
 		return "time played";
 	}
 
-	@Nullable
 	private Timespan getTimePlayed(OfflinePlayer offlinePlayer) {
-		if (IS_OFFLINE_SUPPORTED) {
-			return new Timespan(Timespan.TimePeriod.TICK, offlinePlayer.getStatistic(Statistic.PLAY_ONE_MINUTE));
-		} else if (offlinePlayer.isOnline()) {
-			return new Timespan(Timespan.TimePeriod.TICK, offlinePlayer.getPlayer().getStatistic(Statistic.PLAY_ONE_MINUTE));
-		}
-		return null;
+		return new Timespan(Timespan.TimePeriod.TICK, offlinePlayer.getStatistic(Statistic.PLAY_ONE_MINUTE));
 	}
 	
 }

@@ -35,10 +35,7 @@ import org.bukkit.OfflinePlayer;
 public class CondIsOnline extends PropertyCondition<OfflinePlayer> {
 	
 	static {
-		if (Skript.methodExists(OfflinePlayer.class, "isConnected"))
-			register(CondIsOnline.class, "(online|:offline|:connected)", "offlineplayers");
-		else
-			register(CondIsOnline.class, "(online|:offline)", "offlineplayers");
+		register(CondIsOnline.class, "(online|:offline|:connected)", "offlineplayers");
 	}
 	
 	private boolean connected; // https://github.com/SkriptLang/Skript/issues/6100

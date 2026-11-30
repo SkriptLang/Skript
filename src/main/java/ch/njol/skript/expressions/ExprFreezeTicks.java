@@ -23,8 +23,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprFreezeTicks extends SimplePropertyExpression<Entity, Timespan> {
 
 	static {
-		if (Skript.methodExists(Entity.class, "getFreezeTicks"))
-			register(ExprFreezeTicks.class, Timespan.class, "freeze time", "entities");
+		register(ExprFreezeTicks.class, Timespan.class, "freeze time", "entities");
 	}
 
 	@Override

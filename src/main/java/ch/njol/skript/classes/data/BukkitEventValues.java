@@ -182,9 +182,7 @@ public final class BukkitEventValues {
 			return new BlockStateBlock(state, true);
 		}));
 		// BlockCanBuildEvent#getPlayer was added in 1.13
-		if (Skript.methodExists(BlockCanBuildEvent.class, "getPlayer")) {
-			registry.register(EventValue.simple(BlockCanBuildEvent.class, Player.class, BlockCanBuildEvent::getPlayer));
-		}
+		registry.register(EventValue.simple(BlockCanBuildEvent.class, Player.class, BlockCanBuildEvent::getPlayer));
 
 		// === EntityEvents ===
 		registry.register(EventValue.builder(EntityEvent.class, Entity.class)
@@ -226,8 +224,7 @@ public final class BukkitEventValues {
 
 		// ProjectileHitEvent
 		// ProjectileHitEvent#getHitBlock was added in 1.11
-		if (Skript.methodExists(ProjectileHitEvent.class, "getHitBlock"))
-			registry.register(EventValue.simple(ProjectileHitEvent.class, Block.class, ProjectileHitEvent::getHitBlock));
+		registry.register(EventValue.simple(ProjectileHitEvent.class, Block.class, ProjectileHitEvent::getHitBlock));
 		registry.register(EventValue.builder(ProjectileHitEvent.class, Entity.class)
 			.getter(event -> {
 				assert false;
@@ -237,13 +234,11 @@ public final class BukkitEventValues {
 			.excludedErrorMessage("Use 'projectile' and/or 'shooter' in projectile hit events")
 			.build());
 		registry.register(EventValue.simple(ProjectileHitEvent.class, Projectile.class, ProjectileHitEvent::getEntity));
-		if (Skript.methodExists(ProjectileHitEvent.class, "getHitBlockFace")) {
-			registry.register(EventValue.simple(ProjectileHitEvent.class, Direction.class, event -> {
-				BlockFace theHitFace = event.getHitBlockFace();
-				if (theHitFace == null) return null;
-				return new Direction(theHitFace, 1);
-			}));
-		}
+		registry.register(EventValue.simple(ProjectileHitEvent.class, Direction.class, event -> {
+			BlockFace theHitFace = event.getHitBlockFace();
+			if (theHitFace == null) return null;
+			return new Direction(theHitFace, 1);
+		}));
 		// ProjectileLaunchEvent
 		registry.register(EventValue.builder(ProjectileLaunchEvent.class, Entity.class)
 			.getter(event -> {
@@ -274,21 +269,10 @@ public final class BukkitEventValues {
 
 		// AreaEffectCloudApplyEvent
 		registry.register(EventValue.simple(AreaEffectCloudApplyEvent.class, LivingEntity[].class, event -> event.getAffectedEntities().toArray(new LivingEntity[0])));
-		registry.register(EventValue.simple(AreaEffectCloudApplyEvent.class, PotionEffectType.class, new Converter<>() {
-			private final boolean HAS_POTION_TYPE_METHOD = Skript.methodExists(AreaEffectCloud.class, "getBasePotionType");
-
-			@Override
-			public PotionEffectType convert(AreaEffectCloudApplyEvent event) {
-				// TODO needs to be reworked to support multiple values (there can be multiple potion effects)
-				if (HAS_POTION_TYPE_METHOD) {
-					PotionType base = event.getEntity().getBasePotionType();
-					if (base != null)
-						return base.getEffectType();
-				} else {
-					return event.getEntity().getBasePotionData().getType().getEffectType();
-				}
-				return null;
-			}
+		registry.register(EventValue.simple(AreaEffectCloudApplyEvent.class, PotionEffectType.class, event -> {
+			// TODO needs to be reworked to support multiple values (there can be multiple potion effects)
+			PotionType base = event.getEntity().getBasePotionType();
+			return base != null ? base.getEffectType() : null;
 		}));
 		// ItemSpawnEvent
 		registry.register(EventValue.simple(ItemSpawnEvent.class, ItemStack.class, event -> event.getEntity().getItemStack()));
@@ -538,8 +522,7 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(InventoryOpenEvent.class, Player.class, event -> (Player) event.getPlayer()));
 		//InventoryCloseEvent
 		registry.register(EventValue.simple(InventoryCloseEvent.class, Player.class, event -> (Player) event.getPlayer()));
-		if (Skript.classExists("org.bukkit.event.inventory.InventoryCloseEvent$Reason"))
-			registry.register(EventValue.simple(InventoryCloseEvent.class, InventoryCloseEvent.Reason.class, InventoryCloseEvent::getReason));
+		registry.register(EventValue.simple(InventoryCloseEvent.class, InventoryCloseEvent.Reason.class, InventoryCloseEvent::getReason));
 		//InventoryPickupItemEvent
 		registry.register(EventValue.simple(InventoryPickupItemEvent.class, Inventory.class, InventoryPickupItemEvent::getInventory));
 		registry.register(EventValue.simple(InventoryPickupItemEvent.class, Item.class, InventoryPickupItemEvent::getItem));
@@ -549,9 +532,7 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(PortalCreateEvent.class, Block[].class, event -> event.getBlocks().stream()
 			.map(BlockState::getBlock)
 			.toArray(Block[]::new)));
-		if (Skript.methodExists(PortalCreateEvent.class, "getEntity")) { // Minecraft 1.14+
-			registry.register(EventValue.simple(PortalCreateEvent.class, Entity.class, PortalCreateEvent::getEntity));
-		}
+		registry.register(EventValue.simple(PortalCreateEvent.class, Entity.class, PortalCreateEvent::getEntity));
 		//PlayerEditBookEvent
 		registry.register(EventValue.builder(PlayerEditBookEvent.class, ItemStack.class)
 			.getter(event -> {
@@ -772,12 +753,10 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(PlayerElytraBoostEvent.class, ItemStack.class, PlayerElytraBoostEvent::getItemStack));
 		registry.register(EventValue.simple(PlayerElytraBoostEvent.class, Entity.class, PlayerElytraBoostEvent::getFirework));
 
-		if (Skript.classExists("org.bukkit.event.block.VaultDisplayItemEvent")) {
-			registry.register(EventValue.builder(VaultDisplayItemEvent.class, ItemStack.class)
-				.getter(VaultDisplayItemEvent::getDisplayItem)
-				.registerChanger(ChangeMode.SET, VaultDisplayItemEvent::setDisplayItem)
-				.build());
-		}
+		registry.register(EventValue.builder(VaultDisplayItemEvent.class, ItemStack.class)
+			.getter(VaultDisplayItemEvent::getDisplayItem)
+			.registerChanger(ChangeMode.SET, VaultDisplayItemEvent::setDisplayItem)
+			.build());
 
 		registry.register(EventValue.simple(VillagerCareerChangeEvent.class, VillagerCareerChangeEvent.ChangeReason.class, VillagerCareerChangeEvent::getReason));
 		registry.register(EventValue.builder(VillagerCareerChangeEvent.class, Villager.Profession.class)

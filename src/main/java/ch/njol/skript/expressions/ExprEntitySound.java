@@ -113,8 +113,7 @@ public class ExprEntitySound extends SimpleExpression<String> {
 	});
 
 	static {
-		if (Skript.methodExists(LivingEntity.class, "getDeathSound"))
-			Skript.registerExpression(ExprEntitySound.class, String.class, ExpressionType.COMBINED, patterns.getPatterns());
+		Skript.registerExpression(ExprEntitySound.class, String.class, ExpressionType.COMBINED, patterns.getPatterns());
 	}
 
 	private boolean bigOrSpeedy;

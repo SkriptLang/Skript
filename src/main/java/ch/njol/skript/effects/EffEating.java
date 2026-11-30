@@ -22,7 +22,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.11")
 public class EffEating extends Effect {
 
-	private static final boolean SUPPORTS_HORSES = Skript.methodExists(AbstractHorse.class, "isEating");
 
 	static {
 		Skript.registerEffect(EffEating.class,
@@ -46,7 +45,7 @@ public class EffEating extends Effect {
 		for (LivingEntity entity : entities.getArray(event)) {
 			if (entity instanceof Panda panda) {
 				panda.setEating(start);
-			} else if (SUPPORTS_HORSES && entity instanceof AbstractHorse horse) {
+			} else if (entity instanceof AbstractHorse horse) {
 				horse.setEating(start);
 			}
 		}

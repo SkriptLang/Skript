@@ -39,8 +39,7 @@ import org.jetbrains.annotations.Nullable;
 public class CondIsPathfinding extends Condition {
 
 	static {
-		if (Skript.classExists("org.bukkit.entity.Mob") && Skript.methodExists(Mob.class, "getPathfinder"))
-			PropertyCondition.register(CondIsPathfinding.class, "pathfinding [to[wards] %-livingentity/location%]", "livingentities");
+		PropertyCondition.register(CondIsPathfinding.class, "pathfinding [to[wards] %-livingentity/location%]", "livingentities");
 	}
 
 	private Expression<LivingEntity> entities;
