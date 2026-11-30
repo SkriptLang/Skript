@@ -1,5 +1,6 @@
 package ch.njol.skript.expressions;
 
+import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.Changer.ChangerUtils;
 import ch.njol.skript.doc.Description;
@@ -42,7 +43,8 @@ import java.util.Locale;
 public class ExprXYZComponent extends SimplePropertyExpression<Object, Number> {
 
 	static {
-		register(ExprXYZComponent.class, Number.class, "[vector|quaternion] (:w|:x|:y|:z) [component[s]]", "vectors/quaternions");
+		if (!SkriptConfig.useTypeProperties.value())
+			register(ExprXYZComponent.class, Number.class, "[vector|quaternion] (:w|:x|:y|:z) [component[s]]", "vectors/quaternions");
 	}
 
 	private enum Axis {
