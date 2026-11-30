@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.*;
 import static org.skriptlang.skript.variables.storage.ManagerTests.value;
@@ -170,6 +171,186 @@ public class VariableStorageManagerMigrationTest {
 		synchronized (all.saved) {
 			assertSame(unreadable, all.saved.get("kills::steve"));
 		}
+	}
+
+	// ---- moving variables with storages that load on demand ----
+
+	private static RecordingStorage onDemand(String name, String... prefixes) {
+		return storage(name, prefixes).loadOnDemandForTest();
+	}
+
+	@Test
+	public void aStorageThatLoadsOnDemandPutsNothingInMemoryAndReadsNothingMore() {
+		RecordingStorage kills = onDemand("kills", "kills::");
+		kills.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(kills));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals("nothing is misplaced, so nothing is read", List.of(), kills.requests);
+		assertEquals(Map.of("kills::steve", "3"), stored(kills));
+	}
+
+	@Test
+	public void aMisplacedVariableMovesOutOfAnOnDemandStorageIntoMemory() {
+		RecordingStorage kills = storage("kills", "kills::"), old = onDemand("old");
+		old.saved.put("kills::steve", value("3"));
+		old.saved.put("deaths::steve", value("1"));
+
+		assertTrue(loadStorages(kills, old));
+		assertEquals("its owner loads at startup, so it's in memory", "3", globals.getVariable("kills::steve"));
+		assertNull("the rest of the on-demand storage isn't loaded", globals.getVariable("deaths::steve"));
+		assertEquals(1, old.requests.size());
+		assertEquals(Set.of("kills::steve"), old.requests.get(0).names());
+		assertEquals(Map.of("kills::steve", "3"), stored(kills));
+		assertEquals(Map.of("deaths::steve", "1"), stored(old));
+	}
+
+	@Test
+	public void aMisplacedVariableMovesIntoAnOnDemandStorageWithoutBeingLoaded() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = storage("default");
+		SerializedVariable.Value steve = value("3");
+		all.saved.put("kills::steve", steve);
+
+		assertTrue(loadStorages(kills, all));
+		assertNull("its owner loads on demand, so it isn't in memory", globals.getVariable("kills::steve"));
+		synchronized (kills.saved) {
+			assertSame("the stored bytes are moved, not serialized again", steve, kills.saved.get("kills::steve"));
+		}
+		assertEquals(Map.of(), stored(all));
+	}
+
+	@Test
+	public void aMisplacedVariableMovesBetweenOnDemandStoragesWhenTheCopyLoadsFirst() {
+		RecordingStorage bank = onDemand("bank", "bank::"), kills = onDemand("kills", "kills::");
+		bank.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(bank, kills));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals(Map.of("kills::steve", "3"), stored(kills));
+		assertEquals(Map.of(), stored(bank));
+	}
+
+	@Test
+	public void aMisplacedVariableMovesBetweenOnDemandStoragesWhenTheOwnerLoadsFirst() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = onDemand("default");
+		all.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(kills, all));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals("the owner is asked whether it has its own copy", 1, kills.requests.size());
+		assertEquals(Map.of("kills::steve", "3"), stored(kills));
+		assertEquals(Map.of(), stored(all));
+	}
+
+	@Test
+	public void anOnDemandOwnersCopyWinsWhenItLoadsFirst() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = onDemand("default");
+		kills.saved.put("kills::steve", value("owner"));
+		all.saved.put("kills::steve", value("stale"));
+
+		assertTrue(loadStorages(kills, all));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals("the losing copy's value is never read", List.of(), all.requests);
+		assertEquals(Map.of("kills::steve", "owner"), stored(kills));
+		assertEquals(Map.of(), stored(all));
+	}
+
+	@Test
+	public void anOnDemandOwnersCopyWinsWhenItLoadsLast() {
+		RecordingStorage bank = onDemand("bank", "bank::"), kills = onDemand("kills", "kills::");
+		bank.saved.put("kills::steve", value("stale"));
+		kills.saved.put("kills::steve", value("owner"));
+
+		assertTrue(loadStorages(bank, kills));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals("the owner already reported it while loading", List.of(), kills.requests);
+		assertEquals(List.of(), bank.requests);
+		assertEquals(Map.of("kills::steve", "owner"), stored(kills));
+		assertEquals(Map.of(), stored(bank));
+	}
+
+	@Test
+	public void anOnDemandOwnersCopyWinsOverAStartupCopy() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = storage("default");
+		kills.saved.put("kills::steve", value("owner"));
+		all.saved.put("kills::steve", value("stale"));
+
+		assertTrue(loadStorages(kills, all));
+		assertNull("the stale copy never reaches memory", globals.getVariable("kills::steve"));
+		assertEquals(Map.of("kills::steve", "owner"), stored(kills));
+		assertEquals(Map.of(), stored(all));
+	}
+
+	@Test
+	public void unownedVariablesInAnOnDemandStorageAreLoadedAndLeftThere() {
+		RecordingStorage kills = onDemand("kills", "kills::");
+		kills.saved.put("deaths::steve", value("1"));
+		kills.saved.put("-temp", value("2"));
+
+		assertTrue(loadStorages(kills));
+		assertEquals("1", globals.getVariable("deaths::steve"));
+		assertEquals("2", globals.getVariable("-temp"));
+		assertEquals(Map.of("deaths::steve", "1", "-temp", "2"), stored(kills));
+	}
+
+	@Test
+	public void theFirstUnownedCopyWins() {
+		RecordingStorage kills = onDemand("kills", "kills::"), bank = storage("bank", "bank::");
+		kills.saved.put("deaths::steve", value("first"));
+		bank.saved.put("deaths::steve", value("second"));
+
+		assertTrue(loadStorages(kills, bank));
+		assertEquals("first", globals.getVariable("deaths::steve"));
+	}
+
+	@Test
+	public void ifTheCopyCantBeReadItStaysWhereItIs() {
+		RecordingStorage kills = storage("kills", "kills::"), old = onDemand("old");
+		old.saved.put("kills::steve", value("3"));
+		old.failRequests = new IOException("unreachable");
+
+		assertTrue(loadStorages(kills, old));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals(Map.of(), stored(kills));
+		assertEquals(Map.of("kills::steve", "3"), stored(old));
+	}
+
+	@Test
+	public void ifTheOnDemandOwnerCantBeAskedNothingIsTouched() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = storage("default");
+		kills.saved.put("kills::steve", value("owner"));
+		all.saved.put("kills::steve", value("stale"));
+		kills.failRequests = new IOException("unreachable");
+
+		assertTrue(loadStorages(kills, all));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals(Map.of("kills::steve", "owner"), stored(kills));
+		assertEquals("which copy wins isn't known, so neither is deleted", Map.of("kills::steve", "stale"), stored(all));
+	}
+
+	@Test
+	public void anUnreadableCopyStaysWhereItIs() {
+		RecordingStorage kills = storage("kills", "kills::"), old = onDemand("old");
+		old.saved.put("kills::steve", new SerializedVariable.Value("gone", new byte[] {1}));
+
+		assertTrue(loadStorages(kills, old));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals(Map.of(), stored(kills));
+		synchronized (old.saved) {
+			assertTrue(old.saved.containsKey("kills::steve"));
+		}
+	}
+
+	@Test
+	public void aCopyInAnOnDemandStorageThatFailedToLoadStaysThere() {
+		RecordingStorage kills = storage("kills", "kills::"), old = onDemand("old");
+		old.saved.put("kills::steve", value("3"));
+		old.failLoad = new IOException("broke after reporting its names");
+
+		assertFalse(loadStorages(kills, old));
+		assertNull(globals.getVariable("kills::steve"));
+		assertEquals("a closed storage isn't read", List.of(), old.requests);
+		assertEquals(Map.of(), stored(kills));
 	}
 
 	// ---- reported changes ----
