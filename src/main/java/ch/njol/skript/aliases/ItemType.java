@@ -22,7 +22,9 @@ import ch.njol.yggdrasil.FieldHandler;
 import ch.njol.yggdrasil.Fields;
 import ch.njol.yggdrasil.Fields.FieldContext;
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilExtendedSerializable;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import com.google.common.collect.Iterators;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -364,6 +366,9 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 		return !types.isEmpty();
 	}
 
+	// 1.21.9+
+	private static final boolean USE_NEW_SKULL_PROFILE = Skript.methodExists(Skull.class, "setProfile", ResolvableProfile.class);
+
 	/**
 	 * Sets the given block to this ItemType
 	 *
@@ -389,14 +394,12 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 				if (offlinePlayer == null)
 					continue;
 				Skull skull = (Skull) block.getState();
-				if (offlinePlayer.getName() != null) {
-					skull.setOwningPlayer(offlinePlayer);
-				} else if (ItemUtils.CAN_CREATE_PLAYER_PROFILE) {
-					//noinspection deprecation
-					skull.setOwnerProfile(Bukkit.createPlayerProfile(offlinePlayer.getUniqueId(), ""));
+				PlayerProfile profile = offlinePlayer.getPlayerProfile();
+				if (USE_NEW_SKULL_PROFILE) {
+					skull.setProfile(ResolvableProfile.resolvableProfile(profile));
 				} else {
 					//noinspection deprecation
-					skull.setOwner("");
+					skull.setOwnerProfile(profile);
 				}
 				skull.update(false, applyPhysics);
 			}

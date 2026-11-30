@@ -5,7 +5,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.bukkitutil.InventoryUtils;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.command.CommandEvent;
-import org.skriptlang.skript.bukkit.entity.EntityData;
 import ch.njol.skript.events.bukkit.ScriptEvent;
 import ch.njol.skript.events.bukkit.SkriptStartEvent;
 import ch.njol.skript.events.bukkit.SkriptStopEvent;
@@ -20,10 +19,6 @@ import com.destroystokyo.paper.event.inventory.PrepareResultEvent;
 import com.destroystokyo.paper.event.player.PlayerElytraBoostEvent;
 import io.papermc.paper.event.entity.EntityMoveEvent;
 import io.papermc.paper.event.player.*;
-import io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent;
-import io.papermc.paper.event.world.border.WorldBorderBoundsChangeFinishEvent;
-import io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent;
-import io.papermc.paper.event.world.border.WorldBorderEvent;
 import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.block.Block;
@@ -62,6 +57,7 @@ import org.bukkit.event.world.WorldEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.bukkit.item.book.elements.expressions.ExprBookPages;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue.Time;
@@ -258,10 +254,8 @@ public final class BukkitEventValues {
 			.excludedErrorMessage("Use 'projectile' and/or 'shooter' in shoot events")
 			.build());
 		//ProjectileCollideEvent
-		if (Skript.classExists("com.destroystokyo.paper.event.entity.ProjectileCollideEvent")) {
-			registry.register(EventValue.simple(ProjectileCollideEvent.class, Projectile.class, ProjectileCollideEvent::getEntity));
-			registry.register(EventValue.simple(ProjectileCollideEvent.class, Entity.class, ProjectileCollideEvent::getCollidedWith));
-		}
+		registry.register(EventValue.simple(ProjectileCollideEvent.class, Projectile.class, ProjectileCollideEvent::getEntity));
+		registry.register(EventValue.simple(ProjectileCollideEvent.class, Entity.class, ProjectileCollideEvent::getCollidedWith));
 		registry.register(EventValue.simple(ProjectileLaunchEvent.class, Projectile.class, ProjectileLaunchEvent::getEntity));
 		// EntityTameEvent
 		registry.register(EventValue.simple(EntityTameEvent.class, Entity.class, EntityTameEvent::getEntity));
@@ -301,9 +295,7 @@ public final class BukkitEventValues {
 		// LightningStrikeEvent
 		registry.register(EventValue.simple(LightningStrikeEvent.class, Entity.class, LightningStrikeEvent::getLightning));
 		// EndermanAttackPlayerEvent
-		if (Skript.classExists("com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent")) {
-			registry.register(EventValue.simple(EndermanAttackPlayerEvent.class, Player.class, EndermanAttackPlayerEvent::getPlayer));
-		}
+		registry.register(EventValue.simple(EndermanAttackPlayerEvent.class, Player.class, EndermanAttackPlayerEvent::getPlayer));
 
 		// --- PlayerEvents ---
 		registry.register(EventValue.simple(PlayerEvent.class, Player.class, PlayerEvent::getPlayer));
@@ -499,8 +491,7 @@ public final class BukkitEventValues {
 			return inventories.toArray(new Inventory[0]);
 		}));
 		// PrepareAnvilEvent
-		if (Skript.classExists("com.destroystokyo.paper.event.inventory.PrepareResultEvent"))
-			registry.register(EventValue.simple(PrepareAnvilEvent.class, ItemStack.class, PrepareResultEvent::getResult));
+		registry.register(EventValue.simple(PrepareAnvilEvent.class, ItemStack.class, PrepareResultEvent::getResult));
 		//BlockFertilizeEvent
 		registry.register(EventValue.simple(BlockFertilizeEvent.class, Player.class, BlockFertilizeEvent::getPlayer));
 		registry.register(EventValue.simple(BlockFertilizeEvent.class, Block[].class, event -> event.getBlocks().stream()
@@ -594,13 +585,11 @@ public final class BukkitEventValues {
 		//PlayerTeleportEvent
 		registry.register(EventValue.simple(PlayerTeleportEvent.class, TeleportCause.class, PlayerTeleportEvent::getCause));
 		//EntityMoveEvent
-		if (Skript.classExists("io.papermc.paper.event.entity.EntityMoveEvent")) {
-			registry.register(EventValue.simple(EntityMoveEvent.class, Location.class, EntityMoveEvent::getFrom));
-			registry.register(EventValue.builder(EntityMoveEvent.class, Location.class)
-				.getter(EntityMoveEvent::getTo)
-				.time(Time.FUTURE)
-				.build());
-		}
+		registry.register(EventValue.simple(EntityMoveEvent.class, Location.class, EntityMoveEvent::getFrom));
+		registry.register(EventValue.builder(EntityMoveEvent.class, Location.class)
+			.getter(EntityMoveEvent::getTo)
+			.time(Time.FUTURE)
+			.build());
 		//CreatureSpawnEvent
 		registry.register(EventValue.simple(CreatureSpawnEvent.class, SpawnReason.class, CreatureSpawnEvent::getSpawnReason));
 		//PlayerRespawnEvent - 1.21.5+ added AbstractRespawnEvent as a base class, where prior to that, getRespawnReason was in PlayerRespawnEvent
@@ -646,23 +635,21 @@ public final class BukkitEventValues {
 		//PlayerRiptideEvent
 		registry.register(EventValue.simple(PlayerRiptideEvent.class, ItemStack.class, PlayerRiptideEvent::getItem));
 		//PlayerInventorySlotChangeEvent
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerInventorySlotChangeEvent")) {
-			registry.register(EventValue.simple(PlayerInventorySlotChangeEvent.class, ItemStack.class, PlayerInventorySlotChangeEvent::getNewItemStack));
-			registry.register(EventValue.builder(PlayerInventorySlotChangeEvent.class, ItemStack.class)
-				.getter(PlayerInventorySlotChangeEvent::getOldItemStack)
-				.time(Time.PAST)
-				.build());
-			registry.register(EventValue.simple(PlayerInventorySlotChangeEvent.class, Slot.class, event -> {
-				PlayerInventory inv = event.getPlayer().getInventory();
-				int slotIndex = event.getSlot();
-				// Not all indices point to inventory slots. Equipment, for example
-				if (slotIndex >= 36) {
-					return new ch.njol.skript.util.slot.EquipmentSlot(event.getPlayer(), slotIndex);
-				} else {
-					return new InventorySlot(inv, slotIndex);
-				}
-			}));
-		}
+		registry.register(EventValue.simple(PlayerInventorySlotChangeEvent.class, ItemStack.class, PlayerInventorySlotChangeEvent::getNewItemStack));
+		registry.register(EventValue.builder(PlayerInventorySlotChangeEvent.class, ItemStack.class)
+			.getter(PlayerInventorySlotChangeEvent::getOldItemStack)
+			.time(Time.PAST)
+			.build());
+		registry.register(EventValue.simple(PlayerInventorySlotChangeEvent.class, Slot.class, event -> {
+			PlayerInventory inv = event.getPlayer().getInventory();
+			int slotIndex = event.getSlot();
+			// Not all indices point to inventory slots. Equipment, for example
+			if (slotIndex >= 36) {
+				return new ch.njol.skript.util.slot.EquipmentSlot(event.getPlayer(), slotIndex);
+			} else {
+				return new InventorySlot(inv, slotIndex);
+			}
+		}));
 		//PrepareItemEnchantEvent
 		registry.register(EventValue.simple(PrepareItemEnchantEvent.class, Player.class, PrepareItemEnchantEvent::getEnchanter));
 		registry.register(EventValue.simple(PrepareItemEnchantEvent.class, ItemStack.class, PrepareItemEnchantEvent::getItem));
@@ -676,9 +663,7 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(EnchantItemEvent.class, Block.class, EnchantItemEvent::getEnchantBlock));
 		registry.register(EventValue.simple(HorseJumpEvent.class, Entity.class, HorseJumpEvent::getEntity));
 		// PlayerTradeEvent
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerTradeEvent")) {
-			registry.register(EventValue.simple(PlayerTradeEvent.class, AbstractVillager.class, PlayerTradeEvent::getVillager));
-		}
+		registry.register(EventValue.simple(PlayerTradeEvent.class, AbstractVillager.class, PlayerTradeEvent::getVillager));
 		// PlayerChangedWorldEvent
 		registry.register(EventValue.builder(PlayerChangedWorldEvent.class, World.class)
 			.getter(PlayerChangedWorldEvent::getFrom)
@@ -689,10 +674,8 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(PlayerEggThrowEvent.class, Egg.class, PlayerEggThrowEvent::getEgg));
 
 		// PlayerStopUsingItemEvent
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerStopUsingItemEvent")) {
-			registry.register(EventValue.simple(PlayerStopUsingItemEvent.class, Timespan.class, event -> new Timespan(Timespan.TimePeriod.TICK, event.getTicksHeldFor())));
-			registry.register(EventValue.simple(PlayerStopUsingItemEvent.class, ItemType.class, event -> new ItemType(event.getItem())));
-		}
+		registry.register(EventValue.simple(PlayerStopUsingItemEvent.class, Timespan.class, event -> new Timespan(Timespan.TimePeriod.TICK, event.getTicksHeldFor())));
+		registry.register(EventValue.simple(PlayerStopUsingItemEvent.class, ItemType.class, event -> new ItemType(event.getItem())));
 
 		// EntityResurrectEvent
 		registry.register(EventValue.simple(EntityResurrectEvent.class, Slot.class, event -> {
@@ -711,37 +694,25 @@ public final class BukkitEventValues {
 			.build());
 
 		// PlayerPickupArrowEvent
-		// This event value is restricted to MC 1.14+ due to an API change which has the return type changed
-		// which throws a NoSuchMethodError if used in a 1.13 server.
-		if (Skript.isRunningMinecraft(1, 14))
-			registry.register(EventValue.simple(PlayerPickupArrowEvent.class, Projectile.class, PlayerPickupArrowEvent::getArrow));
-
+		registry.register(EventValue.simple(PlayerPickupArrowEvent.class, Projectile.class, PlayerPickupArrowEvent::getArrow));
 		registry.register(EventValue.simple(PlayerPickupArrowEvent.class, ItemStack.class, event -> event.getItem().getItemStack()));
 
 		//PlayerQuitEvent
-		if (Skript.classExists("org.bukkit.event.player.PlayerQuitEvent$QuitReason"))
-			registry.register(EventValue.simple(PlayerQuitEvent.class, QuitReason.class, PlayerQuitEvent::getReason));
+		registry.register(EventValue.simple(PlayerQuitEvent.class, QuitReason.class, PlayerQuitEvent::getReason));
 
 		// PlayerStonecutterRecipeSelectEvent
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerStonecutterRecipeSelectEvent"))
-			registry.register(EventValue.simple(PlayerStonecutterRecipeSelectEvent.class, ItemStack.class, event -> event.getStonecuttingRecipe().getResult()));
+		registry.register(EventValue.simple(PlayerStonecutterRecipeSelectEvent.class, ItemStack.class, event -> event.getStonecuttingRecipe().getResult()));
 
 		// EntityTransformEvent
-		registry.register(EventValue.simple(EntityTransformEvent.class, Entity[].class, event -> event.getTransformedEntities().stream().toArray(Entity[]::new)));
+		registry.register(EventValue.simple(EntityTransformEvent.class, Entity[].class, event -> event.getTransformedEntities().toArray(Entity[]::new)));
 		registry.register(EventValue.simple(EntityTransformEvent.class, TransformReason.class, EntityTransformEvent::getTransformReason));
 
 		// BellRingEvent - these are BlockEvents and not EntityEvents, so they have declared methods for getEntity()
-		if (Skript.classExists("org.bukkit.event.block.BellRingEvent")) {
-			registry.register(EventValue.simple(BellRingEvent.class, Entity.class, BellRingEvent::getEntity));
+		registry.register(EventValue.simple(BellRingEvent.class, Entity.class, BellRingEvent::getEntity));
+		registry.register(EventValue.simple(BellRingEvent.class, Direction.class, event -> new Direction(event.getDirection(), 1)));
 
-			registry.register(EventValue.simple(BellRingEvent.class, Direction.class, event -> new Direction(event.getDirection(), 1)));
-		} else if (Skript.classExists("io.papermc.paper.event.block.BellRingEvent")) {
-			registry.register(EventValue.simple(io.papermc.paper.event.block.BellRingEvent.class, Entity.class, BellRingEvent::getEntity));
-		}
+		registry.register(EventValue.simple(BellResonateEvent.class, Entity[].class, event -> event.getResonatedEntities().toArray(new LivingEntity[0])));
 
-		if (Skript.classExists("org.bukkit.event.block.BellResonateEvent")) {
-			registry.register(EventValue.simple(BellResonateEvent.class, Entity[].class, event -> event.getResonatedEntities().toArray(new LivingEntity[0])));
-		}
 
 		// InventoryMoveItemEvent
 		registry.register(EventValue.simple(InventoryMoveItemEvent.class, Inventory.class, InventoryMoveItemEvent::getSource));
@@ -788,24 +759,18 @@ public final class BukkitEventValues {
 			.build());
 
 		// BeaconEffectEvent
-		if (Skript.classExists("com.destroystokyo.paper.event.block.BeaconEffectEvent")) {
-			registry.register(EventValue.builder(BeaconEffectEvent.class, PotionEffectType.class)
-				.getter(event -> event.getEffect().getType())
-				.excludes(BeaconEffectEvent.class)
-				.excludedErrorMessage("Use 'applied effect' in beacon effect events.")
-				.build());
-			registry.register(EventValue.simple(BeaconEffectEvent.class, Player.class, BeaconEffectEvent::getPlayer));
-		}
+		registry.register(EventValue.builder(BeaconEffectEvent.class, PotionEffectType.class)
+			.getter(event -> event.getEffect().getType())
+			.excludes(BeaconEffectEvent.class)
+			.excludedErrorMessage("Use 'applied effect' in beacon effect events.")
+			.build());
+		registry.register(EventValue.simple(BeaconEffectEvent.class, Player.class, BeaconEffectEvent::getPlayer));
 		// PlayerChangeBeaconEffectEvent
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerChangeBeaconEffectEvent")) {
-			registry.register(EventValue.simple(PlayerChangeBeaconEffectEvent.class, Block.class, PlayerChangeBeaconEffectEvent::getBeacon));
-		}
+		registry.register(EventValue.simple(PlayerChangeBeaconEffectEvent.class, Block.class, PlayerChangeBeaconEffectEvent::getBeacon));
 
 		// PlayerElytraBoostEvent
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerElytraBoostEvent")) {
-			registry.register(EventValue.simple(PlayerElytraBoostEvent.class, ItemStack.class, PlayerElytraBoostEvent::getItemStack));
-			registry.register(EventValue.simple(PlayerElytraBoostEvent.class, Entity.class, PlayerElytraBoostEvent::getFirework));
-		}
+		registry.register(EventValue.simple(PlayerElytraBoostEvent.class, ItemStack.class, PlayerElytraBoostEvent::getItemStack));
+		registry.register(EventValue.simple(PlayerElytraBoostEvent.class, Entity.class, PlayerElytraBoostEvent::getFirework));
 
 		if (Skript.classExists("org.bukkit.event.block.VaultDisplayItemEvent")) {
 			registry.register(EventValue.builder(VaultDisplayItemEvent.class, ItemStack.class)

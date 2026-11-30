@@ -14,7 +14,6 @@ import io.papermc.paper.event.player.*;
 import io.papermc.paper.event.world.border.WorldBorderBoundsChangeEvent;
 import io.papermc.paper.event.world.border.WorldBorderBoundsChangeFinishEvent;
 import io.papermc.paper.event.world.border.WorldBorderCenterChangeEvent;
-import org.bukkit.event.Event;
 import org.bukkit.event.block.*;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.enchantment.PrepareItemEnchantEvent;
@@ -22,7 +21,6 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.*;
 import org.bukkit.event.player.*;
 import org.bukkit.event.server.BroadcastMessageEvent;
-import org.bukkit.event.server.ServerListPingEvent;
 import org.bukkit.event.vehicle.*;
 import org.bukkit.event.weather.LightningStrikeEvent;
 import org.bukkit.event.world.*;
@@ -32,8 +30,6 @@ import org.bukkit.event.world.*;
  */
 public class SimpleEvents {
 	static {
-		// TODO - remove unncessary classExists checks when Spigot support is dropped
-
 		Skript.registerEvent("Can Build Check", SimpleEvent.class, BlockCanBuildEvent.class, "[block] can build check")
 				.description("Called when a player rightclicks on a block while holding a block or a placeable item. You can either cancel the event to prevent the block from being built, or uncancel it to allow it.",
 						"Please note that the <a href='#ExprDurability'>data value</a> of the block to be placed is not available in this event, only its <a href='#ExprIdOf'>ID</a>.")
@@ -233,12 +229,11 @@ public class SimpleEvents {
 						"\tif victim's health <= 3:",
 						"\t\tdelete event-projectile")
 				.since("1.0");
-		if (Skript.classExists("com.destroystokyo.paper.event.entity.ProjectileCollideEvent"))
-			Skript.registerEvent("Projectile Collide", SimpleEvent.class, ProjectileCollideEvent.class, "projectile collide")
-			.description("Called when a projectile collides with an entity.")
-			.examples("on projectile collide:",
-				"\tteleport shooter of event-projectile to event-entity")
-			.since("2.5");
+		Skript.registerEvent("Projectile Collide", SimpleEvent.class, ProjectileCollideEvent.class, "projectile collide")
+		.description("Called when a projectile collides with an entity.")
+		.examples("on projectile collide:",
+			"\tteleport shooter of event-projectile to event-entity")
+		.since("2.5");
 		Skript.registerEvent("Shoot", SimpleEvent.class, ProjectileLaunchEvent.class, "[projectile] (shoot|launch)")
 				.description("Called whenever a <a href='#projectile'>projectile</a> is shot. Use the <a href='#ExprShooter'>shooter expression</a> to get who shot the projectile.")
 				.examples("on shoot:",
@@ -275,35 +270,16 @@ public class SimpleEvents {
 						"\tif event-entity is a spider:",
 						"\t\tkill event-entity")
 				.since("1.0");
-		if (Skript.classExists("org.bukkit.event.entity.EntityMountEvent") || Skript.classExists("org.spigotmc.event.entity.EntityMountEvent")) {
-			Class<? extends Event> mountEventClass = null;
-			Class<? extends Event> dismountEventClass = null;
-			if (Skript.classExists("org.bukkit.event.entity.EntityMountEvent")) {
-				mountEventClass = EntityMountEvent.class;
-				dismountEventClass = EntityDismountEvent.class;
-			} else {
-				try {
-					mountEventClass = (Class<? extends Event>) Class.forName("org.spigotmc.event.entity.EntityMountEvent");
-					dismountEventClass = (Class<? extends Event>) Class.forName("org.spigotmc.event.entity.EntityDismountEvent");
-				} catch (ClassNotFoundException e) {
-					Skript.exception(e, "Failed to load legacy mount/dismount event classes. These events may not work.");
-				}
-			}
-			if (mountEventClass != null) {
-				Skript.registerEvent("Entity Mount", SimpleEvent.class, mountEventClass, "mount[ing]")
-					.description("Called when entity starts riding another.")
-					.examples("on mount:",
-							"\tcancel event")
-					.since("2.2-dev13b");
-			}
-			if (dismountEventClass != null) {
-				Skript.registerEvent("Entity Dismount", SimpleEvent.class, dismountEventClass, "dismount[ing]")
-					.description("Called when an entity dismounts.")
-					.examples("on dismount:",
-							"\tkill event-entity")
-					.since("2.2-dev13b");
-			}
-		}
+		Skript.registerEvent("Entity Mount", SimpleEvent.class, EntityMountEvent.class, "mount[ing]")
+				.description("Called when entity starts riding another.")
+				.examples("on mount:",
+						"\tcancel event")
+				.since("2.2-dev13b");
+		Skript.registerEvent("Entity Dismount", SimpleEvent.class, EntityDismountEvent.class, "dismount[ing]")
+				.description("Called when an entity dismounts.")
+				.examples("on dismount:",
+						"\tkill event-entity")
+				.since("2.2-dev13b");
 
 		Skript.registerEvent("Gliding State Change", SimpleEvent.class, EntityToggleGlideEvent.class, "(gliding state change|toggl(e|ing) gliding)")
 				.description("Called when an entity toggles glider on or off, or when server toggles gliding state of an entity forcibly.")
@@ -363,15 +339,13 @@ public class SimpleEvents {
 					"		send \"Hello!\"")
 				.since("2.3");
 
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerJumpEvent")) {
-			Skript.registerEvent("Jump", SimpleEvent.class, PlayerJumpEvent.class, "[player] jump[ing]")
-					.description("Called whenever a player jumps.",
-							"This event requires PaperSpigot.")
-					.examples("on jump:",
-							"	event-player does not have permission \"jump\"",
-							"	cancel event")
-					.since("2.3");
-		}
+		Skript.registerEvent("Jump", SimpleEvent.class, PlayerJumpEvent.class, "[player] jump[ing]")
+				.description("Called whenever a player jumps.",
+						"This event requires PaperSpigot.")
+				.examples("on jump:",
+						"	event-player does not have permission \"jump\"",
+						"	cancel event")
+				.since("2.3");
 		Skript.registerEvent("Hand Item Swap", SimpleEvent.class, PlayerSwapHandItemsEvent.class, "swap[ping of] [(hand|held)] item[s]")
 				.description("Called whenever a player swaps the items in their main- and offhand slots.",
 					"Works also when one or both of the slots are empty.",
@@ -384,9 +358,7 @@ public class SimpleEvents {
 					"	cancel event")
 				.since("2.3");
 
-		Class<? extends Event> serverListPingEventClass = (Skript.classExists("com.destroystokyo.paper.event.server.PaperServerListPingEvent")
-			? PaperServerListPingEvent.class : ServerListPingEvent.class);
-		Skript.registerEvent("Server List Ping", SimpleEvent.class, serverListPingEventClass, "server [list] ping")
+		Skript.registerEvent("Server List Ping", SimpleEvent.class, PaperServerListPingEvent.class, "server [list] ping")
 				.description("Called when a server list ping is coming in, generally when a Minecraft client pings the server to show its information in the server list.",
 						"The <a href='#ExprIP'>IP</a> expression can be used to get the IP adress of the pinger.",
 						"This event can be cancelled on PaperSpigot 1.12.2+ only and this means the player will see the server as offline (but still can join).",
@@ -471,81 +443,67 @@ public class SimpleEvents {
 				"\t\tset repair cost to repair cost * 50%",
 				"\t\tsend \"You're LUCKY! You got 50% discount.\" to player")
 			.since("2.7");
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerTradeEvent")) {
-			Skript.registerEvent("Player Trade", SimpleEvent.class, PlayerTradeEvent.class, "player trad(e|ing)")
-				.description("Called when a player has traded with a villager.")
-				.examples("on player trade:",
-					"\tchance of 50%:",
-					"\t\tcancel event",
-					"\t\tsend \"The trade was somehow denied!\" to player")
+		Skript.registerEvent("Player Trade", SimpleEvent.class, PlayerTradeEvent.class, "player trad(e|ing)")
+			.description("Called when a player has traded with a villager.")
+			.examples("on player trade:",
+				"\tchance of 50%:",
+				"\t\tcancel event",
+				"\t\tsend \"The trade was somehow denied!\" to player")
+			.since("2.7");
+		Skript.registerEvent("Entity Jump", SimpleEvent.class, EntityJumpEvent.class, "entity jump[ing]")
+			.description("Called when an entity jumps.")
+			.examples("on entity jump:",
+				"\tif entity is a wither skeleton:",
+				"\t\tcancel event")
+			.since("2.7");
+		Skript.registerEvent("Anvil Damage", SimpleEvent.class, AnvilDamagedEvent.class, "anvil damag(e|ing)")
+			.description("Called when an anvil is damaged/broken from being used to repair/rename items.",
+						 "Note: this does not include anvil damage from falling.")
+			.examples("on anvil damage:",
+				"\tcancel the event")
+			.since("2.7");
+
+		Skript.registerEvent("Stop Using Item", SimpleEvent.class, PlayerStopUsingItemEvent.class,
+						"[player] (stop|end) (using item|item use)")
+				.description("Called when a player stops using an item. For example, when the player releases the " +
+						"interact button when holding a bow, an edible item, or a spyglass.",
+						"Note that event-timespan will return the time the item was used for.")
+				.examples(
+					"on player stop using item:",
+						"\tbroadcast \"%player% used %event-item% for %event-timespan%.\"")
+				.since("2.8.0");
+
+		Skript.registerEvent("Ready Arrow", SimpleEvent.class, PlayerReadyArrowEvent.class, "[player] ((ready|choose|draw|load) arrow|arrow (choose|draw|load))")
+				.description("Called when a player is firing a bow and the server is choosing an arrow to use.",
+						"Cancelling this event will skip the current arrow item and fire a new event for the next arrow item.",
+						"The arrow and bow in the event can be accessed with the Readied Arrow/Bow expression.")
+				.examples(
+					"on player ready arrow:",
+						"\tselected bow's name is \"Spectral Bow\"",
+						"\tif selected arrow is not a spectral arrow:",
+							"\t\tcancel event"
+				)
+				.since("2.8.0");
+
+		Skript.registerEvent("Inventory Slot Change", SimpleEvent.class, PlayerInventorySlotChangeEvent.class, "[player] inventory slot chang(e|ing)")
+				.description("Called when a slot in a player's inventory is changed.", "Warning: setting the event-slot to a new item can result in an infinite loop.")
+				.examples(
+					"on inventory slot change:",
+						"\tif event-item is a diamond:",
+							"\t\tsend \"You obtained a diamond!\" to player"
+				)
 				.since("2.7");
-		}
-		if (Skript.classExists("com.destroystokyo.paper.event.entity.EntityJumpEvent")) {
-			Skript.registerEvent("Entity Jump", SimpleEvent.class, EntityJumpEvent.class, "entity jump[ing]")
-				.description("Called when an entity jumps.")
-				.examples("on entity jump:",
-					"\tif entity is a wither skeleton:",
-					"\t\tcancel event")
+
+		Skript.registerEvent("Player Deep Sleep", SimpleEvent.class, PlayerDeepSleepEvent.class, "[player] deep sleep[ing]")
+				.description(
+						"Called when a player has slept long enough to count as passing the night/storm.",
+						"Cancelling this event will prevent the player from being counted as deeply sleeping unless they exit and re-enter the bed."
+				)
+				.examples(
+						"on player deep sleeping:",
+						"\tsend \"Zzzz..\" to player"
+				)
 				.since("2.7");
-		}
-		if (Skript.classExists("com.destroystokyo.paper.event.block.AnvilDamagedEvent")) {
-			Skript.registerEvent("Anvil Damage", SimpleEvent.class, AnvilDamagedEvent.class, "anvil damag(e|ing)")
-				.description("Called when an anvil is damaged/broken from being used to repair/rename items.",
-							 "Note: this does not include anvil damage from falling.")
-				.examples("on anvil damage:",
-					"\tcancel the event")
-				.since("2.7");
-		}
-
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerStopUsingItemEvent")) {
-			Skript.registerEvent("Stop Using Item", SimpleEvent.class, PlayerStopUsingItemEvent.class,
-							"[player] (stop|end) (using item|item use)")
-					.description("Called when a player stops using an item. For example, when the player releases the " +
-							"interact button when holding a bow, an edible item, or a spyglass.",
-							"Note that event-timespan will return the time the item was used for.")
-					.examples(
-						"on player stop using item:",
-							"\tbroadcast \"%player% used %event-item% for %event-timespan%.\"")
-					.since("2.8.0");
-		}
-
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerReadyArrowEvent")) {
-			Skript.registerEvent("Ready Arrow", SimpleEvent.class, PlayerReadyArrowEvent.class, "[player] ((ready|choose|draw|load) arrow|arrow (choose|draw|load))")
-					.description("Called when a player is firing a bow and the server is choosing an arrow to use.",
-							"Cancelling this event will skip the current arrow item and fire a new event for the next arrow item.",
-							"The arrow and bow in the event can be accessed with the Readied Arrow/Bow expression.")
-					.examples(
-						"on player ready arrow:",
-							"\tselected bow's name is \"Spectral Bow\"",
-							"\tif selected arrow is not a spectral arrow:",
-								"\t\tcancel event"
-					)
-					.since("2.8.0");
-		}
-
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerInventorySlotChangeEvent")) {
-			Skript.registerEvent("Inventory Slot Change", SimpleEvent.class, PlayerInventorySlotChangeEvent.class, "[player] inventory slot chang(e|ing)")
-					.description("Called when a slot in a player's inventory is changed.", "Warning: setting the event-slot to a new item can result in an infinite loop.")
-					.examples(
-						"on inventory slot change:",
-							"\tif event-item is a diamond:",
-								"\t\tsend \"You obtained a diamond!\" to player"
-					)
-					.since("2.7");
-		}
-
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerDeepSleepEvent")) {
-			Skript.registerEvent("Player Deep Sleep", SimpleEvent.class, PlayerDeepSleepEvent.class, "[player] deep sleep[ing]")
-					.description(
-							"Called when a player has slept long enough to count as passing the night/storm.",
-							"Cancelling this event will prevent the player from being counted as deeply sleeping unless they exit and re-enter the bed."
-					)
-					.examples(
-							"on player deep sleeping:",
-							"\tsend \"Zzzz..\" to player"
-					)
-					.since("2.7");
-		}
 
 		Skript.registerEvent("Player Pickup Arrow", SimpleEvent.class, PlayerPickupArrowEvent.class, "[player] (pick[ing| ]up [an] arrow|arrow pick[ing| ]up)")
 				.description("Called when a player picks up an arrow from the ground.")
@@ -592,36 +550,32 @@ public class SimpleEvents {
 			)
 			.since("2.9.0");
 
-		if (Skript.classExists("com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent")) {
-			Skript.registerEvent("Enderman Enrage", SimpleEvent.class, com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent.class, "enderman (enrage|anger)")
-					.description(
-						"Called when an enderman gets mad because a player looked at them.",
-						"Note: This does not stop enderman from targeting the player as a result of getting damaged."
-					)
-					.examples(
-						"# Stops endermen from getting angry players with the permission \"safeFrom.enderman\"",
-						"on enderman enrage:",
-							"\tif player has permission \"safeFrom.enderman\":",
-								"\t\tcancel event"
-					)
-					.since("2.9.0");
-		}
-
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerChangeBeaconEffectEvent")) {
-			Skript.registerEvent("Beacon Change Effect", SimpleEvent.class, PlayerChangeBeaconEffectEvent.class,
-					"beacon change effect", "beacon effect change", "player chang(e[s]|ing) [of] beacon effect")
-				.description("Called when a player changes the effects of a beacon.")
-				.examples(
-					"on beacon effect change:",
-						"\tbroadcast event-player",
-						"\tbroadcast event-block",
-						"\tbroadcast primary beacon effect",
-						"\tbroadcast secondary beacon effect",
-					"on beacon change effect:",
-					"on player change beacon effect:"
+		Skript.registerEvent("Enderman Enrage", SimpleEvent.class, com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent.class, "enderman (enrage|anger)")
+				.description(
+					"Called when an enderman gets mad because a player looked at them.",
+					"Note: This does not stop enderman from targeting the player as a result of getting damaged."
 				)
-				.since("2.10");
-		}
+				.examples(
+					"# Stops endermen from getting angry players with the permission \"safeFrom.enderman\"",
+					"on enderman enrage:",
+						"\tif player has permission \"safeFrom.enderman\":",
+							"\t\tcancel event"
+				)
+				.since("2.9.0");
+
+		Skript.registerEvent("Beacon Change Effect", SimpleEvent.class, PlayerChangeBeaconEffectEvent.class,
+				"beacon change effect", "beacon effect change", "player chang(e[s]|ing) [of] beacon effect")
+			.description("Called when a player changes the effects of a beacon.")
+			.examples(
+				"on beacon effect change:",
+					"\tbroadcast event-player",
+					"\tbroadcast event-block",
+					"\tbroadcast primary beacon effect",
+					"\tbroadcast secondary beacon effect",
+				"on beacon change effect:",
+				"on player change beacon effect:"
+			)
+			.since("2.10");
 
 		Skript.registerEvent("Broadcast", SimpleEvent.class, BroadcastMessageEvent.class, "broadcast")
 			.description("Called when a message is broadcasted.")
@@ -656,16 +610,14 @@ public class SimpleEvents {
 			)
 			.since("2.10");
 
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerElytraBoostEvent")) {
-			Skript.registerEvent("Elytra Boost", SimpleEvent.class, PlayerElytraBoostEvent.class, "elytra boost")
-				.description("Called when a player uses a firework to boost their fly speed when flying with an elytra.")
-				.examples(
-					"on elytra boost:",
-						"\tif the used firework will be consumed:",
-							"\t\tprevent the used firework from being consume"
-				)
-				.since("2.10");
-		}
+		Skript.registerEvent("Elytra Boost", SimpleEvent.class, PlayerElytraBoostEvent.class, "elytra boost")
+			.description("Called when a player uses a firework to boost their fly speed when flying with an elytra.")
+			.examples(
+				"on elytra boost:",
+					"\tif the used firework will be consumed:",
+						"\t\tprevent the used firework from being consume"
+			)
+			.since("2.10");
 
 		Skript.registerEvent("Bat Toggle Sleep", SimpleEvent.class, BatToggleSleepEvent.class, "bat toggle sleep")
 			.description("Called when a bat attempts to go to sleep or wakes up.")

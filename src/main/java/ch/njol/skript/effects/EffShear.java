@@ -31,11 +31,9 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.0 (cows, sheep & snowmen), 2.8.0 (all shearable entities)")
 public class EffShear extends Effect {
 
-	private static final boolean INTERFACE_METHOD = Skript.classExists("io.papermc.paper.entity.Shearable");
-
 	static {
 		Skript.registerEffect(EffShear.class,
-				(INTERFACE_METHOD ? "[:force] " : "") + "shear %livingentities%",
+				"[:force] shear %livingentities%",
 				"un[-]shear %livingentities%");
 	}
 
@@ -55,7 +53,7 @@ public class EffShear extends Effect {
 	@Override
 	protected void execute(Event event) {
 		for (LivingEntity entity : entity.getArray(event)) {
-			if (shear && INTERFACE_METHOD) {
+			if (shear) {
 				if (!(entity instanceof Shearable))
 					continue;
 				Shearable shearable = ((Shearable) entity);

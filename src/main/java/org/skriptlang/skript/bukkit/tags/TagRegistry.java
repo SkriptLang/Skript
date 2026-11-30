@@ -39,52 +39,50 @@ public class TagRegistry {
 		tagSourceMap.put(TagType.BLOCKS, new BukkitTagSource<>("blocks", TagType.BLOCKS));
 		tagSourceMap.put(TagType.ENTITIES, new BukkitTagSource<>("entity_types", TagType.ENTITIES));
 
-		if (TagModule.PAPER_TAGS_EXIST) {
-			try {
-				List<Tag<Material>> itemTags = new ArrayList<>();
-				List<Tag<Material>> blockTags = new ArrayList<>();
-				List<Tag<Material>> blockAndItemTag = new ArrayList<>();
-				for (Field field : MaterialTags.class.getDeclaredFields()) {
-					if (field.canAccess(null)) {
-						//noinspection unchecked
-						Tag<Material> tag = (Tag<Material>) field.get(null);
-						boolean hasItem = false;
-						boolean hasBlock = false;
-						for (Material material : tag.getValues()) {
-							if (!hasBlock && material.isBlock()) {
-								blockTags.add(tag);
-								hasBlock = true;
-							}
-							if (!hasItem && material.isItem()) {
-								itemTags.add(tag);
-								hasItem = true;
-							}
-							if (hasItem && hasBlock) {
-								blockAndItemTag.add(tag);
-								break;
-							}
+		try {
+			List<Tag<Material>> itemTags = new ArrayList<>();
+			List<Tag<Material>> blockTags = new ArrayList<>();
+			List<Tag<Material>> blockAndItemTag = new ArrayList<>();
+			for (Field field : MaterialTags.class.getDeclaredFields()) {
+				if (field.canAccess(null)) {
+					//noinspection unchecked
+					Tag<Material> tag = (Tag<Material>) field.get(null);
+					boolean hasItem = false;
+					boolean hasBlock = false;
+					for (Material material : tag.getValues()) {
+						if (!hasBlock && material.isBlock()) {
+							blockTags.add(tag);
+							hasBlock = true;
+						}
+						if (!hasItem && material.isItem()) {
+							itemTags.add(tag);
+							hasItem = true;
+						}
+						if (hasItem && hasBlock) {
+							blockAndItemTag.add(tag);
+							break;
 						}
 					}
 				}
-				PaperTagSource<Material> paperMaterialTags = new PaperTagSource<>(blockAndItemTag, TagType.BLOCKS, TagType.ITEMS);
-				PaperTagSource<Material> paperItemTags = new PaperTagSource<>(itemTags, TagType.ITEMS);
-				PaperTagSource<Material> paperBlockTags = new PaperTagSource<>(blockTags, TagType.BLOCKS);
-				tagSourceMap.put(TagType.BLOCKS, paperMaterialTags);
-				tagSourceMap.put(TagType.ITEMS, paperMaterialTags);
+			}
+			PaperTagSource<Material> paperMaterialTags = new PaperTagSource<>(blockAndItemTag, TagType.BLOCKS, TagType.ITEMS);
+			PaperTagSource<Material> paperItemTags = new PaperTagSource<>(itemTags, TagType.ITEMS);
+			PaperTagSource<Material> paperBlockTags = new PaperTagSource<>(blockTags, TagType.BLOCKS);
+			tagSourceMap.put(TagType.BLOCKS, paperMaterialTags);
+			tagSourceMap.put(TagType.ITEMS, paperMaterialTags);
 
-				tagSourceMap.put(TagType.BLOCKS, paperBlockTags);
-				tagSourceMap.put(TagType.ITEMS, paperItemTags);
+			tagSourceMap.put(TagType.BLOCKS, paperBlockTags);
+			tagSourceMap.put(TagType.ITEMS, paperItemTags);
 
-				List<Tag<EntityType>> entityTags = new ArrayList<>();
-				for (Field field : EntityTags.class.getDeclaredFields()) {
-					if (field.canAccess(null))
-						//noinspection unchecked
-						entityTags.add((Tag<EntityType>) field.get(null));
-				}
-				PaperTagSource<EntityType> paperEntityTags = new PaperTagSource<>(entityTags, TagType.ENTITIES);
-				tagSourceMap.put(TagType.ENTITIES, paperEntityTags);
-			} catch (IllegalAccessException ignored) {}
-		}
+			List<Tag<EntityType>> entityTags = new ArrayList<>();
+			for (Field field : EntityTags.class.getDeclaredFields()) {
+				if (field.canAccess(null))
+					//noinspection unchecked
+					entityTags.add((Tag<EntityType>) field.get(null));
+			}
+			PaperTagSource<EntityType> paperEntityTags = new PaperTagSource<>(entityTags, TagType.ENTITIES);
+			tagSourceMap.put(TagType.ENTITIES, paperEntityTags);
+		} catch (IllegalAccessException ignored) {}
 
 		SkriptTagSource.makeDefaultSources();
 		tagSourceMap.put(TagType.ITEMS, SkriptTagSource.ITEMS());

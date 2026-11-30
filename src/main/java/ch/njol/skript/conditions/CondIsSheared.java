@@ -1,6 +1,5 @@
 package ch.njol.skript.conditions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.Description;
@@ -24,26 +23,15 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 @Since("2.8.0")
 public class CondIsSheared extends PropertyCondition<LivingEntity> {
 
-	private static final boolean INTERFACE_METHOD = Skript.classExists("io.papermc.paper.entity.Shearable");
-
 	static {
 		register(CondIsSheared.class, "(sheared|shorn)", "livingentities");
 	}
 
 	@Override
 	public boolean check(LivingEntity entity) {
-		if (entity instanceof Cow) {
+		if (entity instanceof Cow)
 			return entity.getEntitySpawnReason() == CreatureSpawnEvent.SpawnReason.SHEARED;
-		} else if (INTERFACE_METHOD) {
-			if (!(entity instanceof Shearable shearable))
-				return false;
-			return !shearable.readyToBeSheared();
-		} else if (entity instanceof Sheep sheep) {
-			return sheep.isSheared();
-		} else if (entity instanceof Snowman snowman) {
-			return snowman.isDerp();
-		}
-		return false;
+		return entity instanceof Shearable shearable && !shearable.readyToBeSheared();
 	}
 
 	@Override

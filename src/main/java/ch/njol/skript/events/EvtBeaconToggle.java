@@ -12,18 +12,17 @@ import org.jetbrains.annotations.Nullable;
 public class EvtBeaconToggle extends SkriptEvent {
 
 	static {
-		if (Skript.classExists("io.papermc.paper.event.block.BeaconActivatedEvent"))
-			Skript.registerEvent("Beacon Toggle", EvtBeaconToggle.class, new Class[] {BeaconActivatedEvent.class, BeaconDeactivatedEvent.class},
-					"beacon toggle",
-					"beacon activat(e|ion)",
-					"beacon deactivat(e|ion)")
-				.description("Called when a beacon is activated or deactivated.")
-				.examples(
-					"on beacon toggle:",
-					"on beacon activate:",
-					"on beacon deactivate:"
-				)
-				.since("2.10");
+		Skript.registerEvent("Beacon Toggle", EvtBeaconToggle.class, new Class[] {BeaconActivatedEvent.class, BeaconDeactivatedEvent.class},
+				"beacon toggle",
+				"beacon activat(e|ion)",
+				"beacon deactivat(e|ion)")
+			.description("Called when a beacon is activated or deactivated.")
+			.examples(
+				"on beacon toggle:",
+				"on beacon activate:",
+				"on beacon deactivate:"
+			)
+			.since("2.10");
 	}
 
 	private boolean isActivate, isToggle;

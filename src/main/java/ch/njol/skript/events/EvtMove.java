@@ -15,16 +15,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class EvtMove extends SkriptEvent {
 
-	// TODO - remove this when Spigot support is dropped
-	private static final boolean HAS_ENTITY_MOVE = Skript.classExists("io.papermc.paper.event.entity.EntityMoveEvent");
-
 	static {
-		Class<? extends Event>[] events;
-		if (HAS_ENTITY_MOVE)
-			events = CollectionUtils.array(PlayerMoveEvent.class, EntityMoveEvent.class);
-		else
-			events = CollectionUtils.array(PlayerMoveEvent.class);
-		Skript.registerEvent("Move / Rotate", EvtMove.class, events,
+		Skript.registerEvent("Move / Rotate", EvtMove.class, CollectionUtils.array(PlayerMoveEvent.class, EntityMoveEvent.class),
 				"%entitydata% (move|walk|step|rotate:(turn[ing] around|rotate))",
 				"%entitydata% (move|walk|step) or (turn[ing] around|rotate)",
 				"%entitydata% (turn[ing] around|rotate) or (move|walk|step)")
@@ -73,10 +65,6 @@ public class EvtMove extends SkriptEvent {
 	public boolean init(Literal<?>[] args, int matchedPattern, ParseResult parseResult) {
 		entityData = ((Literal<EntityData<?>>) args[0]).getSingle();
 		isPlayer = Player.class.isAssignableFrom(entityData.getType());
-		if (!HAS_ENTITY_MOVE && !isPlayer) {
-			Skript.error("Entity move event requires Paper");
-			return false;
-		}
 		canBePlayer = entityData.getType().isAssignableFrom(Player.class);
 		if (matchedPattern > 0) {
 			moveType = Move.MOVE_OR_ROTATE;
@@ -94,7 +82,7 @@ public class EvtMove extends SkriptEvent {
 		if (canBePlayer && event instanceof PlayerMoveEvent playerMoveEvent) {
 			from = playerMoveEvent.getFrom();
 			to = playerMoveEvent.getTo();
-		} else if (HAS_ENTITY_MOVE && event instanceof EntityMoveEvent entityMoveEvent) {
+		} else if (event instanceof EntityMoveEvent entityMoveEvent) {
 			if (!(entityData.isInstance(entityMoveEvent.getEntity())))
 				return false;
 			from = entityMoveEvent.getFrom();
@@ -112,14 +100,11 @@ public class EvtMove extends SkriptEvent {
 	@Override
 	@SuppressWarnings("unchecked")
 	public Class<? extends Event> [] getEventClasses() {
-		if (isPlayer) {
+		if (isPlayer)
 			return new Class[] {PlayerMoveEvent.class};
-		} else if (HAS_ENTITY_MOVE) {
-			if (canBePlayer)
-				return new Class[] {EntityMoveEvent.class, PlayerMoveEvent.class};
-			return new Class[] {EntityMoveEvent.class};
-		}
-		throw new IllegalStateException("This event has not yet initialized!");
+		if (canBePlayer)
+			return new Class[] {EntityMoveEvent.class, PlayerMoveEvent.class};
+		return new Class[] {EntityMoveEvent.class};
 	}
 
 	@Override

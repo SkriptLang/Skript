@@ -24,11 +24,9 @@ import org.jetbrains.annotations.Nullable;
 public class CondElytraBoostConsume extends Condition implements EventRestrictedSyntax {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerElytraBoostEvent")) {
-			Skript.registerCondition(CondElytraBoostConsume.class,
-				"[the] (boosting|used) firework will be consumed",
-				"[the] (boosting|used) firework (will not|won't) be consumed");
-		}
+		Skript.registerCondition(CondElytraBoostConsume.class,
+			"[the] (boosting|used) firework will be consumed",
+			"[the] (boosting|used) firework (will not|won't) be consumed");
 	}
 
 	private boolean checkConsume;

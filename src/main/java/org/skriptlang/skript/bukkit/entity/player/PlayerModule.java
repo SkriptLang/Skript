@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.entity.player;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.util.SimpleEvent;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.skriptlang.skript.addon.AddonModule;
@@ -40,12 +39,10 @@ public class PlayerModule extends HierarchicalAddonModule {
 			ExprQuitMessage::register,
 			ExprRespawnLocation::register
 		);
-		if (Skript.classExists("io.papermc.paper.event.player.PlayerPickBlockEvent")) {
-			register(addon,
-				EvtPlayerPickItem::register,
-				ExprPickedItem::register
-			);
-		}
+		register(addon,
+			EvtPlayerPickItem::register,
+			ExprPickedItem::register
+		);
 
 		SyntaxRegistry syntaxRegistry = moduleRegistry(addon);
 

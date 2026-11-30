@@ -66,8 +66,6 @@ import java.util.regex.Pattern;
 
 public class BukkitClasses {
 
-	// TODO - remove unnecessary classExists checks when Spigot support is dropped
-
 	public BukkitClasses() {}
 
 	static {
@@ -407,30 +405,28 @@ public class BukkitClasses {
 				.description("The respawn reason in a <a href='#respawn'>respawn</a> event.")
 				.since("2.14"));
 
-		if (Skript.classExists("com.destroystokyo.paper.event.server.PaperServerListPingEvent")) {
-			Classes.registerClass(new ClassInfo<>(CachedServerIcon.class, "cachedservericon")
-					.user("server ?icons?")
-					.name("Server Icon")
-					.description("A server icon that was loaded using the <a href='#EffLoadServerIcon'>load server icon</a> effect.")
-					.examples("")
-					.since("2.3")
-					.parser(new Parser<>() {
-						@Override
-						public boolean canParse(ParseContext context) {
-							return false;
-						}
+		Classes.registerClass(new ClassInfo<>(CachedServerIcon.class, "cachedservericon")
+				.user("server ?icons?")
+				.name("Server Icon")
+				.description("A server icon that was loaded using the <a href='#EffLoadServerIcon'>load server icon</a> effect.")
+				.examples("")
+				.since("2.3")
+				.parser(new Parser<>() {
+					@Override
+					public boolean canParse(ParseContext context) {
+						return false;
+					}
 
-						@Override
-						public String toString(CachedServerIcon o, int flags) {
-							return "server icon";
-						}
+					@Override
+					public String toString(CachedServerIcon o, int flags) {
+						return "server icon";
+					}
 
-						@Override
-						public String toVariableNameString(CachedServerIcon o) {
-							return "server icon";
-						}
-					}));
-		}
+					@Override
+					public String toVariableNameString(CachedServerIcon o) {
+						return "server icon";
+					}
+				}));
 
 		Classes.registerClass(new EnumClassInfo<>(FireworkEffect.Type.class, "fireworktype", "firework types")
 				.user("firework ?types?")
@@ -550,12 +546,11 @@ public class BukkitClasses {
 				.description("Represents the environment of a world.")
 				.since("2.7"));
 
-		if (Skript.classExists("io.papermc.paper.world.MoonPhase"))
-			Classes.registerClass(new EnumClassInfo<>(MoonPhase.class, "moonphase", "moon phases")
-					.user("(lunar|moon) ?phases?")
-					.name("Moon Phase")
-					.description("Represents the phase of a moon.")
-					.since("2.7"));
+		Classes.registerClass(new EnumClassInfo<>(MoonPhase.class, "moonphase", "moon phases")
+				.user("(lunar|moon) ?phases?")
+				.name("Moon Phase")
+				.description("Represents the phase of a moon.")
+				.since("2.7"));
 
 		if (Skript.classExists("org.bukkit.event.player.PlayerQuitEvent$QuitReason"))
 			Classes.registerClass(new EnumClassInfo<>(QuitReason.class, "quitreason", "quit reasons")

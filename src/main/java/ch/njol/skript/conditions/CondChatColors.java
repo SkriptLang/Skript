@@ -1,6 +1,5 @@
 package ch.njol.skript.conditions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.*;
 import com.destroystokyo.paper.ClientOption;
@@ -18,8 +17,7 @@ import org.bukkit.entity.Player;
 public class CondChatColors extends PropertyCondition<Player> {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.ClientOption"))
-			register(CondChatColors.class, PropertyType.CAN, "see chat colo[u]r[s|ing]", "players");
+		register(CondChatColors.class, PropertyType.CAN, "see chat colo[u]r[s|ing]", "players");
 	}
 
 	@Override

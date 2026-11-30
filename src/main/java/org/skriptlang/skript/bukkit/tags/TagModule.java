@@ -32,9 +32,6 @@ import org.skriptlang.skript.lang.comparator.Relation;
 
 public class TagModule extends HierarchicalAddonModule {
 
-	// paper tags
-	public static final boolean PAPER_TAGS_EXIST = Skript.classExists("com.destroystokyo.paper.MaterialTags");
-
 	// tag object
 	public static TagRegistry tagRegistry;
 

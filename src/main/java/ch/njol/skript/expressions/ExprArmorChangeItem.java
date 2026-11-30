@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.*;
 import ch.njol.skript.expressions.base.EventValueExpression;
 import ch.njol.skript.lang.EventRestrictedSyntax;
@@ -25,10 +24,9 @@ import org.jetbrains.annotations.Nullable;
 public class ExprArmorChangeItem extends EventValueExpression<ItemStack> implements EventRestrictedSyntax {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerArmorChangeEvent"))
-			register(ExprArmorChangeItem.class, ItemStack.class,
-				"(old|unequipped) armo[u]r item",
-				"(new|equipped) armo[u]r item");
+		register(ExprArmorChangeItem.class, ItemStack.class,
+			"(old|unequipped) armo[u]r item",
+			"(new|equipped) armo[u]r item");
 	}
 
 	public ExprArmorChangeItem() {

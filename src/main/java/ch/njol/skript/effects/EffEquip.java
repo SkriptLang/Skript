@@ -13,15 +13,7 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import org.bukkit.Material;
 import org.bukkit.Tag;
-import org.bukkit.entity.AbstractHorse;
-import org.bukkit.entity.ChestedHorse;
-import org.bukkit.entity.Horse;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Llama;
-import org.bukkit.entity.Mob;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Steerable;
-import org.bukkit.entity.Wolf;
+import org.bukkit.entity.*;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.AbstractHorseInventory;
 import org.bukkit.inventory.EntityEquipment;
@@ -52,24 +44,7 @@ public class EffEquip extends Effect {
 	private static final ItemType HORSE_ARMOR = new ItemType(Material.LEATHER_HORSE_ARMOR, Material.IRON_HORSE_ARMOR, Material.GOLDEN_HORSE_ARMOR, Material.DIAMOND_HORSE_ARMOR);
 	private static final ItemType SADDLE = new ItemType(Material.SADDLE);
 	private static final ItemType CHEST = new ItemType(Material.CHEST);
-	private static final ItemType HAPPY_GHAST_HARNESS;
-
-	private static final Class<?> HAPPY_GHAST_CLASS;
-
-	static {
-		// added in 1.21.6
-		if (Skript.fieldExists(Tag.class, "ITEMS_HARNESSES")) {
-			HAPPY_GHAST_HARNESS = new ItemType(Tag.ITEMS_HARNESSES);
-			try {
-				HAPPY_GHAST_CLASS = Class.forName("org.bukkit.entity.HappyGhast");
-			} catch (ClassNotFoundException e) {
-				throw new RuntimeException(e);
-			}
-		} else {
-			HAPPY_GHAST_HARNESS = new ItemType();
-			HAPPY_GHAST_CLASS = null;
-		}
-	}
+	private static final ItemType HAPPY_GHAST_HARNESS = new ItemType(Tag.ITEMS_HARNESSES);
 
 	private static final ItemType[] ALL_EQUIPMENT = new ItemType[] {CHESTPLATE, LEGGINGS, BOOTS, HORSE_ARMOR, SADDLE, CHEST, CARPET, WOLF_ARMOR, HAPPY_GHAST_HARNESS};
 
@@ -152,8 +127,8 @@ public class EffEquip extends Effect {
 							equipment.setItem(EquipmentSlot.BODY, equip ? item : null);
 					}
 				}
-			} else if (HAPPY_GHAST_CLASS != null && HAPPY_GHAST_CLASS.isInstance(entity)) {
-				EntityEquipment equipment = ((Mob) entity).getEquipment();
+			} else if (entity instanceof HappyGhast happyGhast) {
+				EntityEquipment equipment = happyGhast.getEquipment();
 				for (ItemType itemType : itemTypes) {
 					for (ItemStack itemStack : itemType.getAll()) {
 						if (HAPPY_GHAST_HARNESS.isOfType(itemStack))

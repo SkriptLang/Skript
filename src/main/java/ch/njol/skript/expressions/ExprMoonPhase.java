@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
@@ -20,9 +19,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprMoonPhase extends SimplePropertyExpression<World, MoonPhase> {
 
 	static {
-		// TODO - remove this when Spigot support is dropped
-		if (Skript.classExists("io.papermc.paper.world.MoonPhase"))
-			register(ExprMoonPhase.class, MoonPhase.class, "(lunar|moon) phase[s]", "worlds");
+		register(ExprMoonPhase.class, MoonPhase.class, "(lunar|moon) phase[s]", "worlds");
 	}
 
 	@Override

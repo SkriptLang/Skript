@@ -26,22 +26,11 @@ import java.util.List;
 })
 @Example("release the stored entities of {_beehive}")
 @Example("release the entity storage of {_hive} for 5 seconds")
-@RequiredPlugins("Minecraft 1.21")
 @Since("2.11")
 public class EffReleaseEntityStorage extends Effect {
-
-	/*
-		Minecraft versions 1.19.4 -> 1.20.6 have unstable behavior.
-		Either entities are not released or are released and not clearing the stored entities.
-		Adding entities into EntityBlockStorage's are also unstable.
-		Entities are either not added, or added but still exist.
-	 */
-
 	static {
-		if (Skript.isRunningMinecraft(1, 21, 0)) {
-			Skript.registerEffect(EffReleaseEntityStorage.class,
-				"(release|evict) [the] (stored entities|entity storage) of %blocks% [for %-timespan%]");
-		}
+		Skript.registerEffect(EffReleaseEntityStorage.class,
+			"(release|evict) [the] (stored entities|entity storage) of %blocks% [for %-timespan%]");
 	}
 
 	private Expression<Block> blocks;

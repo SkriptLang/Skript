@@ -29,8 +29,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 public class EffEquipCompShearable extends Effect implements EquippableExperimentSyntax {
 
 	public static void register(SyntaxRegistry registry) {
-		if (!EquippableWrapper.HAS_CAN_BE_SHEARED)
-			return;
 		registry.register(SyntaxRegistry.EFFECT, SyntaxInfo.builder(EffEquipCompShearable.class)
 			.addPatterns(
 				"allow %equippablecomponents% to be sheared off [of entities]",
