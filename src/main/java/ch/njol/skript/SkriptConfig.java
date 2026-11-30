@@ -14,14 +14,12 @@ import ch.njol.skript.lang.function.Function;
 import ch.njol.skript.localization.Language;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.log.Verbosity;
-import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.update.ReleaseChannel;
 import ch.njol.skript.util.FileUtils;
 import ch.njol.skript.util.Timespan;
 import ch.njol.skript.util.Version;
 import ch.njol.skript.variables.FlatFileStorage;
 import ch.njol.skript.variables.Variables;
-import co.aikar.timings.Timings;
 import org.bukkit.event.EventPriority;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
@@ -220,27 +218,6 @@ public class SkriptConfig {
 
 	public static final Option<Boolean> apiSoftExceptions = new Option<>("soft api exceptions", false);
 
-	@SuppressWarnings("removal")
-	public static final Option<Boolean> enableTimings = new Option<>("enable timings", false)
-			.setter(t -> {
-				if (!Skript.classExists("co.aikar.timings.Timings")) { // Check for Timings
-					if (t) // Warn the server admin that timings won't work
-						Skript.warning("Timings cannot be enabled! You are running Bukkit/Spigot, but Paper is required.");
-					SkriptTimings.setEnabled(false); // Just to be sure, deactivate timings support completely
-					return;
-				}
-				if (Timings.class.isAnnotationPresent(Deprecated.class)) { // check for deprecated Timings
-					if (t) // Warn the server admin that timings won't work
-						Skript.warning("Timings cannot be enabled! Paper no longer supports Timings as of 1.19.4.");
-					SkriptTimings.setEnabled(false); // Just to be sure, deactivate timings support completely
-					return;
-				}
-				// If we get here, we can safely enable timings
-				if (t)
-					Skript.info("Timings support enabled!");
-				SkriptTimings.setEnabled(t); // Config option will be used
-			});
-
 	public static final Option<Boolean> caseInsensitiveVariables = new Option<>("case-insensitive variables", true)
 			.setter(t -> Variables.caseInsensitiveVariables = t);
 
@@ -309,9 +286,6 @@ public class SkriptConfig {
 
 	public static final Option<Boolean> useTypeProperties = new Option<>("use type properties", true)
 			.optional(false);
-
-	public static final Option<Boolean> allowUnsafePlatforms = new Option<>("allow unsafe platforms", false)
-			.optional(true);
 
 	public static final Option<Boolean> enableLenientStringArguments = new Option<>("enable lenient text arguments", false);
 	public static final Option<Boolean> enableLegacyTabCompletion = new Option<>("enable legacy tab completion event compatibility", true)

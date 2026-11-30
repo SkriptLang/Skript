@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.itemcomponents.equippable;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
@@ -24,11 +23,6 @@ public class EquippableModule extends HierarchicalAddonModule {
 
 	public EquippableModule(AddonModule parentModule) {
 		super(parentModule);
-	}
-
-	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("io.papermc.paper.datacomponent.item.Equippable");
 	}
 
 	@Override

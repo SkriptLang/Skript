@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.itemcomponents;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
 import ch.njol.skript.lang.ParseContext;
@@ -17,11 +16,6 @@ public class ItemComponentModule extends HierarchicalAddonModule {
 
 	public ItemComponentModule(AddonModule parentModule) {
 		super(parentModule);
-	}
-
-	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("io.papermc.paper.datacomponent.BuildableDataComponent");
 	}
 
 	@Override

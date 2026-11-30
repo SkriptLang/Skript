@@ -162,12 +162,6 @@ public class SkriptMetrics {
 			SkriptConfig.apiSoftExceptions.value().toString()
 		));
 
-		metrics.addCustomChart(new SimplePie("timingsStatus", () -> {
-			if (!Skript.classExists("co.aikar.timings.Timings"))
-				return "unsupported";
-			return SkriptConfig.enableTimings.value().toString();
-		}));
-
 		metrics.addCustomChart(new SimplePie("parseLinks", () ->
 			TextComponentParser.instance().linkParseMode().name().toLowerCase(Locale.ENGLISH)
 		));

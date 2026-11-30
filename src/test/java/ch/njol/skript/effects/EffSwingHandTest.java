@@ -27,8 +27,6 @@ public class EffSwingHandTest extends SkriptJUnitTest {
 
 	@Test
 	public void test() {
-		if (!EffSwingHand.SWINGING_IS_SUPPORTED)
-			return;
 		if (swingMainHandEffect == null)
 			Assert.fail("Main hand is null");
 		if (swingOffhandEffect == null)
