@@ -35,16 +35,11 @@ import org.jetbrains.annotations.Nullable;
 public class CondIsPreferredTool extends Condition {
 
 	static {
-		// TODO - remove this when Spigot support is dropped
-		String types = "blocks";
-		if (Skript.methodExists(BlockData.class, "isPreferredTool", ItemStack.class))
-			types += "/blockdatas";
-
 		Skript.registerCondition(CondIsPreferredTool.class,
-				"%itemtypes% (is|are) %" + types + "%'s preferred tool[s]",
-				"%itemtypes% (is|are) [the|a] preferred tool[s] (for|of) %" + types + "%",
-				"%itemtypes% (is|are)(n't| not) %" + types + "%'s preferred tool[s]",
-				"%itemtypes% (is|are)(n't| not) [the|a] preferred tool[s] (for|of) %" + types + "%"
+				"%itemtypes% (is|are) %blocks/blockdatas%'s preferred tool[s]",
+				"%itemtypes% (is|are) [the|a] preferred tool[s] (for|of) %blocks/blockdatas%",
+				"%itemtypes% (is|are)(n't| not) %blocks/blockdatas%'s preferred tool[s]",
+				"%itemtypes% (is|are)(n't| not) [the|a] preferred tool[s] (for|of) %blocks/blockdatas%"
 		);
 	}
 

@@ -1,6 +1,5 @@
 package ch.njol.skript.conditions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.*;
 import org.bukkit.entity.Entity;
@@ -12,9 +11,7 @@ import org.bukkit.entity.Entity;
 public class CondEntityIsWet extends PropertyCondition<Entity> {
 	
 	static {
-		// TODO - remove this when Spigot support is dropped
-		if (Skript.methodExists(Entity.class, "isInWaterOrRainOrBubbleColumn"))
-			register(CondEntityIsWet.class, "wet", "entities");
+		register(CondEntityIsWet.class, "wet", "entities");
 	}
 
 	@Override

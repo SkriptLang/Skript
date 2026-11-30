@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
@@ -21,9 +20,7 @@ import org.bukkit.event.player.PlayerQuitEvent.QuitReason;
 public class ExprQuitReason extends EventValueExpression<QuitReason> {
 
 	static {
-		// TODO - remove this when Spigot support is dropped
-		if (Skript.classExists("org.bukkit.event.player.PlayerQuitEvent$QuitReason"))
-			register(ExprQuitReason.class, QuitReason.class, "(quit|disconnect) (cause|reason)");
+		register(ExprQuitReason.class, QuitReason.class, "(quit|disconnect) (cause|reason)");
 	}
 
 	public ExprQuitReason() {
