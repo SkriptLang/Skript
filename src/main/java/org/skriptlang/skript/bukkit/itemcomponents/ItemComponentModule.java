@@ -36,7 +36,6 @@ public class ItemComponentModule extends HierarchicalAddonModule {
 			.name("Item Component")
 			.description("Represents an item component for items. i.e. equippable components.")
 			.since("2.13")
-			.requiredPlugins("Minecraft 1.21.2+")
 			.parser(new Parser<ComponentWrapper<?, ?>>() {
 				@Override
 				public boolean canParse(ParseContext context) {

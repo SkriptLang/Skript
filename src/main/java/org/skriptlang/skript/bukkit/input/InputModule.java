@@ -27,8 +27,7 @@ public class InputModule extends HierarchicalAddonModule {
 			.user("input ?keys?")
 			.name("Input Key")
 			.description("Represents a movement input key that is pressed by a player.")
-			.since("2.10")
-			.requiredPlugins("Minecraft 1.21.3+"));
+			.since("2.10"));
 	}
 
 	@Override

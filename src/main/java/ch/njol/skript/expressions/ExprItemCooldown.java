@@ -36,7 +36,6 @@ import java.util.stream.Stream;
 		set item cooldown of stone and grass for all players to 20 seconds
 		reset item cooldown of cobblestone and dirt for all players
 	""")
-@RequiredPlugins("MC 1.21.2 (cooldown group)")
 @Since({"2.8.0", "2.12 (cooldown group)"})
 public class ExprItemCooldown extends SimpleExpression<Timespan> {
 

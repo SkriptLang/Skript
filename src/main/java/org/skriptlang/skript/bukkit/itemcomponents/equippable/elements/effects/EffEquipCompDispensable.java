@@ -22,7 +22,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	set {_component} to the equippable component of {_item}
 	prevent {_component} from being dispensed
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class EffEquipCompDispensable extends Effect implements EquippableExperimentSyntax {
 

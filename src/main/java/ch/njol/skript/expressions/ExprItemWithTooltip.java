@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 })
 @Example("set {_item with additional tooltip} to diamond with additional tooltip")
 @Example("set {_item without entire tooltip} to diamond without entire tooltip")
-@RequiredPlugins("Minecraft 1.20.5+")
 @Since("2.11")
 public class ExprItemWithTooltip extends PropertyExpression<ItemType, ItemType> {
 

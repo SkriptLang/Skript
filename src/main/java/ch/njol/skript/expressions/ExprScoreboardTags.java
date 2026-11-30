@@ -25,9 +25,7 @@ import ch.njol.util.coll.CollectionUtils;
 		"So this is a Minecraft related thing, not Bukkit, so the tags will not get removed when the server stops. " +
 		"You can visit <a href='https://minecraft.wiki/w/Scoreboard#Tags'>visit Minecraft Wiki</a> for more info.",
 		"This is changeable and valid for any type of entity. " +
-		"Also you can use use the <a href='#CondHasScoreboardTag'>Has Scoreboard Tag</a> condition to check whether an entity has the given tags.",
-		"",
-		"Requires Minecraft 1.11+ (actually added in 1.9 to the game, but added in 1.11 to Spigot)."})
+		"Also you can use use the <a href='#CondHasScoreboardTag'>Has Scoreboard Tag</a> condition to check whether an entity has the given tags."})
 @Example("""
 	on spawn of a monster:
 		if the spawn reason is mob spawner:

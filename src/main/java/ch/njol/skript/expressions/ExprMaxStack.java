@@ -14,7 +14,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.util.Math2;
@@ -30,7 +29,6 @@ import ch.njol.util.coll.CollectionUtils;
 @Example("add 8 to the maximum stack size of player's tool")
 @Example("reset the maximum stack size of {_gui}")
 @Since("2.1, 2.10 (changeable, inventories)")
-@RequiredPlugins("Spigot 1.20.5+ (changeable)")
 public class ExprMaxStack extends SimplePropertyExpression<Object, Integer> {
 
 	static {

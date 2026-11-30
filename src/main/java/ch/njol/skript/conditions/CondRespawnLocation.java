@@ -5,7 +5,6 @@ import ch.njol.skript.doc.Events;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.EventRestrictedSyntax;
@@ -24,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 		the respawn location is a bed
 		broadcast "%player% is respawning in their bed! So cozy!"
 	""")
-@RequiredPlugins("Minecraft 1.16+")
 @Since("2.7")
 @Events("respawn")
 public class CondRespawnLocation extends Condition implements EventRestrictedSyntax {

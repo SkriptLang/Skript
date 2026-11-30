@@ -5,7 +5,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -24,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 })
 @Example("hide the entire tooltip of player's tool")
 @Example("hide {_item}'s additional tool tip")
-@RequiredPlugins("Spigot 1.20.5+")
 @Since("2.9.0")
 public class EffTooltip extends Effect {
 

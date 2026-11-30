@@ -31,7 +31,6 @@ import java.util.List;
 	if player has player's tool on cooldown:
 		send "You can't use this item right now. Wait %item cooldown of player's tool for player%"
 	""")
-@RequiredPlugins("MC 1.21.2 (cooldown group)")
 @Since({"2.8.0", "2.12 (cooldown group)"})
 public class CondHasItemCooldown extends Condition {
 

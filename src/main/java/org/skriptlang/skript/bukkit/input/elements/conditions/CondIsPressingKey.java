@@ -27,7 +27,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	""")
 @Since("2.10")
 @Keywords({"press", "input"})
-@RequiredPlugins("Minecraft 1.21.2+")
 public class CondIsPressingKey extends Condition {
 
 	public static void register(SyntaxRegistry registry) {

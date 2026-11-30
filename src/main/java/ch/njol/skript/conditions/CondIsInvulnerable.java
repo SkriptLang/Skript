@@ -8,7 +8,7 @@ import org.bukkit.entity.Entity;
 import ch.njol.skript.conditions.base.PropertyCondition;
 
 @Name("Is Invulnerable")
-@Description("Checks whether an entity or a gamemode is invulnerable.\nFor gamemodes, Paper and Minecraft 1.20.6 are required")
+@Description("Checks whether an entity or a gamemode is invulnerable.")
 @Example("target entity is invulnerable")
 @Example("""
 	loop all gamemodes:

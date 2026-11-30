@@ -18,7 +18,7 @@ import java.util.Set;
 @Name("Arrow Attached Block")
 @Description({
 	"Returns the attached block of an arrow.",
-	"If running Paper 1.21.4+, the plural version of the expression should be used as it is more reliable compared to the single version."
+	"The plural version of the expression should be used as it is more reliable compared to the single version."
 })
 @Example("set hit block of last shot arrow to diamond block")
 @Example("""
@@ -28,7 +28,6 @@ import java.util.Set;
 		kill event-projectile
 	""")
 @Since("2.8.0, 2.12 (multiple blocks)")
-@RequiredPlugins("Minecraft 1.21.4+ (multiple blocks)")
 public class ExprAttachedBlock extends PropertyExpression<Projectile, Block> {
 
 	static {

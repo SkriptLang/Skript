@@ -7,7 +7,6 @@ import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.tag.DamageTypeTags;
@@ -16,7 +15,6 @@ import org.bukkit.tag.DamageTypeTags;
 @Description("Checks whether an item is fire resistant.")
 @Example("if player's tool is fire resistant:")
 @Example("if {_items::*} aren't resistant to fire:")
-@RequiredPlugins("Spigot 1.20.5+")
 @Since("2.9.0")
 public class CondIsFireResistant extends PropertyCondition<ItemType> {
 

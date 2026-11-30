@@ -27,7 +27,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} is not able to be dispensed:
 		allow {_component} to be dispensed
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class CondEquipCompDispensable extends PropertyCondition<EquippableWrapper> implements EquippableExperimentSyntax {
 

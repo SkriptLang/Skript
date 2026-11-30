@@ -13,7 +13,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
@@ -24,7 +23,6 @@ import ch.njol.util.Kleenean;
 
 @Name("Drops Of Block")
 @Description("A list of the items that will drop when a block is broken.")
-@RequiredPlugins("Minecraft 1.15+ ('as %entity%')")
 @Example("""
     on break of block:
     	give drops of block using player's tool to player

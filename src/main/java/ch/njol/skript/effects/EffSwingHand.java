@@ -8,7 +8,6 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -19,7 +18,6 @@ import ch.njol.util.Kleenean;
 @Description("Makes an entity swing their hand. This does nothing if the entity does not have an animation for swinging their hand.")
 @Example("make player swing their main hand")
 @Since("2.5.1")
-@RequiredPlugins("Minecraft 1.15.2+")
 public class EffSwingHand extends Effect {
 	
 	static {

@@ -27,14 +27,14 @@ import java.util.OptionalLong;
 	"<a href=\"https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Sound.html\">Spigot sound names</a> " +
 	"are supported. Playing resource pack sounds are supported too. The sound category is 'master' by default. ",
 	"",
-	"When running 1.19+, playing a sound from an entity directly will result in the sound coming from said entity, even while moving.",
+	"Playing a sound from an entity directly will result in the sound coming from said entity, even while moving.",
 	"If the sound is custom, a location emitter will follow the entity. Do note that pitch and volume ",
 	"are reflected based on the entity, and Minecraft may not use the values from this syntax.",
 	"",
 	"Minecraft sometimes has a set of sounds under one sound ID that will randomly play. " +
 	"To counter this, you can directly state which seed to use.",
 	"",
-	"Please note that sound names can get changed in any Minecraft or Spigot version, or even removed from Minecraft itself.",
+	"Please note that sound names can get changed in any Minecraft version, or even removed from Minecraft itself.",
 })
 @Example("play sound \"block.note_block.pling\"")
 @Example("play sound \"entity.experience_orb.pickup\" with volume 0.5 to the player")

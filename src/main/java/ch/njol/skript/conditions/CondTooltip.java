@@ -6,7 +6,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.Expression;
@@ -25,7 +24,6 @@ import org.jetbrains.annotations.Nullable;
 })
 @Example("send true if entire tooltip of player's tool is shown")
 @Example("if additional tooltip of {_item} is hidden:")
-@RequiredPlugins("Spigot 1.20.5+")
 @Since("2.9.0")
 public class CondTooltip extends Condition {
 

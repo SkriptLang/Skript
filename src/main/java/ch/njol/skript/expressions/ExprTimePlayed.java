@@ -5,7 +5,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.skript.util.Timespan;
@@ -18,8 +17,7 @@ import org.jetbrains.annotations.Nullable;
 @Name("Time Played")
 @Description({
 	"The amount of time a player has played for on the server. This info is stored in the player's statistics in " +
-	"the main world's data folder. Changing this will also change the player's stats which can be views in the client's statistics menu.",
-	"Using this expression on offline players on Minecraft 1.14 and below will return nothing <code>&lt;none&gt;</code>."
+	"the main world's data folder. Changing this will also change the player's stats which can be views in the client's statistics menu."
 })
 @Example("set {_t} to time played of player")
 @Example("""
@@ -27,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 		give player a diamond sword
 	""")
 @Example("set player's time played to 0 seconds")
-@RequiredPlugins("MC 1.15+ (offline players)")
 @Since("2.5, 2.7 (offline players)")
 public class ExprTimePlayed extends SimplePropertyExpression<OfflinePlayer, Timespan> {
 

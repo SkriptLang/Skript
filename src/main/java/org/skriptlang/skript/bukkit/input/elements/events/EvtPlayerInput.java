@@ -37,7 +37,6 @@ public class EvtPlayerInput extends SkriptEvent {
 						send "You are pressing: %event-inputkeys%" to player
 					""")
 				.addSince("2.10")
-				.addRequiredPlugins("Minecraft 1.21.3+")
 				.supplier(EvtPlayerInput::new)
 				.build()
 		);

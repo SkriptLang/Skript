@@ -22,7 +22,6 @@ import java.util.Locale;
 	""")
 @Example("set {_coloured} to whether player's tool has model data colours")
 @Since("2.5, 2.12 (expanded data types)")
-@RequiredPlugins("Minecraft 1.21.4+ (floats/flags/strings/colours)")
 public class CondHasCustomModelData extends PropertyCondition<ItemType> {
 
 	// 1.21.5+

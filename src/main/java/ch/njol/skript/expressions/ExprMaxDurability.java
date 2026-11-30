@@ -15,8 +15,8 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 @Name("Max Durability")
-@Description({"The maximum durability of an item. Changing requires Minecraft 1.20.5+",
-	"Note: 'delete' will remove the max durability from the item (making it a non-damageable item). Delete requires Paper 1.21+"})
+@Description({"The maximum durability of an item.",
+	"Note: 'delete' will remove the max durability from the item (making it a non-damageable item)."})
 @Example("maximum durability of diamond sword")
 @Example("if max durability of player's tool is not 0: # Item is damageable")
 @Example("set max durability of player's tool to 5000")

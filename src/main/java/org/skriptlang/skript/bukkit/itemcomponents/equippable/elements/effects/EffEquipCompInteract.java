@@ -19,7 +19,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	""")
 @Example("allow {_item} to be equipped onto entities")
 @Since("2.13")
-@RequiredPlugins("Minecraft 1.21.5+")
 public class EffEquipCompInteract extends Effect implements EquippableExperimentSyntax {
 
 	public static void register(SyntaxRegistry registry) {

@@ -523,7 +523,6 @@ public class BukkitClasses {
 				.description("A gamerule")
 				.usage(gameRuleParser.getCombinedPatterns())
 				.since("2.5")
-				.requiredPlugins("Minecraft 1.13 or newer")
 				.supplier(GameRule.values())
 				.parser(gameRuleParser)
 				.property(Property.NAME,

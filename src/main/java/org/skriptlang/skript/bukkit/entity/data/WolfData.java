@@ -48,7 +48,6 @@ public class WolfData extends EntityData<Wolf> {
 			.description("Represents the variant of a wolf entity.",
 				"NOTE: Minecraft namespaces are supported, ex: 'minecraft:ashen'.")
 			.since("2.10")
-			.requiredPlugins("Minecraft 1.21+")
 			.documentationId("WolfVariant"));
 
 		VARIANTS = Iterators.toArray(wolfVariantInfo.getSupplier().get(), Variant.class);

@@ -31,7 +31,6 @@ public class CatData extends EntityData<Cat> {
 			.description("Represents the race/type of a cat entity.",
 				"NOTE: Minecraft namespaces are supported, ex: 'minecraft:british_shorthair'.")
 			.since("2.4")
-			.requiredPlugins("Minecraft 1.14 or newer")
 			.documentationId("CatType"));
 
 		registerInfo(

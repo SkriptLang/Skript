@@ -9,7 +9,6 @@ import ch.njol.skript.config.Node;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -32,14 +31,13 @@ import java.util.function.Consumer;
 @Name("Damage/Heal/Repair")
 @Description({
 	"Damage, heal, or repair an entity or item.",
-	"Servers running Spigot 1.20.4+ can optionally choose to specify a fake damage cause."
+	"A fake damage cause can optionally be specified."
 })
 @Example("damage player by 5 hearts")
 @Example("damage player by 3 hearts with fake cause fall")
 @Example("heal the player")
 @Example("repair tool of player")
 @Since("1.0, 2.10 (damage cause)")
-@RequiredPlugins("Spigot 1.20.4+ (for damage cause)")
 public class EffHealth extends Effect implements SyntaxRuntimeErrorProducer {
 
 	private enum EffectType {

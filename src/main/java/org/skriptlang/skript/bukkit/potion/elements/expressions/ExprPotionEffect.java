@@ -5,7 +5,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.PropertyExpression;
 import ch.njol.skript.lang.Expression;
@@ -39,7 +38,6 @@ import java.util.List;
 @Example("clear the player's hidden strength effects")
 @Example("reset the player's weakness effects")
 @Example("delete the player's active jump boost effect")
-@RequiredPlugins("Paper 1.20.4+ for hidden effects")
 @Since("2.14")
 public class ExprPotionEffect extends PropertyExpression<Object, SkriptPotionEffect> {
 

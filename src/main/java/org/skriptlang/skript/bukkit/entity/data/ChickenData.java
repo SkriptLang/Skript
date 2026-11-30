@@ -31,7 +31,6 @@ public class ChickenData extends EntityData<Chicken> {
 			.description("Represents the variant of a chicken entity.",
 				"NOTE: Minecraft namespaces are supported, ex: 'minecraft:warm'.")
 			.since("2.12")
-			.requiredPlugins("Minecraft 1.21.5+")
 			.documentationId("ChickenVariant")
 		);
 

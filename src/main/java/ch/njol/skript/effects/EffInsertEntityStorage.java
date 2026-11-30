@@ -21,11 +21,9 @@ import java.util.Map;
 @Name("Insert Entity Storage")
 @Description({
 	"Add an entity into the entity storage of a block (e.g. beehive).",
-	"The entity must be of the right type for the block (e.g. bee for beehive).",
-	"Due to unstable behavior on older versions, adding entities to an entity storage requires Minecraft version 1.21+."
+	"The entity must be of the right type for the block (e.g. bee for beehive)."
 })
 @Example("add last spawned bee into the entity storage of {_beehive}")
-@RequiredPlugins("Minecraft 1.21+")
 @Since("2.11")
 public class EffInsertEntityStorage extends Effect {
 

@@ -35,7 +35,6 @@ import org.skriptlang.skript.bukkit.entity.EntityData;
 		set the spawn egg entity of {_item} to (random element out of all entities)
 	""")
 @Example("set the spawn egg entity of {_item} to a zombie")
-@RequiredPlugins("Minecraft 1.20.2+, Minecraft 1.20.5+ (comparisons)")
 @Since("2.10")
 public class ExprSpawnEggEntity extends SimplePropertyExpression<Object, EntitySnapshot> {
 

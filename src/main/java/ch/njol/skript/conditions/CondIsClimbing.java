@@ -13,7 +13,6 @@ import ch.njol.skript.conditions.base.PropertyCondition;
 	if the last spawned spider is climbing:
 		message "The spider is now climbing!"
 	""")
-@RequiredPlugins("Minecraft 1.17+")
 @Since("2.8.0")
 public class CondIsClimbing extends PropertyCondition<LivingEntity> {
 

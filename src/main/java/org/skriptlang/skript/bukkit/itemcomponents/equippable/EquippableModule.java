@@ -40,7 +40,6 @@ public class EquippableModule extends HierarchicalAddonModule {
 				Represents an equippable component used for items.
 				NOTE: Equippable component elements are experimental. Thus, they are subject to change and may not work as intended.
 				""")
-			.requiredPlugins("Minecraft 1.21.2+")
 			.since("2.13")
 			.defaultExpression(new EventValueExpression<>(EquippableWrapper.class))
 			.parser(new Parser<>() {

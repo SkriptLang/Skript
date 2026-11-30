@@ -4,7 +4,6 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import org.bukkit.potion.PotionEffectType;
@@ -22,7 +21,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 		if the potion effect type category is harmful:
 			 message "You have been afflicted with %potion effect type%"
 	""")
-@RequiredPlugins("Minecraft 1.21+")
 @Since("2.14")
 public class ExprPotionEffectTypeCategory extends SimplePropertyExpression<PotionEffectType, PotionEffectTypeCategory> {
 

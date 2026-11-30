@@ -20,7 +20,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} can not be sheared off:
 		allow {_component} to be sheared off
 	""")
-@RequiredPlugins("Minecraft 1.21.6+")
 @Since("2.13")
 public class CondEquipCompShearable extends PropertyCondition<EquippableWrapper> implements EquippableExperimentSyntax {
 

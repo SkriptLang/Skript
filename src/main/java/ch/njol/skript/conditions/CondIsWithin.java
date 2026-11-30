@@ -49,7 +49,6 @@ import org.jetbrains.annotations.Nullable;
 		give player 1 diamond
 	""")
 @Since("2.7, 2.11 (world borders)")
-@RequiredPlugins("MC 1.17+ (within block)")
 public class CondIsWithin extends Condition {
 
 	static {

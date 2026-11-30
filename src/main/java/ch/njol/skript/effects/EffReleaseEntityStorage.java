@@ -21,8 +21,7 @@ import java.util.List;
 @Name("Release From Entity Storage")
 @Description({
 	"Releases the stored entities in an entity block storage (i.e. beehive).",
-	"When using beehives, providing a timespan will prevent the released bees from re-entering the beehive for that amount of time.",
-	"Due to unstable behaviour on older versions, this effect requires Minecraft version 1.21+."
+	"When using beehives, providing a timespan will prevent the released bees from re-entering the beehive for that amount of time."
 })
 @Example("release the stored entities of {_beehive}")
 @Example("release the entity storage of {_hive} for 5 seconds")

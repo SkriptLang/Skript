@@ -17,8 +17,7 @@ import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 
 @Name("TPS (ticks per second)")
-@Description("Returns the 3 most recent TPS readings, like the /tps command. " +
-			"This expression is only supported on some server software (PaperSpigot).")
+@Description("Returns the 3 most recent TPS readings, like the /tps command.")
 @Example("broadcast \"%tps%\"")
 @Since("2.2-dev36")
 public class ExprTPS extends SimpleExpression<Number> {

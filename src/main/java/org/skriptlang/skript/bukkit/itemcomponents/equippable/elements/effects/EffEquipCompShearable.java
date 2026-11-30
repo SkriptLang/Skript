@@ -24,7 +24,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} can be sheared off of entities:
 		prevent {_component} from being sheared off of entities
 	""")
-@RequiredPlugins("Minecraft 1.21.6+")
 @Since("2.13")
 public class EffEquipCompShearable extends Effect implements EquippableExperimentSyntax {
 

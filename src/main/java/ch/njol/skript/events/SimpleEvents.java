@@ -219,9 +219,8 @@ public class SimpleEvents {
 				.since("1.0");
 		Skript.registerEvent("Portal Create", SimpleEvent.class, PortalCreateEvent.class, "portal creat(e|ion)")
 				.description("Called when a portal is created, either by a player or mob lighting an obsidian frame on fire, or by a nether portal creating its teleportation target in the nether/overworld.",
-						"In Minecraft 1.14+, you can use <a href='#ExprEntity'>the player</a> in this event.", "Please note that there may not always be a player (or other entity) in this event.")
+						"You can use <a href='#ExprEntity'>the player</a> in this event.", "Please note that there may not always be a player (or other entity) in this event.")
 				.examples("on portal create:")
-				.requiredPlugins("Minecraft 1.14+ (event-entity support)")
 				.since("1.0, 2.5.3 (event-entity support)");
 		Skript.registerEvent("Projectile Hit", SimpleEvent.class, ProjectileHitEvent.class, "projectile hit")
 				.description("Called when a projectile hits an entity or a block.")
@@ -340,8 +339,7 @@ public class SimpleEvents {
 				.since("2.3");
 
 		Skript.registerEvent("Jump", SimpleEvent.class, PlayerJumpEvent.class, "[player] jump[ing]")
-				.description("Called whenever a player jumps.",
-						"This event requires PaperSpigot.")
+				.description("Called whenever a player jumps.")
 				.examples("on jump:",
 						"	event-player does not have permission \"jump\"",
 						"	cancel event")
@@ -361,7 +359,7 @@ public class SimpleEvents {
 		Skript.registerEvent("Server List Ping", SimpleEvent.class, PaperServerListPingEvent.class, "server [list] ping")
 				.description("Called when a server list ping is coming in, generally when a Minecraft client pings the server to show its information in the server list.",
 						"The <a href='#ExprIP'>IP</a> expression can be used to get the IP adress of the pinger.",
-						"This event can be cancelled on PaperSpigot 1.12.2+ only and this means the player will see the server as offline (but still can join).",
+						"This event can be cancelled, which means the player will see the server as offline (but still can join).",
 						"",
 						"Also you can use <a href='#ExprMOTD'>MOTD</a>, <a href='#ExprMaxPlayers'>Max Players</a>, " +
 						"<a href='#ExprOnlinePlayersCount'>Online Players Count</a>, <a href='#ExprProtocolVersion'>Protocol Version</a>, " +
@@ -375,7 +373,6 @@ public class SimpleEvents {
 		Skript.registerEvent("Swim Toggle", SimpleEvent.class, EntityToggleSwimEvent.class, "[entity] toggl(e|ing) swim",
 				"[entity] swim toggl(e|ing)")
 				.description("Called when an entity swims or stops swimming.")
-				.requiredPlugins("1.13 or newer")
 				.examples("on swim toggle:",
 					"	event-entity does not have permission \"swim\"",
 					"	cancel event")
@@ -388,7 +385,6 @@ public class SimpleEvents {
 				.since("2.5");
 		Skript.registerEvent("Sponge Absorb", SimpleEvent.class, SpongeAbsorbEvent.class, "sponge absorb")
 				.description("Called when a sponge absorbs blocks.")
-				.requiredPlugins("Minecraft 1.13 or newer")
 				.examples("on sponge absorb:",
 					"\tloop absorbed blocks:",
 					"\t\tbroadcast \"%loop-block% was absorbed by a sponge\"!")
@@ -417,7 +413,6 @@ public class SimpleEvents {
 			.since("2.5.1");
 		Skript.registerEvent("Block Fertilize", SimpleEvent.class, BlockFertilizeEvent.class, "[block] fertilize")
 			.description("Called when a player fertilizes blocks.")
-			.requiredPlugins("Minecraft 1.13 or newer")
 			.examples("on block fertilize:",
 				"\tsend \"Fertilized %size of fertilized blocks% blocks got fertilized.\"")
 			.since("2.5");
@@ -429,7 +424,6 @@ public class SimpleEvents {
 
 		Skript.registerEvent("Item Mend", SimpleEvent.class, PlayerItemMendEvent.class, "item mend[ing]")
 			.description("Called when a player has an item repaired via the Mending enchantment.")
-			.requiredPlugins("Minecraft 1.13 or newer")
 			.examples("on item mend:",
 				"\tchance of 50%:",
 				"\t\tcancel the event",
@@ -634,8 +628,7 @@ public class SimpleEvents {
 						set event-item to a netherite ingot	
 					"""
 				)
-				.since("2.12")
-				.requiredPlugins("Minecraft 1.21.1+");
+				.since("2.12");
 		}
 
 		Skript.registerEvent("Villager Career Change", SimpleEvent.class, VillagerCareerChangeEvent.class,

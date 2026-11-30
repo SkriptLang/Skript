@@ -26,7 +26,6 @@ import org.jetbrains.annotations.Nullable;
 		message "hello there!"
 	""")
 @Since("2.3, 2.10 (entities)")
-@RequiredPlugins("Minecraft 1.19+ (entities)")
 public class CondCanSee extends Condition {
 
 	static {

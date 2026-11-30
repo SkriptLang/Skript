@@ -4,7 +4,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.PropertyExpression;
 import ch.njol.skript.lang.Expression;
@@ -34,7 +33,6 @@ import java.util.List;
 	set {_component} to the equippable component of {_item}
 	clear the allowed entities of {_component}
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 @SuppressWarnings({"rawtypes", "UnstableApiUsage"})
 public class ExprEquipCompEntities extends PropertyExpression<EquippableWrapper, EntityData> implements EquippableExperimentSyntax {

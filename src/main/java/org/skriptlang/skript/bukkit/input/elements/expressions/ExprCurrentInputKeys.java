@@ -22,7 +22,6 @@ import java.util.List;
 @Description("Get the current input keys of a player.")
 @Example("broadcast \"%player% is pressing %current input keys of player%\"")
 @Since("2.10")
-@RequiredPlugins("Minecraft 1.21.2+")
 public class ExprCurrentInputKeys extends PropertyExpression<Player, InputKey> {
 
 	private static final boolean SUPPORTS_TIME_STATES = Skript.classExists("org.bukkit.event.player.PlayerInputEvent");

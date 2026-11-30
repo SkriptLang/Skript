@@ -22,7 +22,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	set {_component} to the equippable component of {_item}
 	prevent {_component} from swapping equipment on right click
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class EffEquipCompSwapEquipment extends Effect implements EquippableExperimentSyntax {
 
