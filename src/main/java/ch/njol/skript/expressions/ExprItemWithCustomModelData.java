@@ -21,20 +21,12 @@ import java.util.List;
 @Example("give player a diamond sword with custom model data 2")
 @Example("set slot 1 of inventory of player to wooden hoe with custom model data 357")
 @Example("give player a diamond hoe with custom model data 2, true, true, \"scythe\", and rgb(0,0,100)")
-@RequiredPlugins("Minecraft 1.21.4+ (boolean/string/color support)")
 @Since({"2.5", "2.12 (boolean/string/color support)"})
 public class ExprItemWithCustomModelData extends PropertyExpression<ItemType, ItemType> {
 
-	private static final boolean USE_NEW_CMD = Skript.classExists("org.bukkit.inventory.meta.components.CustomModelDataComponent");
-
 	static {
-		if (USE_NEW_CMD) {
-			Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtype% with [custom] model data %numbers/booleans/strings/colors%");
-		} else {
-			Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtype% with [custom] model data %number%");
-		}
+		Skript.registerExpression(ExprItemWithCustomModelData.class, ItemType.class, ExpressionType.PROPERTY,
+			"%itemtype% with [custom] model data %numbers/booleans/strings/colors%");
 	}
 	
 	@SuppressWarnings("null")
@@ -54,15 +46,6 @@ public class ExprItemWithCustomModelData extends PropertyExpression<ItemType, It
 		Object[] data = this.data.getArray(event);
 		if (data.length == 0)
 			return source;
-		if (!USE_NEW_CMD) {
-			return get(source, item -> {
-				ItemType clone = item.clone();
-				ItemMeta meta = clone.getItemMeta();
-				meta.setCustomModelData(((Number) data[0]).intValue());
-				clone.setItemMeta(meta);
-				return clone;
-			});
-		}
 		//create lists
 		List<Float> floats = new ArrayList<>();
 		List<Boolean> flags = new ArrayList<>();

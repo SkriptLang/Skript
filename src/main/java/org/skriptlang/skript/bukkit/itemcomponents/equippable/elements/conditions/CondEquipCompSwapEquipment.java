@@ -21,7 +21,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} can not be equipped when right clicked:
 		make {_component} swappable
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class CondEquipCompSwapEquipment extends PropertyCondition<EquippableWrapper> implements EquippableExperimentSyntax {
 

@@ -37,8 +37,7 @@ public class PandaData extends EntityData<Panda> {
 			.name("Gene")
 			.description("Represents a Panda's main or hidden gene. " +
 				"See <a href='https://minecraft.wiki/w/Panda#Genetics'>genetics</a> for more info.")
-			.since("2.4")
-			.requiredPlugins("Minecraft 1.14 or newer"));
+			.since("2.4"));
 	}
 
 	private @Nullable Gene mainGene = null;

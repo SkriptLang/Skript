@@ -5,12 +5,10 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.util.coll.CollectionUtils;
@@ -22,21 +20,17 @@ import ch.njol.util.coll.CollectionUtils;
 		event-projectile is an arrow
 		set arrow pierce level of event-projectile to 5
 	""")
-@RequiredPlugins("Minecraft 1.14+")
 @Since("2.5.1")
 public class ExprArrowPierceLevel extends SimplePropertyExpression<Projectile, Long> {
 	
-	private final static boolean CAN_USE_PIERCE = Skript.methodExists(Arrow.class, "getPierceLevel");
-	
 	static {
-		if (CAN_USE_PIERCE)
-			register(ExprArrowPierceLevel.class, Long.class, "arrow pierce level", "projectiles");
+		register(ExprArrowPierceLevel.class, Long.class, "arrow pierce level", "projectiles");
 	}
-	
+
 	@Nullable
 	@Override
-	public Long convert(Projectile arrow) {
-		return (long) ((Arrow) arrow).getPierceLevel();
+	public Long convert(Projectile projectile) {
+		return projectile instanceof Arrow arrow ? (long) arrow.getPierceLevel() : null;
 	}
 	
 	@Nullable

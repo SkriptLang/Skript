@@ -1,13 +1,6 @@
 package ch.njol.skript.expressions;
 
-import org.jetbrains.annotations.Nullable;
-
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
-
 import org.bukkit.entity.Player;
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
@@ -21,37 +14,13 @@ import ch.njol.skript.expressions.base.SimplePropertyExpression;
 @Since("2.3")
 public class ExprLanguage extends SimplePropertyExpression<Player, String> {
 
-	private static final boolean USE_DEPRECATED_METHOD = !Skript.methodExists(Player.class, "getLocale");
-	
-	@Nullable
-	private static final MethodHandle getLocaleMethod;
-
 	static {
 		register(ExprLanguage.class, String.class, "[([currently] selected|current)] [game] (language|locale) [setting]", "players");
-		
-		MethodHandle handle;
-		try {
-			handle = MethodHandles.lookup().findVirtual(Player.Spigot.class, "getLocale", MethodType.methodType(String.class));
-		} catch (NoSuchMethodException | IllegalAccessException e) {
-			handle = null;
-		}
-		getLocaleMethod = handle;
 	}
 
 	@Override
-	@Nullable
-	public String convert(Player p) {
-		if (USE_DEPRECATED_METHOD) {
-			assert getLocaleMethod != null;
-			try {
-				return (String) getLocaleMethod.invoke(p.spigot());
-			} catch (Throwable e) {
-				Skript.exception(e);
-				return null;
-			}
-		} else {
-			return p.getLocale();
-		}
+	public String convert(Player player) {
+		return player.getLocale();
 	}
 
 	@Override

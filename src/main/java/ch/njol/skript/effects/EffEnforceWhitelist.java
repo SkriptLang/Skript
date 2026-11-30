@@ -15,7 +15,6 @@ import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Since;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -29,7 +28,6 @@ import ch.njol.util.Kleenean;
 @Example("enforce the whitelist")
 @Example("unenforce the whitelist")
 @Since("2.9.0")
-@RequiredPlugins("MC 1.17+")
 public class EffEnforceWhitelist extends Effect {
 
 	private static final Component NOT_WHITELISTED_MESSAGE;

@@ -35,8 +35,6 @@ import org.skriptlang.skript.bukkit.types.EntityClassInfo;
 @Since("2.4-alpha4, 2.7 (Paper Spectator Event)")
 public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 
-	private static final boolean EVENT_SUPPORT = Skript.classExists("com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent");
-
 	static {
 		Skript.registerExpression(ExprSpectatorTarget.class, Entity.class, ExpressionType.PROPERTY,
 				"spectator target [of %-players%]",
@@ -51,11 +49,7 @@ public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
 		players = (Expression<Player>) expressions[0];
-		if (players == null && !EVENT_SUPPORT) {
-			Skript.error("Your server platform does not support using 'spectator target' without players defined." +
-					"'spectator target of event-player'");
-			return false;
-		} else if (players == null && !getParser().isCurrentEvent(PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class)) {
+		if (players == null && !getParser().isCurrentEvent(PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class)) {
 			Skript.error("The expression 'spectator target' may only be used in a start/stop/swap spectating target event");
 			return false;
 		}
@@ -65,7 +59,7 @@ public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 	@Override
 	@Nullable
 	protected Entity[] get(Event event) {
-		if (EVENT_SUPPORT && players == null && !Delay.isDelayed(event)) {
+		if (players == null && !Delay.isDelayed(event)) {
 			if (event instanceof PlayerStartSpectatingEntityEvent) {
 				// Past state.
 				if (getTime() == EventValues.TIME_PAST)
@@ -86,7 +80,7 @@ public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 	@Override
 	@Nullable
 	public Class<?>[] acceptChange(ChangeMode mode) {
-		// Make 'spectator target' act as an entity changer. Will error in init for unsupported server platform.
+		// Make 'spectator target' act as an entity changer.
 		if (players == null)
 			return ENTITY_CHANGER.acceptChange(mode);
 		if (mode == ChangeMode.SET || mode == ChangeMode.RESET || mode == ChangeMode.DELETE)
@@ -96,7 +90,7 @@ public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 
 	@Override
 	public void change(Event event, @Nullable Object[] delta, ChangeMode mode) {
-		// Make 'spectator target' act as an entity changer. Will error in init for unsupported server platform.
+		// Make 'spectator target' act as an entity changer.
 		if (players == null) {
 			Entity[] entities = get(event);
 			if (entities.length == 0)
@@ -126,8 +120,6 @@ public class ExprSpectatorTarget extends SimpleExpression<Entity> {
 
 	@Override
 	public boolean setTime(int time) {
-		if (!EVENT_SUPPORT)
-			return false;
 		if (players == null)
 			return super.setTime(time, PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class);
 		return super.setTime(time, players, PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class);

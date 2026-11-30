@@ -27,7 +27,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.11")
 public class EffScreaming extends Effect {
 
-	private static final boolean SUPPORTS_ENDERMAN = Skript.methodExists(Enderman.class, "setScreaming", boolean.class);
 
 	static {
 		Skript.registerEffect(EffScreaming.class,
@@ -53,7 +52,7 @@ public class EffScreaming extends Effect {
 		for (LivingEntity entity : entities.getArray(event)) {
 			if (entity instanceof Goat goat) {
 				goat.setScreaming(scream);
-			} else if (SUPPORTS_ENDERMAN && entity instanceof Enderman enderman) {
+			} else if (entity instanceof Enderman enderman) {
 				enderman.setScreaming(scream);
 			}
 		}

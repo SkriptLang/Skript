@@ -4,7 +4,6 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
@@ -31,7 +30,6 @@ import java.util.ArrayList;
 		send "Break Speed: %break speed for player%" to player
 	""")
 @Since("2.7")
-@RequiredPlugins("1.17+")
 public class ExprBreakSpeed extends SimpleExpression<Float> {
 
 	static {

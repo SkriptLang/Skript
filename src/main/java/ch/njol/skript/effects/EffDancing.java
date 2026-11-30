@@ -38,7 +38,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.11")
 public class EffDancing extends Effect {
 
-	private static final boolean SUPPORTS_PIGLINS = Skript.methodExists(Piglin.class, "setDancing", boolean.class);
 
 	static {
 		Skript.registerEffect(EffDancing.class,
@@ -87,7 +86,7 @@ public class EffDancing extends Effect {
 				} else {
 					allay.startDancing();
 				}
-			} else if (SUPPORTS_PIGLINS && entity instanceof Piglin piglin) {
+			} else if (entity instanceof Piglin piglin) {
 				if (!start) {
 					piglin.setDancing(false);
 				} else if (time > 0) {

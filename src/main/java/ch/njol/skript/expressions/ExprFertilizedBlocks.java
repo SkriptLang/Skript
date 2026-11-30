@@ -14,7 +14,6 @@ import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Events;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
@@ -25,15 +24,13 @@ import ch.njol.util.Kleenean;
 
 @Name("Fertilized Blocks")
 @Description("The blocks fertilized in block fertilize events.")
-@RequiredPlugins("Minecraft 1.13 or newer")
 @Events("block fertilize")
 @Example("the fertilized blocks")
 @Since("2.5")
 public class ExprFertilizedBlocks extends SimpleExpression<BlockStateBlock> implements EventRestrictedSyntax {
 	
 	static {
-		if (Skript.classExists("org.bukkit.event.block.BlockFertilizeEvent"))
-			Skript.registerExpression(ExprFertilizedBlocks.class, BlockStateBlock.class, ExpressionType.SIMPLE, "[all] [the] fertilized blocks");
+		Skript.registerExpression(ExprFertilizedBlocks.class, BlockStateBlock.class, ExpressionType.SIMPLE, "[all] [the] fertilized blocks");
 	}
 	
 	@Override

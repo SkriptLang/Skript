@@ -10,7 +10,6 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -28,14 +27,14 @@ import java.util.OptionalLong;
 	"<a href=\"https://hub.spigotmc.org/javadocs/spigot/org/bukkit/Sound.html\">Spigot sound names</a> " +
 	"are supported. Playing resource pack sounds are supported too. The sound category is 'master' by default. ",
 	"",
-	"When running 1.19+, playing a sound from an entity directly will result in the sound coming from said entity, even while moving.",
+	"Playing a sound from an entity directly will result in the sound coming from said entity, even while moving.",
 	"If the sound is custom, a location emitter will follow the entity. Do note that pitch and volume ",
 	"are reflected based on the entity, and Minecraft may not use the values from this syntax.",
 	"",
 	"Minecraft sometimes has a set of sounds under one sound ID that will randomly play. " +
 	"To counter this, you can directly state which seed to use.",
 	"",
-	"Please note that sound names can get changed in any Minecraft or Spigot version, or even removed from Minecraft itself.",
+	"Please note that sound names can get changed in any Minecraft version, or even removed from Minecraft itself.",
 })
 @Example("play sound \"block.note_block.pling\"")
 @Example("play sound \"entity.experience_orb.pickup\" with volume 0.5 to the player")
@@ -44,35 +43,12 @@ import java.util.OptionalLong;
 @Since("2.2-dev28, 2.4 (sound categories), 2.9 (sound seed & entity emitter)")
 public class EffPlaySound extends Effect {
 
-	// <=1.17:
-	// 		Player - Location - Sound/String
-	// 		World - Location - Sound/String
-	// 1.18:
-	// 		Player - Location - Sound/String
-	// 		World - Location - Sound/String
-	// 		Player - Entity - Sound
-	// 		World - Entity - Sound
-	// 1.19:
-	// 		Player - Location/Entity - Sound/String
-	// 		World - Location/Entity - Sound/String
-	// 1.20 - spigot adds sound seeds
-
-	private static final boolean SPIGOT_SOUND_SEED = Skript.methodExists(Player.class, "playSound", Entity.class, Sound.class, SoundCategory.class, float.class, float.class, long.class);
-	private static final boolean HAS_SEED = SoundReceiver.ADVENTURE_API || SPIGOT_SOUND_SEED;
-	private static final boolean ENTITY_EMITTER_SOUND = Skript.methodExists(Player.class, "playSound", Entity.class, Sound.class, SoundCategory.class, float.class, float.class);
-	private static final boolean ENTITY_EMITTER_STRING = Skript.methodExists(Player.class, "playSound", Entity.class, String.class, SoundCategory.class, float.class, float.class);
-	private static final boolean ENTITY_EMITTER = ENTITY_EMITTER_SOUND || ENTITY_EMITTER_STRING;
-
 	static {
-		String seedOption = HAS_SEED ? "[[with] seed %-number%] " : "";
-		String emitterTypes = "locations";
-		if (ENTITY_EMITTER)
-			emitterTypes += "/entities";
 		Skript.registerEffect(EffPlaySound.class,
-				"play sound[s] %strings% " + seedOption + "[(in|from) %-soundcategory%] " +
-						"[(at|with) volume %-number%] [(and|at|with) pitch %-number%] (at|on|from) %" + emitterTypes + "% [(to|for) %-players%]",
-				"play sound[s] %strings% " + seedOption + "[(in|from) %-soundcategory%] " +
-						"[(at|with) volume %-number%] [(and|at|with) pitch %-number%] [(to|for) %players%] [(at|on|from) %-" + emitterTypes + "%]"
+				"play sound[s] %strings% [[with] seed %-number%] [(in|from) %-soundcategory%] " +
+						"[(at|with) volume %-number%] [(and|at|with) pitch %-number%] (at|on|from) %locations/entities% [(to|for) %-players%]",
+				"play sound[s] %strings% [[with] seed %-number%] [(in|from) %-soundcategory%] " +
+						"[(at|with) volume %-number%] [(and|at|with) pitch %-number%] [(to|for) %players%] [(at|on|from) %-locations/entities%]"
 		);
 	}
 
@@ -95,18 +71,16 @@ public class EffPlaySound extends Effect {
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
 		sounds = (Expression<String>) exprs[0];
-		int index = 1;
-		if (HAS_SEED)
-			seed = (Expression<Number>) exprs[index++];
-		category = (Expression<SoundCategory>) exprs[index++];
-		volume = (Expression<Number>) exprs[index++];
-		pitch = (Expression<Number>) exprs[index++];
+		seed = (Expression<Number>) exprs[1];
+		category = (Expression<SoundCategory>) exprs[2];
+		volume = (Expression<Number>) exprs[3];
+		pitch = (Expression<Number>) exprs[4];
 		if (matchedPattern == 0) {
-			emitters = exprs[index++];
-			players = (Expression<Player>) exprs[index];
+			emitters = exprs[5];
+			players = (Expression<Player>) exprs[6];
 		} else {
-			players = (Expression<Player>) exprs[index++];
-			emitters = exprs[index];
+			players = (Expression<Player>) exprs[5];
+			emitters = exprs[6];
 		}
 		return true;
 	}
@@ -153,26 +127,26 @@ public class EffPlaySound extends Effect {
 				for (Player player : players.getArray(event)) {
 					SoundReceiver receiver = SoundReceiver.of(player);
 					for (Object emitter : emitters.getArray(event)) {
-						if (emitter instanceof Location) {
+						if (emitter instanceof Location location) {
 							for (NamespacedKey sound : validSounds)
-								receiver.playSound(((Location) emitter), sound, category, volume, pitch, seed);
-						} else if (emitter instanceof Entity) {
+								receiver.playSound(location, sound, category, volume, pitch, seed);
+						} else if (emitter instanceof Entity entity) {
 							for (NamespacedKey sound : validSounds)
-								receiver.playSound(((Entity) emitter), sound, category, volume, pitch, seed);
+								receiver.playSound(entity, sound, category, volume, pitch, seed);
 						}
 					}
 				}
 			}
 		} else if (emitters != null) {
 			for (Object emitter : emitters.getArray(event)) {
-				if (ENTITY_EMITTER && emitter instanceof Entity entity) {
+				if (emitter instanceof Entity entity) {
 					SoundReceiver receiver = SoundReceiver.of(entity.getWorld());
 					for (NamespacedKey sound : validSounds)
-						receiver.playSound(((Entity) emitter), sound, category, volume, pitch, seed);
+						receiver.playSound(entity, sound, category, volume, pitch, seed);
 				} else if (emitter instanceof Location location) {
 					SoundReceiver receiver = SoundReceiver.of(location.getWorld());
 					for (NamespacedKey sound : validSounds)
-						receiver.playSound(((Location) emitter), sound, category, volume, pitch, seed);
+						receiver.playSound(location, sound, category, volume, pitch, seed);
 				}
 			}
 		}

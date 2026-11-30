@@ -39,11 +39,8 @@ import java.util.List;
 @SuppressWarnings("deprecation")
 public class BlockStateBlock implements Block {
 
-	private static final boolean ISPASSABLE_METHOD_EXISTS = Skript.methodExists(Block.class, "isPassable");
-
 	final BlockState state;
 	private final boolean delayChanges;
-	private final boolean isPassable;
 
 	public BlockStateBlock(BlockState state) {
 		this(state, false);
@@ -52,10 +49,6 @@ public class BlockStateBlock implements Block {
 	public BlockStateBlock(BlockState state, boolean delayChanges) {
 		assert state != null;
 		this.state = state;
-		if (ISPASSABLE_METHOD_EXISTS && state.isPlaced())
-			this.isPassable = state.getBlock().isPassable();
-		else
-			this.isPassable = false;
 		this.delayChanges = delayChanges;
 	}
 
@@ -463,7 +456,7 @@ public class BlockStateBlock implements Block {
 
 	@Override
 	public boolean isPassable() {
-		return isPassable;
+		return state.isPlaced() && state.getBlock().isPassable();
 	}
 
 	@Override

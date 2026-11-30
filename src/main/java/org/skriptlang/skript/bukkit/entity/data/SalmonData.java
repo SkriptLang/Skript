@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.entity.data;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.variables.Variables;
@@ -16,27 +15,20 @@ import java.util.Objects;
 
 public class SalmonData extends EntityData<Salmon> {
 
-	private static final boolean SUPPORT_SALMON_VARIANTS = Skript.classExists("org.bukkit.entity.Salmon$Variant");
-	private static Object[] VARIANTS;
+	private static Variant[] VARIANTS;
 
-	private static EntityDataPatterns<Object> GROUPS;
+	private static EntityDataPatterns<Variant> GROUPS;
 
 	public static void register() {
-		if (SUPPORT_SALMON_VARIANTS) {
-			VARIANTS = Salmon.Variant.values();
-			GROUPS = new EntityDataPatterns<>(
-				new PatternGroup<>(0, "salmon:s @a", "[any] salmon[plural:s]"),
-				new PatternGroup<>(1, "small salmon:s @a", Variant.SMALL, "small salmon[plural:s]"),
-				new PatternGroup<>(2, "medium salmon:s @a", Variant.MEDIUM, "medium salmon[plural:s]"),
-				new PatternGroup<>(3, "large salmon:s @a", Variant.LARGE, "large salmon[plural:s]")
-			);
+		VARIANTS = Salmon.Variant.values();
+		GROUPS = new EntityDataPatterns<>(
+			new PatternGroup<>(0, "salmon:s @a", "[any] salmon[plural:s]"),
+			new PatternGroup<>(1, "small salmon:s @a", Variant.SMALL, "small salmon[plural:s]"),
+			new PatternGroup<>(2, "medium salmon:s @a", Variant.MEDIUM, "medium salmon[plural:s]"),
+			new PatternGroup<>(3, "large salmon:s @a", Variant.LARGE, "large salmon[plural:s]")
+		);
 
-			Variables.yggdrasil.registerSingleClass(Variant.class, "Salmon.Variant");
-		} else {
-			VARIANTS = null;
-			//noinspection unchecked
-			GROUPS = (EntityDataPatterns<Object>) EntityDataPatterns.single("salmon:s @a", "salmon[plural:s]");
-		}
+		Variables.yggdrasil.registerSingleClass(Variant.class, "Salmon.Variant");
 
 		registerInfo(
 			infoBuilder(SalmonData.class, "salmon")
@@ -48,14 +40,21 @@ public class SalmonData extends EntityData<Salmon> {
 		);
 	}
 
-	private @Nullable Object variant = null;
+	private @Nullable Variant variant = null;
 
 	public SalmonData() {}
 
-	// TODO: When safe, 'variant' should have the type changed to 'Salmon.Variant' when 1.21.2 is minimum supported version
+	/**
+	 * @deprecated Use {@link #SalmonData(Variant)}
+	 */
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public SalmonData(@Nullable Object variant) {
+		this((Variant) variant);
+	}
+
+	public SalmonData(@Nullable Variant variant) {
 		this.variant = variant;
-		super.groupIndex = GROUPS.getIndex(variant);
+		super.groupIndex = GROUPS.getIndex(this.variant);
 	}
 
 	@Override
@@ -66,7 +65,7 @@ public class SalmonData extends EntityData<Salmon> {
 
 	@Override
 	protected boolean init(@Nullable Class<? extends Salmon> entityClass, @Nullable Salmon salmon) {
-		if (salmon != null && SUPPORT_SALMON_VARIANTS) {
+		if (salmon != null) {
 			variant = salmon.getVariant();
 			super.groupIndex = GROUPS.getIndex(variant);
 		}
@@ -75,13 +74,11 @@ public class SalmonData extends EntityData<Salmon> {
 
 	@Override
 	public void set(Salmon entity) {
-		if (SUPPORT_SALMON_VARIANTS) {
-			Variant variant = (Variant) this.variant;
-			if (variant == null)
-				variant = (Variant) CollectionUtils.getRandom(VARIANTS);
-			assert variant != null;
-			entity.setVariant(variant);
-		}
+		Variant variant = this.variant;
+		if (variant == null)
+			variant = CollectionUtils.getRandom(VARIANTS);
+		assert variant != null;
+		entity.setVariant(variant);
 	}
 
 	@Override

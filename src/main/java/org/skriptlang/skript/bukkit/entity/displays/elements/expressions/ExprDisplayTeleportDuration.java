@@ -25,7 +25,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	wait 2 ticks
 	message "display entity has arrived at %{_location}%"
 	""")
-@RequiredPlugins("Spigot 1.20.4+")
 @Since("2.10")
 public class ExprDisplayTeleportDuration extends SimplePropertyExpression<Display, Timespan> {
 

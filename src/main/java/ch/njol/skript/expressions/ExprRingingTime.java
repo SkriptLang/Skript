@@ -21,8 +21,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprRingingTime extends SimplePropertyExpression<Block, Timespan> {
 
 	static {
-		if (Skript.classExists("org.bukkit.block.Bell") && Skript.methodExists(Bell.class, "getShakingTicks"))
-			register(ExprRingingTime.class, Timespan.class, "ring[ing] time", "block");
+		register(ExprRingingTime.class, Timespan.class, "ring[ing] time", "block");
 	}
 
 	@Override

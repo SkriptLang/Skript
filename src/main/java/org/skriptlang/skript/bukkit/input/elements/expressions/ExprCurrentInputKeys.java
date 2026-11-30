@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.input.elements.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.*;
 import ch.njol.skript.effects.Delay;
 import ch.njol.skript.expressions.base.PropertyExpression;
@@ -22,10 +21,7 @@ import java.util.List;
 @Description("Get the current input keys of a player.")
 @Example("broadcast \"%player% is pressing %current input keys of player%\"")
 @Since("2.10")
-@RequiredPlugins("Minecraft 1.21.2+")
 public class ExprCurrentInputKeys extends PropertyExpression<Player, InputKey> {
-
-	private static final boolean SUPPORTS_TIME_STATES = Skript.classExists("org.bukkit.event.player.PlayerInputEvent");
 
 	public static void register(SyntaxRegistry registry) {
 		registry.register(
@@ -54,7 +50,7 @@ public class ExprCurrentInputKeys extends PropertyExpression<Player, InputKey> {
 	@Override
 	protected InputKey[] get(Event event, Player[] source) {
 		Player eventPlayer = null;
-		if (SUPPORTS_TIME_STATES && getTime() == EventValues.TIME_NOW && event instanceof PlayerInputEvent inputEvent)
+		if (getTime() == EventValues.TIME_NOW && event instanceof PlayerInputEvent inputEvent)
 			eventPlayer = inputEvent.getPlayer();
 
 		boolean delayed = this.delayed || Delay.isDelayed(event);
@@ -82,8 +78,6 @@ public class ExprCurrentInputKeys extends PropertyExpression<Player, InputKey> {
 
 	@Override
 	public boolean setTime(int time) {
-		if (!SUPPORTS_TIME_STATES)
-			return super.setTime(time);
 		return time != EventValues.TIME_FUTURE && setTime(time, PlayerInputEvent.class);
 	}
 

@@ -1,5 +1,6 @@
 package ch.njol.skript.expressions;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.bukkitutil.ItemUtils;
 import ch.njol.skript.classes.Changer.ChangeMode;
@@ -10,6 +11,8 @@ import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.skript.util.slot.Slot;
 import ch.njol.util.coll.CollectionUtils;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
@@ -17,7 +20,6 @@ import org.bukkit.block.Skull;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.profile.PlayerProfile;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -30,6 +32,9 @@ import java.util.function.Consumer;
 @Example("set head owner of player's tool to {_player}")
 @Since("2.9.0, 2.10 (of items)")
 public class ExprSkullOwner extends SimplePropertyExpression<Object, OfflinePlayer> {
+
+	// 1.21.9+
+	private static final boolean USE_NEW_SKULL_PROFILE = Skript.methodExists(Skull.class, "setProfile", ResolvableProfile.class);
 
 	static {
 		register(ExprSkullOwner.class, OfflinePlayer.class, "(head|skull) owner", "slots/itemtypes/itemstacks/blocks");
@@ -47,7 +52,7 @@ public class ExprSkullOwner extends SimplePropertyExpression<Object, OfflinePlay
 		}
 	}
 
-	private @Nullable OfflinePlayer getOfflinePlayer(com.destroystokyo.paper.profile.PlayerProfile profile) {
+	private @Nullable OfflinePlayer getOfflinePlayer(PlayerProfile profile) {
 		if (profile == null)
 			return null;
 		UUID uuid = profile.getId();
@@ -93,29 +98,18 @@ public class ExprSkullOwner extends SimplePropertyExpression<Object, OfflinePlay
 	}
 
 	private Consumer<Skull> getBlockChanger(OfflinePlayer offlinePlayer) {
-		if (offlinePlayer.getName() != null) {
-			return skull -> skull.setOwningPlayer(offlinePlayer);
-		} else if (ItemUtils.CAN_CREATE_PLAYER_PROFILE) {
-			//noinspection deprecation
-			PlayerProfile profile = Bukkit.createPlayerProfile(offlinePlayer.getUniqueId(), "");
-			//noinspection deprecation
-			return skull -> skull.setOwnerProfile(profile);
+		PlayerProfile profile = offlinePlayer.getPlayerProfile();
+		if (USE_NEW_SKULL_PROFILE) {
+			ResolvableProfile resolvableProfile = ResolvableProfile.resolvableProfile(profile);
+			return skull -> skull.setProfile(resolvableProfile);
 		}
 		//noinspection deprecation
-		return skull -> skull.setOwner("");
+		return skull -> skull.setOwnerProfile(profile);
 	}
 
 	private Consumer<SkullMeta> getMetaChanger(OfflinePlayer offlinePlayer) {
-		if (offlinePlayer.getName() != null) {
-			return skullMeta -> skullMeta.setOwningPlayer(offlinePlayer);
-		} else if (ItemUtils.CAN_CREATE_PLAYER_PROFILE) {
-			//noinspection deprecation
-			PlayerProfile profile = Bukkit.createPlayerProfile(offlinePlayer.getUniqueId(), "");
-			//noinspection deprecation
-			return skullMeta -> skullMeta.setOwnerProfile(profile);
-		}
-		//noinspection deprecation
-		return skullMeta -> skullMeta.setOwner("");
+		PlayerProfile profile = offlinePlayer.getPlayerProfile();
+		return skullMeta -> skullMeta.setPlayerProfile(profile);
 	}
 
 	@Override

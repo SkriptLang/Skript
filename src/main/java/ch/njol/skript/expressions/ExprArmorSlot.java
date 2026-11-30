@@ -1,11 +1,6 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
-import ch.njol.skript.doc.Description;
-import ch.njol.skript.doc.Example;
-import ch.njol.skript.doc.Keywords;
-import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.Since;
+import ch.njol.skript.doc.*;
 import ch.njol.skript.expressions.base.PropertyExpression;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.Literal;
@@ -14,17 +9,12 @@ import ch.njol.skript.lang.SyntaxStringBuilder;
 import ch.njol.skript.util.slot.EquipmentSlot;
 import ch.njol.skript.util.slot.Slot;
 import ch.njol.util.Kleenean;
-import org.bukkit.Material;
 import org.bukkit.entity.*;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.EntityEquipment;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Stream;
 
 @Name("Armor Slot")
@@ -48,26 +38,10 @@ import java.util.stream.Stream;
 })
 public class ExprArmorSlot extends PropertyExpression<LivingEntity, Slot> {
 
-	private static final Set<Class<? extends Entity>> BODY_ENTITIES =
-		new HashSet<>(Set.of(Horse.class, Llama.class, TraderLlama.class));
+	private static final Set<Class<? extends Entity>> BODY_ENTITIES = Set.of(Horse.class, Llama.class, TraderLlama.class, Wolf.class, HappyGhast.class);
 	private static final Set<Class<? extends Entity>> SADDLE_ENTITIES = Set.of(Pig.class, Strider.class, AbstractHorse.class);
 
-	private static final boolean HAS_BODY_SLOT =
-		Skript.fieldExists(org.bukkit.inventory.EquipmentSlot.class, "BODY");
-	private static final boolean HAS_SADDLE_SLOT =
-		Skript.fieldExists(org.bukkit.inventory.EquipmentSlot.class, "SADDLE");
-
-	private static final org.bukkit.inventory.EquipmentSlot BODY_SLOT =
-		HAS_BODY_SLOT ? org.bukkit.inventory.EquipmentSlot.valueOf("BODY") : null;
-	private static final org.bukkit.inventory.EquipmentSlot SADDLE_SLOT =
-		HAS_SADDLE_SLOT ? org.bukkit.inventory.EquipmentSlot.valueOf("SADDLE") : null;
-
 	static {
-		if (Material.getMaterial("WOLF_ARMOR") != null)
-			BODY_ENTITIES.add(Wolf.class);
-		if (Skript.classExists("org.bukkit.entity.HappyGhast"))
-			BODY_ENTITIES.add(HappyGhast.class);
-
 		register(ExprArmorSlot.class, Slot.class, "(%-*equipmentslots%|[the] armo[u]r[s]) [item:item[s]]", "livingentities");
 	}
 
@@ -100,7 +74,7 @@ public class ExprArmorSlot extends PropertyExpression<LivingEntity, Slot> {
 					if (equipment == null)
 						return null;
 					// Entities with 'body armor' don't and shouldn't have other equipment slots (for now)
-					if (HAS_BODY_SLOT && canUseEquipmentSlot(equipment.getHolder(), org.bukkit.inventory.EquipmentSlot.BODY))
+					if (canUseEquipmentSlot(equipment.getHolder(), org.bukkit.inventory.EquipmentSlot.BODY))
 						return Stream.of(new EquipmentSlot(equipment, org.bukkit.inventory.EquipmentSlot.BODY, explicitSlot));
 					return Stream.of(
 						new EquipmentSlot(equipment, org.bukkit.inventory.EquipmentSlot.HEAD, explicitSlot),
@@ -130,9 +104,9 @@ public class ExprArmorSlot extends PropertyExpression<LivingEntity, Slot> {
 	private boolean canUseEquipmentSlot(Entity entity, org.bukkit.inventory.EquipmentSlot equipmentSlot) {
 		Class<? extends Entity> entityClass = entity.getType().getEntityClass();
 		Set<Class<? extends Entity>> entityClasses = null;
-		if (HAS_BODY_SLOT && equipmentSlot == BODY_SLOT) {
+		if (equipmentSlot == org.bukkit.inventory.EquipmentSlot.BODY) {
 			entityClasses = BODY_ENTITIES;
-		} else if (HAS_SADDLE_SLOT && equipmentSlot == SADDLE_SLOT) {
+		} else if (equipmentSlot == org.bukkit.inventory.EquipmentSlot.SADDLE) {
 			entityClasses = SADDLE_ENTITIES;
 		}
 		if (entityClasses != null) {

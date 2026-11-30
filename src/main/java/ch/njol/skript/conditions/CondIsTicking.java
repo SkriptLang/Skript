@@ -12,8 +12,7 @@ import org.bukkit.entity.Entity;
 public class CondIsTicking extends PropertyCondition<Entity> {
 
 	static {
-		if (Skript.methodExists(Entity.class, "isTicking"))
-			register(CondIsTicking.class, "ticking", "entities");
+		register(CondIsTicking.class, "ticking", "entities");
 	}
 
 	@Override

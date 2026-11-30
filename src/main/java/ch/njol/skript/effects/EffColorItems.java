@@ -26,13 +26,11 @@ import ch.njol.util.coll.CollectionUtils;
 @Description("Colors items in a given <a href='#color'>color</a>. " +
 		"You can also use RGB codes if you feel limited with the 16 default colors. " +
 		"RGB codes are three numbers from 0 to 255 in the order <code>(red, green, blue)</code>, where <code>(0,0,0)</code> is black and <code>(255,255,255)</code> is white. " +
-		"Armor is colorable for all Minecraft versions. With Minecraft 1.11 or newer you can also color potions and maps. Note that the colors might not look exactly how you'd expect.")
+		"Armor, potions and maps can be colored. Note that the colors might not look exactly how you'd expect.")
 @Example("dye player's helmet blue")
 @Example("color the player's tool red")
 @Since("2.0, 2.2-dev26 (maps and potions)")
 public class EffColorItems extends Effect {
-	
-	private static final boolean MAPS_AND_POTIONS_COLORS = Skript.methodExists(PotionMeta.class, "setColor", org.bukkit.Color.class);
 	
 	static {
 		Skript.registerEffect(EffColorItems.class,
@@ -114,21 +112,15 @@ public class EffColorItems extends Effect {
 		for (ItemType item : items) {
 			ItemMeta meta = item.getItemMeta();
 			
-			if (meta instanceof LeatherArmorMeta) {
-				final LeatherArmorMeta m = (LeatherArmorMeta) meta;
-				m.setColor(c);
-				item.setItemMeta(m);
-			} else if (MAPS_AND_POTIONS_COLORS) {
-				
-				if (meta instanceof MapMeta) {
-					final MapMeta m = (MapMeta) meta;
-					m.setColor(c);
-					item.setItemMeta(m);
-				} else if (meta instanceof PotionMeta) {
-					final PotionMeta m = (PotionMeta) meta;
-					m.setColor(c);
-					item.setItemMeta(m);
-				}
+			if (meta instanceof LeatherArmorMeta leatherArmorMeta) {
+				leatherArmorMeta.setColor(c);
+				item.setItemMeta(leatherArmorMeta);
+			} else if (meta instanceof MapMeta mapMeta) {
+				mapMeta.setColor(c);
+				item.setItemMeta(mapMeta);
+			} else if (meta instanceof PotionMeta potionMeta) {
+				potionMeta.setColor(c);
+				item.setItemMeta(potionMeta);
 			}
 		}
 	}

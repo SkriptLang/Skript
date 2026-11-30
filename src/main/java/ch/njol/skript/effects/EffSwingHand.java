@@ -8,7 +8,6 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -19,7 +18,6 @@ import ch.njol.util.Kleenean;
 @Description("Makes an entity swing their hand. This does nothing if the entity does not have an animation for swinging their hand.")
 @Example("make player swing their main hand")
 @Since("2.5.1")
-@RequiredPlugins("Minecraft 1.15.2+")
 public class EffSwingHand extends Effect {
 	
 	static {
@@ -28,8 +26,6 @@ public class EffSwingHand extends Effect {
 			"make %livingentities% swing [their] off[ ]hand");
 	}
 	
-	public static final boolean SWINGING_IS_SUPPORTED = Skript.methodExists(LivingEntity.class, "swingMainHand");
-	
 	@SuppressWarnings("null")
 	private Expression<LivingEntity> entities;
 	private boolean isMainHand;
@@ -37,10 +33,6 @@ public class EffSwingHand extends Effect {
 	@SuppressWarnings("unchecked")
 	@Override
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
-		if (!SWINGING_IS_SUPPORTED) {
-			Skript.error("The swing hand effect requires Minecraft 1.15.2 or newer");
-			return false;
-		}
 		entities = (Expression<LivingEntity>) exprs[0];
 		isMainHand = matchedPattern == 0;
 		return true;

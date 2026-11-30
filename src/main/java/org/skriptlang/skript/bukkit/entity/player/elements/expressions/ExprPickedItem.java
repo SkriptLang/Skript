@@ -27,7 +27,6 @@ import java.util.Locale;
 		send "You picked %the picked item%!" to the player
 	""")
 @Since("2.15")
-@RequiredPlugins("1.21.5+")
 @Keywords({"pick", "picked", "picked item", "picked block", "picked entity"})
 public class ExprPickedItem extends SimpleExpression<Object> implements EventRestrictedSyntax {
 

@@ -23,11 +23,9 @@ import org.jetbrains.annotations.Nullable;
 public class EffElytraBoostConsume extends Effect implements EventRestrictedSyntax {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerElytraBoostEvent")) {
-			Skript.registerEffect(EffElytraBoostConsume.class,
-				"(prevent|disallow) [the] (boosting|used) firework from being consumed",
-				"allow [the] (boosting|used) firework to be consumed");
-		}
+		Skript.registerEffect(EffElytraBoostConsume.class,
+			"(prevent|disallow) [the] (boosting|used) firework from being consumed",
+			"allow [the] (boosting|used) firework to be consumed");
 	}
 
 	private boolean consume;

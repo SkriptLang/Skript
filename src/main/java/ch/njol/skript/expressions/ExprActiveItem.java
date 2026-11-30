@@ -27,8 +27,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprActiveItem extends SimplePropertyExpression<LivingEntity, ItemStack> {
 
 	static {
-		if (Skript.methodExists(LivingEntity.class, "getActiveItem"))
-			register(ExprActiveItem.class, ItemStack.class, "(raised|active) (tool|item|weapon)", "livingentities");
+		register(ExprActiveItem.class, ItemStack.class, "(raised|active) (tool|item|weapon)", "livingentities");
 	}
 
 	@Override

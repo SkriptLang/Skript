@@ -12,7 +12,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -22,14 +21,11 @@ import ch.njol.util.Kleenean;
 @Name("Open Book")
 @Description("Opens a written book to a player.")
 @Example("open book player's tool to player")
-@RequiredPlugins("Minecraft 1.14.2+")
 @Since("2.5.1")
 public class EffOpenBook extends Effect {
 	
 	static {
-		if (Skript.methodExists(Player.class, "openBook", ItemStack.class)) {
-			Skript.registerEffect(EffOpenBook.class, "(open|show) book %itemtype% (to|for) %players%");
-		}
+		Skript.registerEffect(EffOpenBook.class, "(open|show) book %itemtype% (to|for) %players%");
 	}
 	
 	@SuppressWarnings("null")

@@ -32,7 +32,6 @@ import org.jetbrains.annotations.UnknownNullability;
 	""")
 @Example("reveal hidden players of players")
 @Since("2.3, 2.10 (entities)")
-@RequiredPlugins("Minecraft 1.19+ (entities)")
 public class EffEntityVisibility extends Effect {
 
 	static {

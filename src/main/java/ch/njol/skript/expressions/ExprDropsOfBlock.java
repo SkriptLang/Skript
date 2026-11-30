@@ -13,7 +13,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
@@ -24,15 +23,12 @@ import ch.njol.util.Kleenean;
 
 @Name("Drops Of Block")
 @Description("A list of the items that will drop when a block is broken.")
-@RequiredPlugins("Minecraft 1.15+ ('as %entity%')")
 @Example("""
     on break of block:
     	give drops of block using player's tool to player
     """)
 @Since("2.5.1")
 public class ExprDropsOfBlock extends SimpleExpression<ItemType> {
-
-	private final static boolean DROPS_OF_ENTITY_EXISTS = Skript.methodExists(Block.class, "getDrops", ItemStack.class, Entity.class);
 
 	static {
 		Skript.registerExpression(ExprDropsOfBlock.class, ItemType.class, ExpressionType.COMBINED,
@@ -51,10 +47,6 @@ public class ExprDropsOfBlock extends SimpleExpression<ItemType> {
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
 		block = (Expression<Block>) exprs[0];
 		item = (Expression<ItemType>) exprs[1];
-		if (!DROPS_OF_ENTITY_EXISTS && parseResult.mark == 1) {
-			Skript.error("Getting the drops of a block as an entity is only possible on Minecraft 1.15+", ErrorQuality.SEMANTIC_ERROR);
-			return false;
-		}
 		entity = (Expression<Entity>) exprs[2];
 		return true;
 	}

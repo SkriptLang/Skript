@@ -42,8 +42,7 @@ import java.util.function.Predicate;
 public class ExprVehicle extends PropertyExpression<Entity, Entity> {
 
 	static {
-		if (Skript.classExists("org.bukkit.event.entity.EntityMountEvent"))
-			registerDefault(ExprVehicle.class, Entity.class, "vehicle[s]", "entities");
+		registerDefault(ExprVehicle.class, Entity.class, "vehicle[s]", "entities");
 	}
 
 	@Override

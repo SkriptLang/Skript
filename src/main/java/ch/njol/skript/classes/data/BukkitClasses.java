@@ -66,8 +66,6 @@ import java.util.regex.Pattern;
 
 public class BukkitClasses {
 
-	// TODO - remove unnecessary classExists checks when Spigot support is dropped
-
 	public BukkitClasses() {}
 
 	static {
@@ -407,30 +405,28 @@ public class BukkitClasses {
 				.description("The respawn reason in a <a href='#respawn'>respawn</a> event.")
 				.since("2.14"));
 
-		if (Skript.classExists("com.destroystokyo.paper.event.server.PaperServerListPingEvent")) {
-			Classes.registerClass(new ClassInfo<>(CachedServerIcon.class, "cachedservericon")
-					.user("server ?icons?")
-					.name("Server Icon")
-					.description("A server icon that was loaded using the <a href='#EffLoadServerIcon'>load server icon</a> effect.")
-					.examples("")
-					.since("2.3")
-					.parser(new Parser<>() {
-						@Override
-						public boolean canParse(ParseContext context) {
-							return false;
-						}
+		Classes.registerClass(new ClassInfo<>(CachedServerIcon.class, "cachedservericon")
+				.user("server ?icons?")
+				.name("Server Icon")
+				.description("A server icon that was loaded using the <a href='#EffLoadServerIcon'>load server icon</a> effect.")
+				.examples("")
+				.since("2.3")
+				.parser(new Parser<>() {
+					@Override
+					public boolean canParse(ParseContext context) {
+						return false;
+					}
 
-						@Override
-						public String toString(CachedServerIcon o, int flags) {
-							return "server icon";
-						}
+					@Override
+					public String toString(CachedServerIcon o, int flags) {
+						return "server icon";
+					}
 
-						@Override
-						public String toVariableNameString(CachedServerIcon o) {
-							return "server icon";
-						}
-					}));
-		}
+					@Override
+					public String toVariableNameString(CachedServerIcon o) {
+						return "server icon";
+					}
+				}));
 
 		Classes.registerClass(new EnumClassInfo<>(FireworkEffect.Type.class, "fireworktype", "firework types")
 				.user("firework ?types?")
@@ -527,7 +523,6 @@ public class BukkitClasses {
 				.description("A gamerule")
 				.usage(gameRuleParser.getCombinedPatterns())
 				.since("2.5")
-				.requiredPlugins("Minecraft 1.13 or newer")
 				.supplier(GameRule.values())
 				.parser(gameRuleParser)
 				.property(Property.NAME,
@@ -550,26 +545,23 @@ public class BukkitClasses {
 				.description("Represents the environment of a world.")
 				.since("2.7"));
 
-		if (Skript.classExists("io.papermc.paper.world.MoonPhase"))
-			Classes.registerClass(new EnumClassInfo<>(MoonPhase.class, "moonphase", "moon phases")
-					.user("(lunar|moon) ?phases?")
-					.name("Moon Phase")
-					.description("Represents the phase of a moon.")
-					.since("2.7"));
+		Classes.registerClass(new EnumClassInfo<>(MoonPhase.class, "moonphase", "moon phases")
+				.user("(lunar|moon) ?phases?")
+				.name("Moon Phase")
+				.description("Represents the phase of a moon.")
+				.since("2.7"));
 
-		if (Skript.classExists("org.bukkit.event.player.PlayerQuitEvent$QuitReason"))
-			Classes.registerClass(new EnumClassInfo<>(QuitReason.class, "quitreason", "quit reasons")
-					.user("(quit|disconnect) ?(reason|cause)s?")
-					.name("Quit Reason")
-					.description("Represents a quit reason from a <a href='/#quit'>player quit server event</a>.")
-					.since("2.8.0"));
+		Classes.registerClass(new EnumClassInfo<>(QuitReason.class, "quitreason", "quit reasons")
+				.user("(quit|disconnect) ?(reason|cause)s?")
+				.name("Quit Reason")
+				.description("Represents a quit reason from a <a href='/#quit'>player quit server event</a>.")
+				.since("2.8.0"));
 
-		if (Skript.classExists("org.bukkit.event.inventory.InventoryCloseEvent$Reason"))
-			Classes.registerClass(new EnumClassInfo<>(InventoryCloseEvent.Reason.class, "inventoryclosereason", "inventory close reasons")
-					.user("inventory ?close ?reasons?")
-					.name("Inventory Close Reasons")
-					.description("The inventory close reason in an <a href='/#inventory_close'>inventory close event</a>.")
-					.since("2.8.0"));
+		Classes.registerClass(new EnumClassInfo<>(InventoryCloseEvent.Reason.class, "inventoryclosereason", "inventory close reasons")
+				.user("inventory ?close ?reasons?")
+				.name("Inventory Close Reasons")
+				.description("The inventory close reason in an <a href='/#inventory_close'>inventory close event</a>.")
+				.since("2.8.0"));
 
 		Classes.registerClass(new EnumClassInfo<>(TransformReason.class, "transformreason", "transform reasons")
 				.user("(entity)? ?transform ?(reason|cause)s?")
@@ -608,32 +600,30 @@ public class BukkitClasses {
 				.description("Represents the different professions of villagers.")
 				.since("2.10"));
 
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot")) {
-			Classes.registerClass(new ClassInfo<>(EntitySnapshot.class, "entitysnapshot")
-					.user("entity ?snapshots?")
-					.name("Entity Snapshot")
-					.description("Represents a snapshot of an entity's data.",
-						"This includes all of the data associated with an entity (its name, health, attributes, etc.), at the time this expression is used. " +
-							"Essentially, these are a way to create templates for entities.",
-						"Individual attributes of a snapshot cannot be modified or retrieved.")
-					.since("2.10")
-					.parser(new Parser<>() {
-						@Override
-						public boolean canParse(ParseContext context) {
-							return false;
-						}
+		Classes.registerClass(new ClassInfo<>(EntitySnapshot.class, "entitysnapshot")
+				.user("entity ?snapshots?")
+				.name("Entity Snapshot")
+				.description("Represents a snapshot of an entity's data.",
+					"This includes all of the data associated with an entity (its name, health, attributes, etc.), at the time this expression is used. " +
+						"Essentially, these are a way to create templates for entities.",
+					"Individual attributes of a snapshot cannot be modified or retrieved.")
+				.since("2.10")
+				.parser(new Parser<>() {
+					@Override
+					public boolean canParse(ParseContext context) {
+						return false;
+					}
 
-						@Override
-						public String toString(EntitySnapshot snapshot, int flags) {
-							return EntityUtils.toSkriptEntityData(snapshot.getEntityType()).toString() + " snapshot";
-						}
+					@Override
+					public String toString(EntitySnapshot snapshot, int flags) {
+						return EntityUtils.toSkriptEntityData(snapshot.getEntityType()).toString() + " snapshot";
+					}
 
-						@Override
-						public String toVariableNameString(EntitySnapshot snapshot) {
-							return toString(snapshot, 0);
-						}
-					}));
-		}
+					@Override
+					public String toVariableNameString(EntitySnapshot snapshot) {
+						return toString(snapshot, 0);
+					}
+				}));
 
 		Classes.registerClass(new ClassInfo<>(org.bukkit.block.banner.Pattern.class, "bannerpattern")
 				.user("banner ?patterns?")

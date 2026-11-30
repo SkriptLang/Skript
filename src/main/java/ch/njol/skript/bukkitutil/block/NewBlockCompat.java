@@ -262,37 +262,23 @@ public class NewBlockCompat implements BlockCompat {
 			}
 		}
 
-		// 1.19+
-		// TODO: remove in 2.10
-		private static final boolean HAS_BLOCK_SUPPORT = Skript.classExists("org.bukkit.block.BlockSupport");
-
 		/**
 		 * Returns whether this block can support a floor torch.
 		 * @param block The block the torch will be placed on
 		 * @return whether the block can support the torch.
 		 */
 		private static boolean canSupportFloorTorch(Block block) {
-			if (HAS_BLOCK_SUPPORT)
-				return block.getBlockData().isFaceSturdy(BlockFace.UP, BlockSupport.CENTER);
-
-			Material material = block.getType();
-			return (material.isOccluding()
-				|| canSupportWallTorch(block, null)
-				|| ItemUtils.isFence(block)
-				|| ItemUtils.isGlass(material)
-				|| material == Material.HOPPER
-				|| (material == Material.SNOW && (((Snow) block.getBlockData()).getLayers() == 8))
-			);
+			return block.getBlockData().isFaceSturdy(BlockFace.UP, BlockSupport.CENTER);
 		}
 
 		/**
-		 * Returns whether this block can support a wall torch. In 1.19+, a face can be specified.
+		 * Returns whether this block can support a wall torch.
 		 * @param block The block the torch will be placed on
-		 * @param face The face the torch will be placed on (only considered in 1.19+)
+		 * @param face The face the torch will be placed on, if known
 		 * @return whether the block face can support the torch.
 		 */
 		private static boolean canSupportWallTorch(Block block, @Nullable BlockFace face) {
-			if (HAS_BLOCK_SUPPORT && face != null)
+			if (face != null)
 				return block.getBlockData().isFaceSturdy(face, BlockSupport.FULL);
 
 			Material material = block.getType();

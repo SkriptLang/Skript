@@ -13,7 +13,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	""")
 @Example("if {_item} can be equipped on entities:")
 @Since("2.13")
-@RequiredPlugins("Minecraft 1.21.5+")
 public class CondEquipCompInteract extends PropertyCondition<EquippableWrapper> implements EquippableExperimentSyntax {
 
 	public static void register(SyntaxRegistry registry) {

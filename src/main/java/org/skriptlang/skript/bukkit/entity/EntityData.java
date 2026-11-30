@@ -18,7 +18,6 @@ import io.papermc.paper.world.flag.FeatureFlagSetHolder;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
-import org.bukkit.RegionAccessor;
 import org.bukkit.World;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Entity;
@@ -797,13 +796,10 @@ public abstract class EntityData<E extends Entity>
 
 	/**
 	 * Creates an entity at the provided location, but does not spawn it
-	 * NOTE: If {@link RegionAccessor#createEntity(Location, Class)} does not exist, will return {@link #spawn(Location)}
 	 * @param location The {@link Location} to create the entity at
 	 * @return The created entity
 	 */
 	public @Nullable E create(Location location) {
-		if (!Skript.methodExists(RegionAccessor.class, "createEntity"))
-			return spawn(location);
 		return create(location, getType());
 	}
 

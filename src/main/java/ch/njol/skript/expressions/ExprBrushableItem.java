@@ -21,16 +21,12 @@ import org.jetbrains.annotations.Nullable;
 @Example("send target block's brushable item")
 @Example("set {_gravel}'s brushable item to emerald")
 @Since("2.12")
-@RequiredPlugins("Minecraft 1.20+")
 public class ExprBrushableItem extends SimplePropertyExpression<Block, ItemStack> {
 
-	private static final boolean SUPPORTS_DUSTING = Skript.classExists("org.bukkit.block.BrushableBlock");
-
 	static {
-		if (SUPPORTS_DUSTING)
-			register(ExprBrushableItem.class, ItemStack.class,
-				"(brushable|buried) item",
-				"blocks");
+		register(ExprBrushableItem.class, ItemStack.class,
+			"(brushable|buried) item",
+			"blocks");
 	}
 
 	@Override

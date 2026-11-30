@@ -24,9 +24,7 @@ import org.bukkit.Material;
 public class CondIsFuel extends PropertyCondition<ItemType> {
 	
 	static {
-		if (Skript.methodExists(Material.class, "isFuel")) {
-			register(CondIsFuel.class, "[furnace] fuel", "itemtypes");
-		}
+		register(CondIsFuel.class, "[furnace] fuel", "itemtypes");
 	}
 	
 	@Override

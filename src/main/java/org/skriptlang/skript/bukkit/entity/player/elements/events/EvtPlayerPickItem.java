@@ -51,7 +51,6 @@ public class EvtPlayerPickItem extends SkriptEvent {
 					send "You cannot pick diamond blocks!" to the player
 				""")
 			.addSince("2.15")
-			.addRequiredPlugin("1.21.5+")
 			.build());
 
 		EventValues.registerEventValue(PlayerPickItemEvent.class, Slot.class, new EventConverter<>() {

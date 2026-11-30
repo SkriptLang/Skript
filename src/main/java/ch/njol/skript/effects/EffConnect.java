@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 @Name("Connect")
 @Description({
 	"Connect a player to a server running on your proxy, or any server supporting transfers. Read below for more information.",
-	"If the server is running Minecraft 1.20.5 or above, you may specify an IP and Port to transfer a player over to that server.",
+	"You may also specify an IP and Port to transfer a player over to that server.",
 	"When transferring players using an IP, the transfer will not complete if the `accepts-transfers` option isn't enabled in `server.properties` for the server specified.",
 	"If the port is not provided, it will default to `25565`."
 })
@@ -31,7 +31,6 @@ public class EffConnect extends Effect {
 	public static final String BUNGEE_CHANNEL = "BungeeCord";
 	public static final String GET_SERVERS_CHANNEL = "GetServers";
 	public static final String CONNECT_CHANNEL = "Connect";
-	private static final boolean TRANSFER_METHOD_EXISTS = Skript.methodExists(Player.class, "transfer", String.class, int.class);
 
 	static {
 		Skript.registerEffect(EffConnect.class,
@@ -54,10 +53,6 @@ public class EffConnect extends Effect {
 
 		if (transfer) {
 			port = (Expression<Number>) exprs[2];
-			if (!TRANSFER_METHOD_EXISTS) {
-				Skript.error("Transferring players via IP is not available on this version.");
-				return false;
-			}
 		}
 		return true;
 	}

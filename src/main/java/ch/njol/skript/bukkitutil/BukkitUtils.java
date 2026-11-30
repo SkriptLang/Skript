@@ -36,7 +36,7 @@ public class BukkitUtils {
 	 * @return True if registry exists else false
 	 */
 	public static boolean registryExists(String registry) {
-		return Skript.classExists("org.bukkit.Registry") && Skript.fieldExists(Registry.class, registry);
+		return Skript.fieldExists(Registry.class, registry);
 	}
 
 	/**

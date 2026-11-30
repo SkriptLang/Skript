@@ -42,7 +42,6 @@ import java.util.List;
 		allow event-equippable component to swap equipment
 	set the equippable component of {_item} to {_component}
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class ExprSecBlankEquipComp extends SectionExpression<EquippableWrapper> implements EquippableExperimentSyntax {
 

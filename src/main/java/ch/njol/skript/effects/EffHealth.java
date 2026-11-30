@@ -9,7 +9,6 @@ import ch.njol.skript.config.Node;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
@@ -32,42 +31,28 @@ import java.util.function.Consumer;
 @Name("Damage/Heal/Repair")
 @Description({
 	"Damage, heal, or repair an entity or item.",
-	"Servers running Spigot 1.20.4+ can optionally choose to specify a fake damage cause."
+	"A fake damage cause can optionally be specified."
 })
 @Example("damage player by 5 hearts")
 @Example("damage player by 3 hearts with fake cause fall")
 @Example("heal the player")
 @Example("repair tool of player")
 @Since("1.0, 2.10 (damage cause)")
-@RequiredPlugins("Spigot 1.20.4+ (for damage cause)")
 public class EffHealth extends Effect implements SyntaxRuntimeErrorProducer {
 
 	private enum EffectType {
 		DAMAGE, HEAL, REPAIR
 	}
 
-	// TODO: Remove when 1.20.4+ is minimum supported
-	private static final boolean SUPPORTS_DAMAGE_SOURCE = Skript.classExists("org.bukkit.damage.DamageSource");
-
-	private static final Patterns<EffectType> PATTERNS;
+	private static final Patterns<EffectType> PATTERNS = new Patterns<>(new Object[][]{
+		{"damage %livingentities/itemtypes/slots% by %number% [heart[s]]", EffectType.DAMAGE},
+		{"damage %livingentities% by %number% [heart[s]] with [fake] [damage] cause %damagecause%", EffectType.DAMAGE},
+		{"damage %livingentities% by %number% [heart[s]] (using|with) %damagesource% [as the source]", EffectType.DAMAGE},
+		{"heal %livingentities% [by %-number% [heart[s]]]", EffectType.HEAL},
+		{"repair %itemtypes/slots% [by %-number%]", EffectType.REPAIR}
+	});
 
 	static {
-		if (!SUPPORTS_DAMAGE_SOURCE) {
-			PATTERNS = new Patterns<>(new Object[][]{
-				{"damage %livingentities/itemtypes/slots% by %number% [heart[s]]", EffectType.DAMAGE},
-				{"heal %livingentities% [by %-number% [heart[s]]]", EffectType.HEAL},
-				{"repair %itemtypes/slots% [by %-number%]", EffectType.REPAIR}
-			});
-		} else {
-			PATTERNS = new Patterns<>(new Object[][]{
-				{"damage %livingentities/itemtypes/slots% by %number% [heart[s]]", EffectType.DAMAGE},
-				{"damage %livingentities% by %number% [heart[s]] with [fake] [damage] cause %damagecause%", EffectType.DAMAGE},
-				{"damage %livingentities% by %number% [heart[s]] (using|with) %damagesource% [as the source]", EffectType.DAMAGE},
-				{"heal %livingentities% [by %-number% [heart[s]]]", EffectType.HEAL},
-				{"repair %itemtypes/slots% [by %-number%]", EffectType.REPAIR}
-			});
-		}
-
 		Skript.registerEffect(EffHealth.class, PATTERNS.getPatterns());
 	}
 
@@ -85,7 +70,7 @@ public class EffHealth extends Effect implements SyntaxRuntimeErrorProducer {
 		//noinspection unchecked
 		amount = (Expression<Number>) exprs[1];
 
-		if (effectType == EffectType.DAMAGE && SUPPORTS_DAMAGE_SOURCE) {
+		if (effectType == EffectType.DAMAGE) {
 			if (matchedPattern == 1)  {
 				damageCause = exprs[2];
 			} else if (matchedPattern == 2) {
@@ -146,14 +131,12 @@ public class EffHealth extends Effect implements SyntaxRuntimeErrorProducer {
 	private void handleDamageable(Damageable damageable, @Nullable Double amount, @Nullable Object object) {
 		if (effectType == EffectType.DAMAGE) {
 			assert amount != null;
-			if (SUPPORTS_DAMAGE_SOURCE && object != null) {
-				if (object instanceof DamageCause damageCause) {
-					HealthUtils.damage(damageable, amount, DamageUtils.getDamageSourceFromCause(damageCause));
-					return;
-				} else if (object instanceof DamageSource damageSource) {
-					HealthUtils.damage(damageable, amount, damageSource);
-					return;
-				}
+			if (object instanceof DamageCause damageCause) {
+				HealthUtils.damage(damageable, amount, DamageUtils.getDamageSourceFromCause(damageCause));
+				return;
+			} else if (object instanceof DamageSource damageSource) {
+				HealthUtils.damage(damageable, amount, damageSource);
+				return;
 			}
 			HealthUtils.damage(damageable, amount);
 		} else if (effectType == EffectType.HEAL) {

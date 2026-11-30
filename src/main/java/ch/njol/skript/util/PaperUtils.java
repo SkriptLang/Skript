@@ -9,18 +9,13 @@ import org.jetbrains.annotations.Nullable;
 
 public class PaperUtils {
 
-	private static final boolean REGISTRY_ACCESS_EXISTS = Skript.classExists("io.papermc.paper.registry.RegistryAccess");
-	private static final boolean REGISTRY_KEY_EXISTS = Skript.classExists("io.papermc.paper.registry.RegistryKey");
-
 	/**
 	 * Check if a registry exists within {@link RegistryKey}.
 	 * @param registry Registry to check for.
 	 * @return True if registry exists else false.
 	 */
 	public static boolean registryExists(String registry) {
-		return REGISTRY_ACCESS_EXISTS
-			&& REGISTRY_KEY_EXISTS
-			&& Skript.fieldExists(RegistryKey.class, registry);
+		return Skript.fieldExists(RegistryKey.class, registry);
 	}
 
 	/**

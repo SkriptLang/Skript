@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.entity.data;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -17,8 +16,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.bukkit.entity.EntityData;
-import org.skriptlang.skript.localization.GeneralNoun;
 import org.skriptlang.skript.lang.converter.Converters;
+import org.skriptlang.skript.localization.GeneralNoun;
 
 import java.util.Arrays;
 import java.util.function.Consumer;
@@ -40,11 +39,6 @@ public class ThrownPotionData extends EntityData<ThrownPotion> {
 
 	private static final GeneralNoun ADJECTIVE = new GeneralNoun("thrown");
 
-	private static final boolean LINGERING_POTION_ENTITY_USED = !Skript.isRunningMinecraft(1, 14);
-	// LingeringPotion class deprecated and marked for removal
-	@SuppressWarnings("removal")
-	private static final Class<? extends ThrownPotion> LINGERING_POTION_ENTITY_CLASS =
-		LINGERING_POTION_ENTITY_USED ? LingeringPotion.class : ThrownPotion.class;
 	private static final Material POTION = Material.POTION;
 	private static final Material SPLASH_POTION = Material.SPLASH_POTION;
 	private static final Material LINGER_POTION = Material.LINGERING_POTION;
@@ -92,7 +86,7 @@ public class ThrownPotionData extends EntityData<ThrownPotion> {
 			ItemStack itemStack = itemType.getRandom();
 			if (itemStack == null)
 				return; // Missing item, can't make thrown potion of it
-			if (LINGERING_POTION_ENTITY_USED && (LINGERING_POTION_ENTITY_CLASS.isInstance(thrownPotion) != (LINGER_POTION == itemStack.getType())))
+			if (thrownPotion instanceof LingeringPotion != (LINGER_POTION == itemStack.getType()))
 				return;
 			thrownPotion.setItem(itemStack);
 		}
@@ -151,7 +145,7 @@ public class ThrownPotionData extends EntityData<ThrownPotion> {
 			return null;
 
 		// noinspection unchecked,rawtypes
-		Class<ThrownPotion> thrownPotionClass = (Class) (itemStack.getType() == LINGER_POTION ? LINGERING_POTION_ENTITY_CLASS : ThrownPotion.class);
+		Class<ThrownPotion> thrownPotionClass = (Class) (itemStack.getType() == LINGER_POTION ? LingeringPotion.class : ThrownPotion.class);
 		ThrownPotion potion;
 		if (consumer != null) {
 			potion = EntityData.spawn(location, thrownPotionClass, consumer);

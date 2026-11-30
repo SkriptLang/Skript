@@ -21,27 +21,15 @@ import java.util.List;
 @Name("Release From Entity Storage")
 @Description({
 	"Releases the stored entities in an entity block storage (i.e. beehive).",
-	"When using beehives, providing a timespan will prevent the released bees from re-entering the beehive for that amount of time.",
-	"Due to unstable behaviour on older versions, this effect requires Minecraft version 1.21+."
+	"When using beehives, providing a timespan will prevent the released bees from re-entering the beehive for that amount of time."
 })
 @Example("release the stored entities of {_beehive}")
 @Example("release the entity storage of {_hive} for 5 seconds")
-@RequiredPlugins("Minecraft 1.21")
 @Since("2.11")
 public class EffReleaseEntityStorage extends Effect {
-
-	/*
-		Minecraft versions 1.19.4 -> 1.20.6 have unstable behavior.
-		Either entities are not released or are released and not clearing the stored entities.
-		Adding entities into EntityBlockStorage's are also unstable.
-		Entities are either not added, or added but still exist.
-	 */
-
 	static {
-		if (Skript.isRunningMinecraft(1, 21, 0)) {
-			Skript.registerEffect(EffReleaseEntityStorage.class,
-				"(release|evict) [the] (stored entities|entity storage) of %blocks% [for %-timespan%]");
-		}
+		Skript.registerEffect(EffReleaseEntityStorage.class,
+			"(release|evict) [the] (stored entities|entity storage) of %blocks% [for %-timespan%]");
 	}
 
 	private Expression<Block> blocks;

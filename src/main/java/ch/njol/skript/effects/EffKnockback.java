@@ -23,8 +23,7 @@ import org.jetbrains.annotations.Nullable;
 public class EffKnockback extends Effect {
 
 	static {
-		if (Skript.methodExists(LivingEntity.class, "knockback", double.class, double.class, double.class))
-			Skript.registerEffect(EffKnockback.class, "(apply knockback to|knock[back]) %livingentities% [%direction%] [with (strength|force) %-number%]");
+		Skript.registerEffect(EffKnockback.class, "(apply knockback to|knock[back]) %livingentities% [%direction%] [with (strength|force) %-number%]");
 	}
 
 	private Expression<LivingEntity> entities;

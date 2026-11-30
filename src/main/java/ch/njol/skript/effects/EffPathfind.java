@@ -27,10 +27,9 @@ import ch.njol.util.Kleenean;
 public class EffPathfind extends Effect {
 
 	static {
-		if (Skript.classExists("org.bukkit.entity.Mob") && Skript.methodExists(Mob.class, "getPathfinder"))
-			Skript.registerEffect(EffPathfind.class,
-				"make %livingentities% (pathfind|move) to[wards] %livingentity/location% [at speed %-number%]",
-				"make %livingentities% stop (pathfinding|moving)");
+		Skript.registerEffect(EffPathfind.class,
+			"make %livingentities% (pathfind|move) to[wards] %livingentity/location% [at speed %-number%]",
+			"make %livingentities% stop (pathfinding|moving)");
 	}
 
 	private Expression<LivingEntity> entities;

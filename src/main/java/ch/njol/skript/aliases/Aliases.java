@@ -436,8 +436,6 @@ public abstract class Aliases {
 	 * Temporarily create an alias for materials which do not have aliases yet.
 	 */
 	private static void loadMissingAliases() {
-		if (!Skript.methodExists(Material.class, "getKey"))
-			return;
 		boolean modItemRegistered = false;
 		for (Material material : Material.values()) {
 			if (!material.isLegacy() && !provider.hasAliasForMaterial(material)) {

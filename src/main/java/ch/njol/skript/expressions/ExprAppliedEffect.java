@@ -28,9 +28,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprAppliedEffect extends SimpleExpression<PotionEffectType> implements EventRestrictedSyntax {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.block.BeaconEffectEvent")) {
-			Skript.registerExpression(ExprAppliedEffect.class, PotionEffectType.class, ExpressionType.SIMPLE, "[the] applied [beacon] effect");
-		}
+		Skript.registerExpression(ExprAppliedEffect.class, PotionEffectType.class, ExpressionType.SIMPLE, "[the] applied [beacon] effect");
 	}
 
 

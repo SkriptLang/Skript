@@ -1,6 +1,5 @@
 package ch.njol.skript.conditions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.*;
 import ch.njol.skript.lang.Expression;
@@ -18,11 +17,7 @@ import org.bukkit.entity.Entity;
 public class CondEntityIsInLiquid extends PropertyCondition<Entity> {
 	
 	static {
-		StringBuilder patterns = new StringBuilder();
-		patterns.append("1¦water");
-		if (Skript.methodExists(Entity.class, "isInLava")) // TODO - remove this when Spigot support is dropped
-			patterns.append("|2¦lava|3¦[a] bubble[ ]column|4¦rain");
-		register(CondEntityIsInLiquid.class, "in (" + patterns + ")", "entities");
+		register(CondEntityIsInLiquid.class, "in (1¦water|2¦lava|3¦[a] bubble[ ]column|4¦rain)", "entities");
 	}
 
 	private static final int IN_WATER = 1, IN_LAVA = 2, IN_BUBBLE_COLUMN = 3, IN_RAIN = 4;
