@@ -18,16 +18,14 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.command.CommandSender;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.enchantments.EnchantmentOffer;
 import org.bukkit.entity.*;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
 import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.bukkit.entity.EntityItemTypeComparable;
-import org.bukkit.potion.PotionEffect;
 import org.skriptlang.skript.bukkit.potion.util.SkriptPotionEffect;
 import org.skriptlang.skript.lang.comparator.Comparator;
 import org.skriptlang.skript.lang.comparator.Comparators;
@@ -595,13 +593,10 @@ public class DefaultComparators {
 		Comparators.registerComparator(Color.class, org.bukkit.Color.class, (one, two) -> Relation.get(one.asBukkitColor().equals(two)));
 		Comparators.registerComparator(org.bukkit.Color.class, org.bukkit.Color.class, (one, two) -> Relation.get(one.equals(two)));
 
-		Comparators.registerComparator(EntitySnapshot.class, EntitySnapshot.class, new Comparator<EntitySnapshot, EntitySnapshot>() {
-			@Override
-			public Relation compare(EntitySnapshot snap1, EntitySnapshot snap2) {
-				if (!snap1.getEntityType().equals(snap1.getEntityType()))
-					return Relation.NOT_EQUAL;
-				return Relation.get(snap1.getAsString().equalsIgnoreCase(snap2.getAsString()));
-			}
+		Comparators.registerComparator(EntitySnapshot.class, EntitySnapshot.class, (snap1, snap2) -> {
+			if (!snap1.getEntityType().equals(snap2.getEntityType()))
+				return Relation.NOT_EQUAL;
+			return Relation.get(snap1.getAsString().equalsIgnoreCase(snap2.getAsString()));
 		});
 
 		// UUID
