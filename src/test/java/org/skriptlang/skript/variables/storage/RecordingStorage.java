@@ -125,6 +125,16 @@ class RecordingStorage extends VariableStorage {
 	volatile @Nullable IOException failLoad;
 
 	/**
+	 * Every request passed to {@link #load(LoadRequest, LoadListener)}, in order, including failed ones.
+	 */
+	final List<LoadRequest> requests = new CopyOnWriteArrayList<>();
+
+	/**
+	 * If set, {@link #load(LoadRequest, LoadListener)} throws it, after recording the request.
+	 */
+	volatile @Nullable IOException failRequests;
+
+	/**
 	 * How often {@link #close()} was called.
 	 */
 	final AtomicInteger closes = new AtomicInteger();
@@ -245,6 +255,17 @@ class RecordingStorage extends VariableStorage {
 		return this;
 	}
 
+	/**
+	 * Makes the storage load on demand, as {@code loading: on demand} in its config would.
+	 *
+	 * @return this storage
+	 */
+	RecordingStorage loadOnDemandForTest() {
+		onDemandSupported = true;
+		setField("onDemand", true);
+		return this;
+	}
+
 	private void setField(String name, @Nullable Object value) {
 		try {
 			Field field = VariableStorage.class.getDeclaredField(name);
@@ -272,10 +293,31 @@ class RecordingStorage extends VariableStorage {
 		synchronized (saved) {
 			stored = new TreeMap<>(saved); // sorted, so loading order is predictable
 		}
-		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet())
-			listener.loaded(entry.getKey(), entry.getValue());
+		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet()) {
+			if (loadsOnDemand()) {
+				listener.stored(entry.getKey());
+			} else {
+				listener.loaded(entry.getKey(), entry.getValue());
+			}
+		}
 		if (failLoad != null)
 			throw failLoad;
+	}
+
+	@Override
+	protected long load(LoadRequest request, LoadListener listener) throws IOException {
+		requests.add(request);
+		if (failRequests != null)
+			throw failRequests;
+		Map<String, SerializedVariable.Value> stored;
+		synchronized (saved) {
+			stored = new TreeMap<>(saved);
+		}
+		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet()) {
+			if (request.covers(entry.getKey()))
+				listener.loaded(entry.getKey(), entry.getValue());
+		}
+		return UNKNOWN_VERSION;
 	}
 
 	@Override
