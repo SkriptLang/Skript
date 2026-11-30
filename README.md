@@ -45,8 +45,8 @@ If Skript can't do something, an [addon](#addons) probably can.
 
 Skript requires [Paper](https://papermc.io/downloads/paper) to run. Folia, Spigot, and Bukkit are **not** supported.
 
-Skript supports the last 18 months of Minecraft versions, counting from the release date of Skript's latest version.\
-For example, if Skript's latest release is from January 2027, Minecraft versions released before July 2025 are not supported.
+Skript supports the Minecraft version that was current 18 months before its latest release, and all newer versions.\
+For example, if Skript's latest release is from January 2027, the Minecraft version that was current in July 2025 is the oldest supported version.
 
 New Minecraft versions will usually work with existing versions of Skript, but with limited support for new content. Support for new versions will be added as soon as possible, according to the release schedule.
 
