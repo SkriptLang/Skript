@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.tags;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
@@ -37,11 +36,6 @@ public class TagModule extends HierarchicalAddonModule {
 
 	public TagModule(AddonModule parentModule) {
 		super(parentModule);
-	}
-
-	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("org.bukkit.Tag");
 	}
 
 	@Override

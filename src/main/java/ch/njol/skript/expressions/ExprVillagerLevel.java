@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
@@ -34,8 +33,6 @@ import org.jetbrains.annotations.Nullable;
 @Example("set villager experience of last spawned entity to 100")
 @Since("2.10")
 public class ExprVillagerLevel extends SimplePropertyExpression<LivingEntity, Number> {
-
-	private static final boolean HAS_INCREASE_METHOD = Skript.methodExists(Villager.class, "increaseLevel", int.class);
 
 	static {
 		register(ExprVillagerLevel.class, Number.class, "villager (level|:experience)", "livingentities");
@@ -93,7 +90,7 @@ public class ExprVillagerLevel extends SimplePropertyExpression<LivingEntity, Nu
 			newLevel = Math2.fit(minLevel, newLevel, maxLevel);
 			if (experience) {
 				villager.setVillagerExperience(newLevel);
-			} else if (newLevel > previousAmount && HAS_INCREASE_METHOD) {
+			} else if (newLevel > previousAmount) {
 				int increase = Math2.fit(minLevel, newLevel - previousAmount, maxLevel);
 				// According to the docs for this method:
 				// Increases the level of this villager.

@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.misc.elements.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
@@ -37,9 +36,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 public class ExprQuaternionAxisAngle extends SimplePropertyExpression<Quaternionf, Object> {
 
 	public static void register(SyntaxRegistry syntaxRegistry) {
-		if (!Skript.classExists("org.joml.Quaternionf")) {
-			return;
-		}
 		syntaxRegistry.register(SyntaxRegistry.EXPRESSION,
 			infoBuilder(ExprQuaternionAxisAngle.class, Object.class, "rotation (angle|:axis)", "quaternions", false)
 				.supplier(ExprQuaternionAxisAngle::new)

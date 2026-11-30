@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.input;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.EnumClassInfo;
 import ch.njol.skript.registrations.Classes;
 import org.skriptlang.skript.addon.AddonModule;
@@ -14,11 +13,6 @@ public class InputModule extends HierarchicalAddonModule {
 
 	public InputModule(AddonModule parentModule) {
 		super(parentModule);
-	}
-
-	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("org.bukkit.Input");
 	}
 
 	@Override

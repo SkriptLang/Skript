@@ -3,7 +3,6 @@ package ch.njol.skript.util.chat;
 import java.util.Arrays;
 import java.util.List;
 
-import ch.njol.skript.Skript;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
@@ -17,8 +16,6 @@ import org.skriptlang.skript.bukkit.text.TextComponentParser;
  */
 @Deprecated(since = "2.15", forRemoval = true)
 public class BungeeConverter {
-
-	private static boolean HAS_FONT_SUPPORT = Skript.methodExists(BaseComponent.class, "setFont", String.class);
 
 	/**
 	 * @deprecated See {@link TextComponentParser}.
@@ -53,7 +50,7 @@ public class BungeeConverter {
 			base.setHoverEvent(new HoverEvent(HoverEvent.Action.valueOf(origin.hoverEvent.action.spigotName),
 					convert(ChatMessages.parse(origin.hoverEvent.value)))); // Parse color (and possibly hex codes) here
 
-		if (origin.font != null && HAS_FONT_SUPPORT)
+		if (origin.font != null)
 			base.setFont(origin.font);
 		return base;
 	}

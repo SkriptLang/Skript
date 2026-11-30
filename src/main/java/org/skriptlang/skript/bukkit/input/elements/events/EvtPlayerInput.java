@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.input.elements.events;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -18,8 +17,6 @@ import java.util.Set;
 public class EvtPlayerInput extends SkriptEvent {
 
 	public static void register(SyntaxRegistry registry) {
-		if (!Skript.classExists("org.bukkit.event.player.PlayerInputEvent"))
-			return;
 		registry.register(
 			BukkitSyntaxInfos.Event.KEY,
 			BukkitSyntaxInfos.Event.builder(EvtPlayerInput.class, "Player Input")

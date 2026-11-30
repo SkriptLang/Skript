@@ -12,7 +12,6 @@ import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
 import org.bukkit.Bukkit;
-import org.bukkit.Server;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("2.2-dev36")
 public class ExprTPS extends SimpleExpression<Number> {
 
-	private static final boolean SUPPORTED = Skript.methodExists(Server.class, "getTPS");
 	private int index;
 	private String expr = "tps";
 
@@ -36,10 +34,6 @@ public class ExprTPS extends SimpleExpression<Number> {
 
 	@Override
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
-		if (!SUPPORTED) {
-			Skript.error("The TPS expression is not supported on this server software");
-			return false;
-		}
 		expr = parseResult.expr;
 		index = matchedPattern;
 		return true;
