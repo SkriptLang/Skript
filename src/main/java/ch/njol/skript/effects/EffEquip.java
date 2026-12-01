@@ -45,6 +45,7 @@ import org.jetbrains.annotations.UnknownNullability;
 public class EffEquip extends Effect {
 
 	private static final ItemType CHESTPLATE = new ItemType(Tag.ITEMS_CHEST_ARMOR);
+	private static final ItemType ELYTRA = new ItemType(Material.ELYTRA);
 	private static final ItemType LEGGINGS = new ItemType(Tag.ITEMS_LEG_ARMOR);
 	private static final ItemType BOOTS = new ItemType(Tag.ITEMS_FOOT_ARMOR);
 	private static final ItemType CARPET = new ItemType(Tag.WOOL_CARPETS);
@@ -71,7 +72,7 @@ public class EffEquip extends Effect {
 		}
 	}
 
-	private static final ItemType[] ALL_EQUIPMENT = new ItemType[] {CHESTPLATE, LEGGINGS, BOOTS, HORSE_ARMOR, SADDLE, CHEST, CARPET, WOLF_ARMOR, HAPPY_GHAST_HARNESS};
+	private static final ItemType[] ALL_EQUIPMENT = new ItemType[] {CHESTPLATE, ELYTRA, LEGGINGS, BOOTS, HORSE_ARMOR, SADDLE, CHEST, CARPET, WOLF_ARMOR, HAPPY_GHAST_HARNESS};
 
 	static {
 		Skript.registerEffect(EffEquip.class,
@@ -166,7 +167,7 @@ public class EffEquip extends Effect {
 					continue;
 				for (ItemType itemType : itemTypes) {
 					for (ItemStack item : itemType.getAll()) {
-						if (CHESTPLATE.isOfType(item)) {
+						if (CHESTPLATE.isOfType(item) || ELYTRA.isOfType(item)) {
 							equipment.setChestplate(equip ? item : null);
 						} else if (LEGGINGS.isOfType(item)) {
 							equipment.setLeggings(equip ? item : null);

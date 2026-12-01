@@ -1,0 +1,18 @@
+test "using equip effect on elytra":
+	spawn an armor stand at spawn of world "world":
+		set {_stand} to entity
+
+	make {_stand} wear an elytra
+	assert chestplate of {_stand} is elytra with "equipping an entity with an elytra should equip it to the chest slot"
+	assert helmet of {_stand} is air with "equipping an entity with an elytra should not equip it to the head slot"
+
+	unequip elytra from {_stand}
+	assert chestplate of {_stand} is air with "unequipping an elytra should remove it from the chest slot"
+
+	equip {_stand} with elytra
+	assert chestplate of {_stand} is elytra with "equipping an entity with an elytra should equip it to the chest slot"
+
+	unequip {_stand}'s armor
+	assert chestplate of {_stand} is air with "unequipping an entity's armor should remove an equipped elytra"
+
+	delete entity within {_stand}
