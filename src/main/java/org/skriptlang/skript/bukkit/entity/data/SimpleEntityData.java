@@ -518,7 +518,7 @@ public class SimpleEntityData extends EntityData<Entity> implements EntityItemTy
 	};
 
 	/**
-	 * Find the closest patterngroup for a entity class.
+	 * Find the closest patterngroup for an entity class.
 	 * Avoid calling this directly, use {@link #getClosestGroup} instead.
 	 *
 	 * @param type The entity class
@@ -543,7 +543,7 @@ public class SimpleEntityData extends EntityData<Entity> implements EntityItemTy
 	}
 
 	/**
-	 * Find the closest patterngroup for a entity class.
+	 * Find the closest patterngroup for an entity class.
 	 *
 	 * @param type The entity class
 	 * @return The closest patterngroup for type, or null if none found.
@@ -557,7 +557,7 @@ public class SimpleEntityData extends EntityData<Entity> implements EntityItemTy
 	}
 
 	/**
-	 * Find the closest info for a entity class.
+	 * Find the closest info for an entity class.
 	 *
 	 * @param type The entity class
 	 * @return The closest info for type, or null if none found.

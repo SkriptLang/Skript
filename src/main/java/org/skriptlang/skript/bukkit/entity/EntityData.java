@@ -258,7 +258,7 @@ public abstract class EntityData<E extends Entity>
 	private static List<EntityDataInfo<EntityData<?>, ?>> findCandidates(Class<?> type) {
 		List<EntityDataInfo<EntityData<?>, ?>> candidates = new ArrayList<>();
 		for (EntityDataInfo<EntityData<?>, ?> info : INFOS) {
-			if (info.entityClass() != Entity.class && info.entityClass().isAssignableFrom(type))
+			if (info.entityClass().isAssignableFrom(type) && info.entityClass() != Entity.class)
 				candidates.add(info);
 		}
 		return List.copyOf(candidates);
