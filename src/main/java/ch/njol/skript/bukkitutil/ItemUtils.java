@@ -126,8 +126,10 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemType itemType) {
-		if (itemType.getTypes().size() > 1 && itemType.getItemMeta() instanceof Damageable meta) {
-			return meta.getDamage();
+		if (itemType.getTypes().size() > 1) {
+			if (itemType.getItemMeta() instanceof Damageable meta)
+				return meta.getDamage();
+			return 0;
 		}
 		ItemStack stack = itemType.getTypes().getFirst().getStack();
 		return stack == null ? 0 : getDamage(stack);
@@ -142,7 +144,7 @@ public class ItemUtils {
 		if (itemType.getTypes().size() > 1) {
 			if (itemType.getItemMeta() instanceof Damageable meta)
 				return meta.getMaxDamage();
-			return 0;
+			// fall through to pick an itemstack and check its max (prev behavior was choosing random material and getting its max)
 		}
 		ItemStack stack = itemType.getTypes().getFirst().getStack();
 		return stack == null ? 0 : getMaxDamage(stack);
