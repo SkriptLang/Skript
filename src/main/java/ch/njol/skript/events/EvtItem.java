@@ -40,8 +40,10 @@ public class EvtItem extends SkriptEvent {
 				.description("Called when a dispenser dispenses an item.",
 						"Use event-vector to get or set the velocity of a dispensed item. " +
 						"For some items, such as boats, this vector specifies the spawn position.")
-				.examples("on dispense of cobblestone:",
-						"\tset event-vector to vector(0, 1, 0)")
+				.examples("""
+					on dispense of cobblestone:
+						set event-vector to vector(0, 1, 0)
+					""")
 				.since("unknown (before 2.1), INSERT VERSION (event-vector)");
 		Skript.registerEvent("Item Spawn", EvtItem.class, ItemSpawnEvent.class, "item spawn[ing] [[of] %-itemtypes%]")
 				.description("Called whenever an item stack is spawned in a world, e.g. as drop of a block or mob, a player throwing items out of their inventory, or a dispenser dispensing an item (not shooting it).")

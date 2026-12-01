@@ -166,13 +166,13 @@ parse:
 			set event-vector to vector(1, 0, 0)
 
 test "dispense vector restrictions":
-	assert {DispenseVectorErrors::1} contains "can't have anything added to it" with "Unexpected ADD diagnostic"
+	assert {DispenseVectorErrors::1} contains "can't have anything added to it" with "Expected an error for vector ADD"
 	set {_delayError} to "Event values cannot be changed after the event has already passed."
-	assert {DispenseVectorErrors::2} is {_delayError} with "Unexpected delayed SET diagnostic"
+	assert {DispenseVectorErrors::2} is {_delayError} with "Expected an error for setting event-vector after a delay"
 	clear {DispenseVectorErrors::*}
 	parse:
 		set {_value} to event-vector
-	assert first element of last parse logs contains "There's no vector" with "Unexpected event context diagnostic"
+	assert first element of last parse logs contains "There's no vector" with "Expected a missing event-vector error"
 
 parse:
     results: {EventValues::on item spawn}
