@@ -8,7 +8,6 @@ import ch.njol.skript.classes.Parser;
 import ch.njol.skript.classes.PatternedParser;
 import ch.njol.skript.classes.Serializer;
 import ch.njol.skript.command.Commands;
-import org.jspecify.annotations.NonNull;
 import org.skriptlang.skript.bukkit.entity.EntityData;
 import ch.njol.skript.lang.DefaultExpression;
 import ch.njol.skript.lang.ParseContext;
@@ -623,7 +622,7 @@ public abstract class Classes {
 	 */
 	private static final ClassValue<Optional<ClassInfo<?>>> TO_STRING_INFO = new ClassValue<>() {
 		@Override
-		protected Optional<ClassInfo<?>> computeValue(@NonNull Class<?> type) {
+		protected Optional<ClassInfo<?>> computeValue(@NotNull Class<?> type) {
 			for (ClassInfo<?> classInfo : getClassInfos()) {
 				if (classInfo.getParser() != null && classInfo.getC().isAssignableFrom(type))
 					return Optional.of(classInfo);

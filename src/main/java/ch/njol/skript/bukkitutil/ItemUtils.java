@@ -63,11 +63,7 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemStack itemStack) {
-		if (itemStack.hasData(DataComponentTypes.DAMAGE)) {
-			Integer damage = itemStack.getData(DataComponentTypes.DAMAGE);
-			return damage == null ? 0 : damage;
-		}
-		return 0;
+		return itemStack.getDataOrDefault(DataComponentTypes.DAMAGE, 0);
 	}
 
 	/**
@@ -84,16 +80,11 @@ public class ItemUtils {
 	}
 
 	/** Gets the max damage/durability of an item
-	 * <p>NOTE: Will account for custom damageable items in MC 1.20.5+</p>
 	 * @param itemStack Item to grab durability from
 	 * @return Max amount of damage this item can take
 	 */
 	public static int getMaxDamage(ItemStack itemStack) {
-		if (itemStack.hasData(DataComponentTypes.MAX_DAMAGE)) {
-			Integer damage = itemStack.getData(DataComponentTypes.MAX_DAMAGE);
-			return damage == null ? 0 : damage;
-		}
-		return itemStack.getType().getMaxDurability();
+		return itemStack.getDataOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
 	}
 
 	/**
@@ -135,6 +126,9 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemType itemType) {
+		if (itemType.getTypes().size() > 1 && itemType.getItemMeta() instanceof Damageable meta) {
+			return meta.getDamage();
+		}
 		ItemStack stack = itemType.getTypes().getFirst().getStack();
 		return stack == null ? 0 : getDamage(stack);
 	}
@@ -145,6 +139,11 @@ public class ItemUtils {
 	 * @return Max amount of damage this item can take
 	 */
 	public static int getMaxDamage(ItemType itemType) {
+		if (itemType.getTypes().size() > 1) {
+			if (itemType.getItemMeta() instanceof Damageable meta)
+				return meta.getMaxDamage();
+			return 0;
+		}
 		ItemStack stack = itemType.getTypes().getFirst().getStack();
 		return stack == null ? 0 : getMaxDamage(stack);
 	}
