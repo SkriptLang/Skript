@@ -7,11 +7,8 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
-import org.bukkit.Tag;
-import org.bukkit.TreeType;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Fence;
@@ -66,14 +63,16 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemStack itemStack) {
-		return getDamage(itemStack.getItemMeta());
+		return itemStack.getDataOrDefault(DataComponentTypes.DAMAGE, 0);
 	}
 
 	/**
 	 * Gets damage/durability of an itemmeta, or 0 if it does not have damage.
 	 * @param itemMeta ItemMeta.
 	 * @return Damage.
+	 * @deprecated Use {@link #getDamage(ItemStack)}
 	 */
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static int getDamage(ItemMeta itemMeta) {
 		if (itemMeta instanceof Damageable)
 			return ((Damageable) itemMeta).getDamage();
@@ -81,15 +80,11 @@ public class ItemUtils {
 	}
 
 	/** Gets the max damage/durability of an item
-	 * <p>NOTE: Will account for custom damageable items in MC 1.20.5+</p>
 	 * @param itemStack Item to grab durability from
 	 * @return Max amount of damage this item can take
 	 */
 	public static int getMaxDamage(ItemStack itemStack) {
-		ItemMeta meta = itemStack.getItemMeta();
-		if (HAS_MAX_DAMAGE && meta instanceof Damageable && ((Damageable) meta).hasMaxDamage())
-			return ((Damageable) meta).getMaxDamage();
-		return itemStack.getType().getMaxDurability();
+		return itemStack.getDataOrDefault(DataComponentTypes.MAX_DAMAGE, 0);
 	}
 
 	/**
@@ -131,10 +126,13 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemType itemType) {
-		ItemMeta meta = itemType.getItemMeta();
-		if (meta instanceof Damageable)
-			return ((Damageable) meta).getDamage();
-		return 0; // Non damageable item
+		if (itemType.getTypes().size() > 1) {
+			if (itemType.getItemMeta() instanceof Damageable meta)
+				return meta.getDamage();
+			return 0;
+		}
+		ItemStack stack = itemType.getTypes().getFirst().getStack();
+		return stack == null ? 0 : getDamage(stack);
 	}
 
 	/** Gets the max damage/durability of an item
@@ -143,10 +141,13 @@ public class ItemUtils {
 	 * @return Max amount of damage this item can take
 	 */
 	public static int getMaxDamage(ItemType itemType) {
-		ItemMeta meta = itemType.getItemMeta();
-		if (HAS_MAX_DAMAGE && meta instanceof Damageable && ((Damageable) meta).hasMaxDamage())
-			return ((Damageable) meta).getMaxDamage();
-		return itemType.getMaterial().getMaxDurability();
+		if (itemType.getTypes().size() > 1) {
+			if (itemType.getItemMeta() instanceof Damageable meta)
+				return meta.getMaxDamage();
+			// fall through to pick an itemstack and check its max (prev behavior was choosing random material and getting its max)
+		}
+		ItemStack stack = itemType.getTypes().getFirst().getStack();
+		return stack == null ? 0 : getMaxDamage(stack);
 	}
 
 	/**
