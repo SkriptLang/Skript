@@ -1,6 +1,9 @@
 test "EventValueExpression setters" when running JUnit:
 	set {_tests::1} to "correct starting item"
 	set {_tests::2} to "correct changed item"
+	set {_tests::3} to "read initial dispense velocity"
+	set {_tests::4} to "read changed dispense velocity"
+	set {_tests::5} to "read zero dispense velocity"
 
 	ensure junit test "ch.njol.skript.expressions.base.EventValueExpressionTest" completes {_tests::*}
 
@@ -15,3 +18,18 @@ on consume:
 
 	if event-item is a stick:
 		complete objective "correct changed item" for {_test}
+
+on dispense of cobblestone:
+	set {_test} to "ch.njol.skript.expressions.base.EventValueExpressionTest"
+	junit test is {_test}
+
+	if event-vector is vector(1, 2, 3):
+		complete objective "read initial dispense velocity" for {_test}
+
+	set event-vector to vector(-1, 0.5, 0)
+	if event-vector is vector(-1, 0.5, 0):
+		complete objective "read changed dispense velocity" for {_test}
+
+	set event-vector to vector(0, 0, 0)
+	if event-vector is vector(0, 0, 0):
+		complete objective "read zero dispense velocity" for {_test}

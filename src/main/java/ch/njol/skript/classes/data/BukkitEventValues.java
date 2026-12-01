@@ -62,6 +62,7 @@ import org.bukkit.event.world.WorldEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionType;
+import org.bukkit.util.Vector;
 import org.skriptlang.skript.bukkit.item.book.elements.expressions.ExprBookPages;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue.Time;
@@ -175,6 +176,10 @@ public final class BukkitEventValues {
 		registry.register(EventValue.simple(BlockIgniteEvent.class, Block.class, BlockIgniteEvent::getBlock));
 		// BlockDispenseEvent
 		registry.register(EventValue.simple(BlockDispenseEvent.class, ItemStack.class, BlockDispenseEvent::getItem));
+		registry.register(EventValue.builder(BlockDispenseEvent.class, Vector.class)
+			.getter(BlockDispenseEvent::getVelocity)
+			.registerChanger(ChangeMode.SET, BlockDispenseEvent::setVelocity)
+			.build());
 		// BlockCanBuildEvent
 		registry.register(EventValue.builder(BlockCanBuildEvent.class, Block.class)
 			.getter(BlockEvent::getBlock)

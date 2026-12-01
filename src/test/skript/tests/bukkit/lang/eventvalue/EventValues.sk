@@ -151,10 +151,28 @@ parse:
             set {_values::*} to event-entity and event-heal reason
 
 parse:
-    results: {EventValues::on dispense}
-    code:
-        on dispense:
-            set {_values::*} to event-block and event-item
+	results: {EventValues::on dispense}
+	code:
+		on dispense:
+			set {_values::*} to event-block, event-item and event-vector
+			set event-vector to event-vector
+
+parse:
+	results: {DispenseVectorErrors::*}
+	code:
+		on dispense:
+			add vector(1, 0, 0) to event-vector
+			wait 1 tick
+			set event-vector to vector(1, 0, 0)
+
+test "dispense vector restrictions":
+	assert {DispenseVectorErrors::1} contains "can't have anything added to it" with "Unexpected ADD diagnostic"
+	set {_delayError} to "Event values cannot be changed after the event has already passed."
+	assert {DispenseVectorErrors::2} is {_delayError} with "Unexpected delayed SET diagnostic"
+	clear {DispenseVectorErrors::*}
+	parse:
+		set {_value} to event-vector
+	assert first element of last parse logs contains "There's no vector" with "Unexpected event context diagnostic"
 
 parse:
     results: {EventValues::on item spawn}
