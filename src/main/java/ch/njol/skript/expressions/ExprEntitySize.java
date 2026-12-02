@@ -31,7 +31,7 @@ import org.skriptlang.skript.lang.script.ScriptWarning;
 		set name of event-entity to "King Slime Jorg"
 	""")
 @Since("2.11")
-@Deprecated(forRemoval = true, since = "INSERT VERSION")
+@Deprecated(forRemoval = true, since = "2.17.2")
 public class ExprEntitySize extends SimplePropertyExpression<LivingEntity, Integer> {
 
 	private static final int MAXIMUM_SLIME_SIZE = 127;
