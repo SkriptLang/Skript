@@ -544,7 +544,7 @@ public class Variables {
 	 * @param values   The values to use in the list, one per key. A null value leaves its key out of the list.
 	 *                 This array is not modified.
 	 * @return false if the list goes to a database that loads on demand and isn't loaded, in which case
-	 * nothing was changed; true otherwise. Clearing a list, with no keys, always works
+	 * nothing was changed; true otherwise
 	 */
 	public static boolean trySetList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
 		if (keys.length != values.length)
@@ -572,7 +572,7 @@ public class Variables {
 		// a key of * would be a value named like the list, which setVariable drops.
 		if (hasUnsupportedKey(keys) || listName.endsWith(":")) {
 			// checked before the clear, or a rejected set would delete the stored list
-			if (keys.length > 0 && !isWritable(listName + Variable.SEPARATOR, local))
+			if (!isAccessible(listName + Variable.SEPARATOR, local))
 				return false;
 			setVariable(listName + Variable.LIST_SUFFIX, null, event, local);
 			for (int i = 0; i < keys.length; i++)
@@ -629,18 +629,19 @@ public class Variables {
 	}
 
 	/**
-	 * Whether a variable can be legally written to.
+	 * Whether a variable can be read and changed. Global variables that go to a database that loads on demand
+	 * can only be used while they're loaded; reading them otherwise gives nothing, and changing them does nothing.
 	 *
-	 * @param name  The variable name to write to. Either the full name, or the list prefix ('a::').
-	 * @param local whether the variable is local or not
-	 * @return Whether it is legal to write to this variable.
+	 * @param name  the variable's name, or a list's prefix such as {@code a::} to ask about the whole list
+	 * @param local whether the variable is local
+	 * @return whether the variable can be read and changed. Always true for local variables
 	 */
-	public static boolean isWritable(String name, boolean local) {
-		if (local)
+	public static boolean isAccessible(String name, boolean local) {
+		if (local || !STORAGE_MANAGER.hasOnDemandStorages())
 			return true;
 		if (caseInsensitiveVariables)
 			name = name.toLowerCase(Locale.ENGLISH);
-		return STORAGE_MANAGER.isWritable(name);
+		return STORAGE_MANAGER.isAccessible(name);
 	}
 
 	private static boolean hasUnsupportedKey(String[] keys) {
