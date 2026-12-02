@@ -443,7 +443,8 @@ public class Variables {
 	}
 
 	/**
-	 * Sets a variable.
+	 * Sets a variable. Prefer {@link #trySetVariable(String, Object, Event, boolean)} if you care whether the set
+	 * was successful.
 	 *
 	 * @param name the variable's name.
 	 *                Can be a "list variable::*", but only to delete it.
@@ -455,6 +456,24 @@ public class Variables {
 	 * @param local if this variable is a local or global variable.
 	 */
 	public static void setVariable(String name, @Nullable Object value, @Nullable Event event, boolean local) {
+		trySetVariable(name, value, event, local);
+	}
+
+	/**
+	 * Sets a variable, if allowed.
+	 *
+	 * @param name  the variable's name.
+	 *              Can be a "list variable::*", but only to delete it.
+	 *              Setting one to a value does nothing.
+	 * @param value The variable's value. Use {@code null}
+	 *              to delete the variable.
+	 * @param event if {@code local} is {@code true}, this is the event
+	 *              the local variable resides in.
+	 * @param local if this variable is a local or global variable.
+	 * @return false if the variable goes to a database that loads on demand and isn't loaded, in which case
+	 * nothing was changed; true otherwise, including for a list's name with a value, which is ignored
+	 */
+	public static boolean trySetVariable(String name, @Nullable Object value, @Nullable Event event, boolean local) {
 		if (caseInsensitiveVariables) {
 			name = name.toLowerCase(Locale.ENGLISH);
 		}
@@ -464,7 +483,7 @@ public class Variables {
 		if (value != null) {
 			// names are computed at runtime, so {a::%arg%} can end up as a list name
 			if (name.endsWith(Variable.LIST_SUFFIX))
-				return;
+				return true;
 
 			ClassInfo<?> ci = Classes.getSuperClassInfo(value.getClass());
 			Class<?> sas = ci.getSerializeAs();
@@ -482,8 +501,9 @@ public class Variables {
 			VariableMap map = getOrCreateLocals(event);
 			map.setVariable(name, value);
 		} else {
-			setVariable(name, value);
+			return setVariable(name, value);
 		}
+		return true;
 	}
 
 	/**
@@ -492,12 +512,29 @@ public class Variables {
 	 * @param name the variable name.
 	 * @param value the value, or {@code null} to delete the variable.
 	 */
-	static void setVariable(String name, @Nullable Object value) {
-		STORAGE_MANAGER.set(name, value);
+	static boolean setVariable(String name, @Nullable Object value) {
+		return STORAGE_MANAGER.set(name, value);
 	}
 
 	/**
 	 * Sets a list to the following keys and values, replacing the whole list at once.
+	 * This is two to three times as fast as deleting the list and calling
+	 * {@link #setVariable(String, Object, Event, boolean)} for each element.
+	 * For global variables, readers on other threads can briefly see a mix of the old list and the new one.
+	 * Prefer {@link #trySetList(String, String[], Object[], Event, boolean)} if you care whether the set
+	 * was successful.
+	 *
+	 * @param listName The full name of the list, without ::* on the end.
+	 * @param keys     The keys to use for the list's values, in any order. If a key repeats, the last value wins.
+	 * @param values   The values to use in the list, one per key. A null value leaves its key out of the list.
+	 *                 This array is not modified.
+	 */
+	public static void setList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
+		trySetList(listName, keys, values, event, local);
+	}
+
+	/**
+	 * Sets a list to the following keys and values, replacing the whole list at once, if allowed.
 	 * This is two to three times as fast as deleting the list and calling
 	 * {@link #setVariable(String, Object, Event, boolean)} for each element.
 	 * For global variables, readers on other threads can briefly see a mix of the old list and the new one.
@@ -506,8 +543,10 @@ public class Variables {
 	 * @param keys     The keys to use for the list's values, in any order. If a key repeats, the last value wins.
 	 * @param values   The values to use in the list, one per key. A null value leaves its key out of the list.
 	 *                 This array is not modified.
+	 * @return false if the list goes to a database that loads on demand and isn't loaded, in which case
+	 * nothing was changed; true otherwise. Clearing a list, with no keys, always works
 	 */
-	public static void setList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
+	public static boolean trySetList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
 		if (keys.length != values.length)
 			throw new SkriptAPIException("setList input length mismatch: " + keys.length + " keys, " + values.length + " values");
 		int nonNull = 0;
@@ -532,10 +571,13 @@ public class Variables {
 		// list names ending in : are the same, as a:: + b splits into a and :b, so that's really a different list.
 		// a key of * would be a value named like the list, which setVariable drops.
 		if (hasUnsupportedKey(keys) || listName.endsWith(":")) {
+			// checked before the clear, or a rejected set would delete the stored list
+			if (keys.length > 0 && !isWritable(listName + Variable.SEPARATOR, local))
+				return false;
 			setVariable(listName + Variable.LIST_SUFFIX, null, event, local);
 			for (int i = 0; i < keys.length; i++)
 				setVariable(listName + Variable.SEPARATOR + keys[i], values[i], event, local);
-			return;
+			return true;
 		}
 		if (caseInsensitiveVariables) {
 			listName = listName.toLowerCase(Locale.ENGLISH);
@@ -569,8 +611,9 @@ public class Variables {
 			assert event != null;
 			getOrCreateLocals(event).setList(listName, keys, values);
 		} else {
-			setGlobalList(listName, keys, values);
+			return setGlobalList(listName, keys, values);
 		}
+		return true;
 	}
 
 	/**
@@ -581,8 +624,23 @@ public class Variables {
 	 * @param keys the keys, already lowercased if needed and without separators.
 	 * @param values the values, already converted with {@link ClassInfo#getSerializeAs()}.
 	 */
-	private static void setGlobalList(String listName, String[] keys, Object[] values) {
-		STORAGE_MANAGER.setList(listName, keys, values);
+	private static boolean setGlobalList(String listName, String[] keys, Object[] values) {
+		return STORAGE_MANAGER.setList(listName, keys, values);
+	}
+
+	/**
+	 * Whether a variable can be legally written to.
+	 *
+	 * @param name  The variable name to write to. Either the full name, or the list prefix ('a::').
+	 * @param local whether the variable is local or not
+	 * @return Whether it is legal to write to this variable.
+	 */
+	public static boolean isWritable(String name, boolean local) {
+		if (local)
+			return true;
+		if (caseInsensitiveVariables)
+			name = name.toLowerCase(Locale.ENGLISH);
+		return STORAGE_MANAGER.isWritable(name);
 	}
 
 	private static boolean hasUnsupportedKey(String[] keys) {
