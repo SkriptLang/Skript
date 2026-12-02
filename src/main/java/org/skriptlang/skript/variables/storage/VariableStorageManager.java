@@ -164,6 +164,7 @@ public final class VariableStorageManager {
 		if (started)
 			throw new IllegalStateException("Storages have already been set up");
 		started = true;
+		hasOnDemand = loaded.stream().anyMatch(VariableStorage::loadsOnDemand); // before storages, which is volatile
 		storages = List.copyOf(loaded);
 	}
 
@@ -228,7 +229,7 @@ public final class VariableStorageManager {
 	 * @param name  the variable's name, lowercased if variables are case-insensitive
 	 * @param value the new value, already converted for saving, or null to delete the variable
 	 * @return false if the variable goes to a storage that loads on demand and isn't loaded, in which case
-	 * nothing is changed or saved. Deletes always work
+	 * nothing is changed or saved. This includes deletes, and clearing a list
 	 * @throws IllegalArgumentException if {@code name} is a list's name and {@code value} isn't null
 	 */
 	public boolean set(String name, @Nullable Object value) {
@@ -237,8 +238,7 @@ public final class VariableStorageManager {
 				throw new IllegalArgumentException("Cannot set a list to a non-null value! (var: '" + name + "', value: " + value + ")");
 			}
 			// clearing a list is replacing it with nothing
-			setList(name.substring(0, name.length() - Variable.LIST_SUFFIX.length()), NO_KEYS, NO_VALUES);
-			return true;
+			return setList(name.substring(0, name.length() - Variable.LIST_SUFFIX.length()), NO_KEYS, NO_VALUES);
 		}
 		VariableStorage storage = route(name);
 		if (storage == null) {
@@ -246,8 +246,8 @@ public final class VariableStorageManager {
 			globals.setVariable(name, value);
 			return true;
 		}
-		// a value for unloaded data could overwrite what's stored. deletes don't depend on what's in memory
-		if (value != null && !isWritable(name, storage))
+		// unloaded data can't be used at all, so scripts can't act on what they wrongly read as unset
+		if (!isAccessible(name, storage))
 			return false;
 		// serialize first. things that fail to serialize will be removed from the storage but stay in the map
 		SerializedVariable.Value serialized = value == null ? null : serializer.apply(value);
@@ -312,8 +312,8 @@ public final class VariableStorageManager {
 	 * @param listName the list's name, without {@code ::*}, lowercased if variables are case-insensitive
 	 * @param keys     the keys, lowercased if needed, without separators; if a key repeats, the last value wins
 	 * @param values   the values, one per key, already converted for saving; none of them null
-	 * @return false if the list has keys and part of it goes to a storage that loads on demand, and the whole list
-	 * isn't loaded, in which case nothing is changed or saved. Clearing a list always works
+	 * @return false if part of the list goes to a storage that loads on demand and the whole list isn't loaded,
+	 * in which case nothing is changed or saved. This includes clearing it
 	 */
 	public boolean setList(String listName, String[] keys, Object[] values) {
 		String listPrefix = listName + Variable.SEPARATOR;
@@ -326,7 +326,7 @@ public final class VariableStorageManager {
 		}
 
 		// checked before anything is cleared, so a rejected set changes nothing
-		if (keys.length > 0 && !isListWritable(listPrefix, involvedStorages))
+		if (!isListAccessible(listPrefix, involvedStorages))
 			return false;
 
 		// route and serialize outside the locks, since serializing can be slow
@@ -372,33 +372,43 @@ public final class VariableStorageManager {
 	// -------------------------- LAZY LOADING GUARDRAILS --------------------
 
 	private final LoadedVariables loaded = new LoadedVariables();
+	private boolean hasOnDemand; // whether any storage loads on demand. written before storages, read after it
 
 	LoadedVariables getLoadedVariables() {
 		return loaded;
 	}
 
 	/**
-	 * Whether a value written to this name would be kept: true unless it goes to a storage that loads on demand
-	 * and no loaded ticket covers it.
-	 *
-	 * @param name a variable's name, or a list's prefix such as {@code a::}, to ask whether the whole list can be
-	 *             replaced. Lowercased if variables are case-insensitive
-	 * @return whether a write is allowed
+	 * @return whether any storage loads on demand. If none does, every variable can always be read and changed
 	 */
-	public boolean isWritable(String name) {
-		if (name.endsWith(Variable.SEPARATOR))
-			return isListWritable(name, involvedIn(name));
-		return isWritable(name, route(name));
+	public boolean hasOnDemandStorages() {
+		return !storages.isEmpty() && hasOnDemand; // reads storages first, so hasOnDemand is up to date
 	}
 
 	/**
-	 * A list's elements can be in several storages, so the list can only be replaced if none of those loads on
+	 * Whether a variable can be read and changed: true unless it goes to a storage that loads on demand
+	 * and no loaded ticket covers it.
+	 *
+	 * @param name a variable's name, or a list's prefix such as {@code a::}, to ask about the whole list.
+	 *             Lowercased if variables are case-insensitive
+	 * @return whether the variable can be read and changed
+	 */
+	public boolean isAccessible(String name) {
+		if (!hasOnDemandStorages())
+			return true;
+		if (name.endsWith(Variable.SEPARATOR))
+			return isListAccessible(name, involvedIn(name));
+		return isAccessible(name, route(name));
+	}
+
+	/**
+	 * A list's elements can be in several storages, so the list can only be used if none of those loads on
 	 * demand, or the whole list is loaded. Loading part of it, such as {@code a::b::*}, isn't enough.
 	 *
 	 * @param listPrefix       the list's prefix, such as {@code a::}
 	 * @param involvedStorages the storages that may save part of it, from {@link #involvedIn(String)}
 	 */
-	private boolean isListWritable(String listPrefix, List<VariableStorage> involvedStorages) {
+	private boolean isListAccessible(String listPrefix, List<VariableStorage> involvedStorages) {
 		for (VariableStorage storage : involvedStorages) {
 			if (storage.loadsOnDemand())
 				return loaded.isLoaded(listPrefix);
@@ -407,11 +417,11 @@ public final class VariableStorageManager {
 	}
 
 	/**
-	 * @param name    The variable name being written under
-	 * @param storage The storage the variable will be written to
-	 * @return Whether a write is legal
+	 * @param name    the variable's name
+	 * @param storage the storage it goes to, from {@link #route(String)}
+	 * @return whether the variable can be read and changed
 	 */
-	private boolean isWritable(String name, @Nullable VariableStorage storage) {
+	private boolean isAccessible(String name, @Nullable VariableStorage storage) {
 		return storage == null || !storage.loadsOnDemand() || loaded.isLoaded(name);
 	}
 

@@ -319,7 +319,8 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		if (debug) {
 			stringBuilder.append(" (");
 			if (event != null) {
-				stringBuilder.append(Classes.toString(get(event)))
+				// debug text mustn't raise the read error. that's for scripts reading the variable
+				stringBuilder.append(isAccessible(event) ? Classes.toString(get(event)) : "not loaded")
 					.append(", ");
 			}
 			stringBuilder.append("as ")
@@ -367,6 +368,12 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			if (name.endsWith(Variable.SEPARATOR + "*") != list)
 				return null;
 			Object value = !list ? convertIfOldPlayer(name, local, event, Variables.getVariable(name, event, local)) : Variables.getVariable(name, event, local);
+			if (value != null && !list)
+				return value;
+			if (!isAccessible(name)) {
+				notLoadedReadError();
+				return null;
+			}
 			if (value != null)
 				return value;
 
@@ -430,7 +437,12 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	public Iterator<Pair<String, Object>> variablesIterator(Event event) {
 		if (!list)
 			throw new SkriptAPIException("Looping a non-list variable");
-		return Variables.getVariableIterator(name.toString(event), local, event);
+		String name = this.name.toString(event);
+		if (!isAccessible(name)) {
+			notLoadedReadError();
+			return Collections.emptyIterator();
+		}
+		return Variables.getVariableIterator(name, local, event);
 	}
 
 	@Override
@@ -473,11 +485,21 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		return Variables.trySetVariable(name.substring(0, name.length() - 1) + index, value, event, local);
 	}
 
-	private boolean isListWritable(Event event) {
-		assert list;
-		String name = this.name.toString(event);
-		assert name.endsWith(LIST_SUFFIX) : name + "; " + this.name;
-		return Variables.isWritable(name.substring(0, name.length() - 1), local); // a::* -> a::
+	/**
+	 * Whether this variable can be read and changed: false if it's global, goes to a database that loads on demand,
+	 * and isn't loaded. A list needs the whole list loaded.
+	 *
+	 * @param name this variable's name, as evaluated
+	 */
+	private boolean isAccessible(String name) {
+		if (local)
+			return true;
+		// a::* -> a::
+		return Variables.isAccessible(list && name.endsWith(LIST_SUFFIX) ? name.substring(0, name.length() - 1) : name, false);
+	}
+
+	private boolean isAccessible(Event event) {
+		return isAccessible(this.name.toString(event));
 	}
 
 	/**
@@ -526,7 +548,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		}
 		if (mode == ChangeMode.SET) {
 			assert delta.length == keys.length;
-			if (!isListWritable(event)) {
+			if (!isAccessible(event)) {
 				notLoadedError();
 				return;
 			}
@@ -562,12 +584,13 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) throws UnsupportedOperationException {
 		switch (mode) {
 			case DELETE:
-				set(event, null);
+				if (!set(event, null))
+					notLoadedError();
 				break;
 			case SET:
 				assert delta != null;
 				if (list) {
-					if (!isListWritable(event)) {
+					if (!isAccessible(event)) {
 						notLoadedError();
 						break;
 					}
@@ -598,6 +621,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				}
 				break;
 			case RESET:
+				if (!isAccessible(event)) {
+					notLoadedError();
+					return;
+				}
 				Object rawValue = getRaw(event);
 				if (rawValue == null)
 					return;
@@ -617,6 +644,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			case REMOVE:
 			case REMOVE_ALL:
 				assert delta != null;
+				if (!isAccessible(event)) {
+					notLoadedError();
+					return;
+				}
 				if (list) {
 					Map<String, Object> map = (Map<String, Object>) getRaw(event);
 					if (mode == ChangeMode.REMOVE) {
@@ -734,6 +765,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 
 	@Override
 	public <R> void changeInPlace(Event event, Function<T, R> changeFunction) {
+		if (!isAccessible(event)) {
+			notLoadedError();
+			return;
+		}
 		if (!list) {
 			T value = getSingle(event);
 			if (value == null)
@@ -886,6 +921,16 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	private void notLoadedError() {
 		String variable = toString(null, false); // as written in the script, such as {coins::%uuid%}
 		error("The variable " + variable + " can't be changed, since it isn't loaded."
+			+ " Load it first with 'load variable " + variable + "'");
+	}
+
+	/**
+	 * Reports that a read found nothing because this variable goes to a database that loads on demand,
+	 * and it isn't loaded.
+	 */
+	private void notLoadedReadError() {
+		String variable = toString(null, false);
+		error("The variable " + variable + " can't be read, since it isn't loaded."
 			+ " Load it first with 'load variable " + variable + "'");
 	}
 

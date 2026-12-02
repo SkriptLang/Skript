@@ -15,10 +15,10 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 /**
- * Tests that {@link VariableStorageManager} rejects values for data that loads on demand and isn't loaded,
- * since they could overwrite what's stored, while deletes and everything else go through.
+ * Tests that {@link VariableStorageManager} rejects every change to data that loads on demand and isn't loaded,
+ * deletes included, while everything else goes through.
  */
-public class VariableStorageManagerWriteCheckTest {
+public class VariableStorageManagerAccessTest {
 
 	private static final String[] NO_KEYS = new String[0];
 	private static final Object[] NO_VALUES = new Object[0];
@@ -88,7 +88,7 @@ public class VariableStorageManagerWriteCheckTest {
 	public void aValueForAnUnloadedVariableIsRejected() {
 		RecordingStorage storage = onDemand();
 		use(storage);
-		assertFalse(manager.isWritable("coins"));
+		assertFalse(manager.isAccessible("coins"));
 		assertFalse(manager.set("coins", "5"));
 		assertNull("not in memory", globals.getVariable("coins"));
 		assertNothingQueued(storage);
@@ -99,7 +99,7 @@ public class VariableStorageManagerWriteCheckTest {
 		RecordingStorage storage = onDemand();
 		use(storage);
 		loadName("coins");
-		assertTrue(manager.isWritable("coins"));
+		assertTrue(manager.isAccessible("coins"));
 		assertTrue(manager.set("coins", "5"));
 		assertEquals("5", globals.getVariable("coins"));
 		assertEquals(Map.of("coins", "5"), Queued.of(storage).changes());
@@ -130,16 +130,49 @@ public class VariableStorageManagerWriteCheckTest {
 	}
 
 	@Test
-	public void deletesAlwaysGoThrough() {
+	public void deletesOfUnloadedDataAreRejected() {
 		RecordingStorage storage = onDemand();
 		use(storage);
+		assertFalse(manager.set("coins", null));
+		assertFalse(manager.set("list::*", null));
+		assertNothingQueued(storage);
+	}
+
+	@Test
+	public void deletesOfLoadedDataGoThrough() {
+		RecordingStorage storage = onDemand();
+		use(storage);
+		loadName("coins");
+		loadList("list::");
+		globals.setVariable("list::1", "x");
 		assertTrue(manager.set("coins", null));
 		assertTrue(manager.set("list::*", null));
+		assertNull(globals.getVariable("list::1"));
 		Queued queued = Queued.of(storage);
 		assertEquals(List.of("list::"), queued.clears());
 		Map<String, String> deleted = new HashMap<>();
 		deleted.put("coins", null);
 		assertEquals(deleted, queued.changes());
+	}
+
+	@Test
+	public void withoutOnDemandStoragesEverythingIsAccessible() {
+		use(storage());
+		assertFalse(manager.hasOnDemandStorages());
+		assertTrue(manager.isAccessible("a"));
+		assertTrue(manager.isAccessible("a::"));
+	}
+
+	@Test
+	public void beforeStoragesAreSetEverythingIsAccessible() {
+		assertFalse(manager.hasOnDemandStorages());
+		assertTrue(manager.isAccessible("a"));
+	}
+
+	@Test
+	public void anOnDemandStorageIsNoticed() {
+		use(storage("startup::"), onDemand());
+		assertTrue(manager.hasOnDemandStorages());
 	}
 
 	@Test
@@ -159,7 +192,7 @@ public class VariableStorageManagerWriteCheckTest {
 	@Test
 	public void unownedNamesAreAlwaysWritten() {
 		use(onDemand("lazy::"));
-		assertTrue(manager.isWritable("other"));
+		assertTrue(manager.isAccessible("other"));
 		assertTrue(manager.set("other", "1"));
 		assertEquals("1", globals.getVariable("other"));
 	}
@@ -169,7 +202,7 @@ public class VariableStorageManagerWriteCheckTest {
 		use(storage());
 		assertTrue(manager.set("a", "1"));
 		assertTrue(manager.setList("l", new String[]{"1"}, new Object[]{"x"}));
-		assertTrue(manager.isWritable("l::"));
+		assertTrue(manager.isAccessible("l::"));
 	}
 
 	// ---- lists ----
@@ -187,13 +220,25 @@ public class VariableStorageManagerWriteCheckTest {
 	}
 
 	@Test
-	public void clearingAnUnloadedListGoesThrough() {
+	public void clearingAnUnloadedListIsRejected() {
 		RecordingStorage storage = onDemand();
 		use(storage);
-		globals.setVariable("l::1", "x");
-		assertTrue(manager.setList("l", NO_KEYS, NO_VALUES));
-		assertNull(globals.getVariable("l::1"));
-		assertEquals(List.of("l::"), Queued.of(storage).clears());
+		loaded.holdList("l::"); // a load that hasn't finished
+		globals.setVariable("l::1", "x"); // as if the load had put it in memory already
+		assertFalse(manager.setList("l", NO_KEYS, NO_VALUES));
+		assertEquals("not cleared", "x", globals.getVariable("l::1"));
+		assertNothingQueued(storage);
+	}
+
+	@Test
+	public void clearingAListInsideALoadedOneGoesThrough() {
+		RecordingStorage storage = onDemand();
+		use(storage);
+		loadList("l::");
+		globals.setVariable("l::inner::1", "x");
+		assertTrue(manager.setList("l::inner", NO_KEYS, NO_VALUES));
+		assertNull(globals.getVariable("l::inner::1"));
+		assertEquals(List.of("l::inner::"), Queued.of(storage).clears());
 	}
 
 	@Test
@@ -213,8 +258,8 @@ public class VariableStorageManagerWriteCheckTest {
 		loadList("l::inner::");
 		globals.setVariable("l::other", "kept");
 		assertFalse("would clear l::other, which isn't loaded", manager.setList("l", new String[]{"1"}, new Object[]{"x"}));
-		assertFalse(manager.isWritable("l::"));
-		assertTrue(manager.isWritable("l::inner::"));
+		assertFalse(manager.isAccessible("l::"));
+		assertTrue(manager.isAccessible("l::inner::"));
 		assertEquals("kept", globals.getVariable("l::other"));
 	}
 
@@ -224,8 +269,8 @@ public class VariableStorageManagerWriteCheckTest {
 		RecordingStorage lazy = onDemand("l::lazy::");
 		RecordingStorage startup = storage();
 		use(lazy, startup);
-		assertTrue("l::x goes to the startup storage", manager.isWritable("l::x"));
-		assertFalse("but replacing the list would clear l::lazy::*", manager.isWritable("l::"));
+		assertTrue("l::x goes to the startup storage", manager.isAccessible("l::x"));
+		assertFalse("but replacing the list would clear l::lazy::*", manager.isAccessible("l::"));
 		assertFalse(manager.setList("l", new String[]{"1"}, new Object[]{"x"}));
 		assertNothingQueued(startup);
 		loadList("l::");
@@ -235,7 +280,7 @@ public class VariableStorageManagerWriteCheckTest {
 	@Test
 	public void aListOutsideOnDemandStoragesIsAlwaysWritable() {
 		use(onDemand("lazy::"), storage());
-		assertTrue(manager.isWritable("other::"));
+		assertTrue(manager.isAccessible("other::"));
 		assertTrue(manager.setList("other", new String[]{"1"}, new Object[]{"x"}));
 	}
 
