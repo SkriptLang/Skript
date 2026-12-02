@@ -548,17 +548,24 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void loadingOnDemandStillSaves() throws SQLException {
+	public void loadingOnDemandRejectsUnloadedValuesButSavesDeletes() throws SQLException {
 		createTables();
 		insert("old", "kept");
-		VariableStorageManager manager = loadOnDemand(VariableMap.concurrent());
-		manager.set("a", "1");
-		manager.set("list::1", "one");
+		insert("gone", "x");
+		insert("list::1", "x");
+		VariableMap globals = VariableMap.concurrent();
+		VariableStorageManager manager = loadOnDemand(globals);
+		assertFalse("nothing is loaded, so a value could overwrite what's stored", manager.set("old", "new"));
+		assertFalse(manager.setList("list", new String[]{"2"}, new Object[]{"two"}));
+		assertNull(globals.getVariable("old"));
+		assertTrue("deletes don't depend on what's in memory", manager.set("gone", null));
+		assertTrue(manager.set("list::*", null));
 		close(manager); // saves what's left
 
-		assertEquals(new Row(TEXT, "1"), row("a"));
-		assertEquals(new Row(TEXT, "one"), row("list::1"));
-		assertEquals("rows that weren't loaded are left alone", new Row(TEXT, "kept"), row("old"));
+		assertEquals("a rejected write isn't saved", new Row(TEXT, "kept"), row("old"));
+		assertNull(row("gone"));
+		assertNull(row("list::1"));
+		assertNull(row("list::2"));
 	}
 
 	// ---- reading a load request ----

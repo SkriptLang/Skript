@@ -227,28 +227,34 @@ public final class VariableStorageManager {
 	 *
 	 * @param name  the variable's name, lowercased if variables are case-insensitive
 	 * @param value the new value, already converted for saving, or null to delete the variable
+	 * @return false if the variable goes to a storage that loads on demand and isn't loaded, in which case
+	 * nothing is changed or saved. Deletes always work
 	 * @throws IllegalArgumentException if {@code name} is a list's name and {@code value} isn't null
 	 */
-	public void set(String name, @Nullable Object value) {
+	public boolean set(String name, @Nullable Object value) {
 		if (name.endsWith(Variable.LIST_SUFFIX)) {
 			if (value != null) {
 				throw new IllegalArgumentException("Cannot set a list to a non-null value! (var: '" + name + "', value: " + value + ")");
 			}
 			// clearing a list is replacing it with nothing
 			setList(name.substring(0, name.length() - Variable.LIST_SUFFIX.length()), NO_KEYS, NO_VALUES);
-			return;
+			return true;
 		}
 		VariableStorage storage = route(name);
 		if (storage == null) {
 			// no owner, just put in map and call it there
 			globals.setVariable(name, value);
-			return;
+			return true;
 		}
+		// a value for unloaded data could overwrite what's stored. deletes don't depend on what's in memory
+		if (value != null && !isWritable(name, storage))
+			return false;
 		// serialize first. things that fail to serialize will be removed from the storage but stay in the map
 		SerializedVariable.Value serialized = value == null ? null : serializer.apply(value);
 		// write it to the storage (it will be put in the map under the storage lock to maintain coherence
 		storage.queue().write(name, serialized, () -> globals.setVariable(name, value));
 		refresher.invalidate(name);
+		return true;
 	}
 
 	/**
@@ -306,16 +312,22 @@ public final class VariableStorageManager {
 	 * @param listName the list's name, without {@code ::*}, lowercased if variables are case-insensitive
 	 * @param keys     the keys, lowercased if needed, without separators; if a key repeats, the last value wins
 	 * @param values   the values, one per key, already converted for saving; none of them null
+	 * @return false if the list has keys and part of it goes to a storage that loads on demand, and the whole list
+	 * isn't loaded, in which case nothing is changed or saved. Clearing a list always works
 	 */
-	public void setList(String listName, String[] keys, Object[] values) {
+	public boolean setList(String listName, String[] keys, Object[] values) {
 		String listPrefix = listName + Variable.SEPARATOR;
 		// we have to find all storages that can hold parts of this list
 		// (e.g. clear a::*, storage 1 holds a::b::*, storage 2 holds a::c::*, both need to be involved here).
 		List<VariableStorage> involvedStorages = involvedIn(listPrefix);
 		if (involvedStorages.isEmpty()) {
 			globals.setList(listName, keys, values);
-			return;
+			return true;
 		}
+
+		// checked before anything is cleared, so a rejected set changes nothing
+		if (keys.length > 0 && !isListWritable(listPrefix, involvedStorages))
+			return false;
 
 		// route and serialize outside the locks, since serializing can be slow
 		String[] names = new String[keys.length];
@@ -354,6 +366,53 @@ public final class VariableStorageManager {
 			if (owners[i] != null)
 				refresher.invalidate(names[i]);
 		}
+		return true;
+	}
+
+	// -------------------------- LAZY LOADING GUARDRAILS --------------------
+
+	private final LoadedVariables loaded = new LoadedVariables();
+
+	LoadedVariables getLoadedVariables() {
+		return loaded;
+	}
+
+	/**
+	 * Whether a value written to this name would be kept: true unless it goes to a storage that loads on demand
+	 * and no loaded ticket covers it.
+	 *
+	 * @param name a variable's name, or a list's prefix such as {@code a::}, to ask whether the whole list can be
+	 *             replaced. Lowercased if variables are case-insensitive
+	 * @return whether a write is allowed
+	 */
+	public boolean isWritable(String name) {
+		if (name.endsWith(Variable.SEPARATOR))
+			return isListWritable(name, involvedIn(name));
+		return isWritable(name, route(name));
+	}
+
+	/**
+	 * A list's elements can be in several storages, so the list can only be replaced if none of those loads on
+	 * demand, or the whole list is loaded. Loading part of it, such as {@code a::b::*}, isn't enough.
+	 *
+	 * @param listPrefix       the list's prefix, such as {@code a::}
+	 * @param involvedStorages the storages that may save part of it, from {@link #involvedIn(String)}
+	 */
+	private boolean isListWritable(String listPrefix, List<VariableStorage> involvedStorages) {
+		for (VariableStorage storage : involvedStorages) {
+			if (storage.loadsOnDemand())
+				return loaded.isLoaded(listPrefix);
+		}
+		return true;
+	}
+
+	/**
+	 * @param name    The variable name being written under
+	 * @param storage The storage the variable will be written to
+	 * @return Whether a write is legal
+	 */
+	private boolean isWritable(String name, @Nullable VariableStorage storage) {
+		return storage == null || !storage.loadsOnDemand() || loaded.isLoaded(name);
 	}
 
 	// ---------------------------- CONFIG UPDATE ----------------------------
