@@ -11,16 +11,11 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.addon.SkriptAddon;
-import org.skriptlang.skript.variables.VariableList;
 import org.skriptlang.skript.variables.VariableMap;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Next;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Ticket;
-import org.skriptlang.skript.variables.storage.OnDemandLoader.LoadResult;
 
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -45,8 +40,9 @@ public final class VariableStorageManager {
 	private final VariableMap globals;
 	private final Function<@Nullable Object, SerializedVariable.@Nullable Value> serializer;
 	private final BiFunction<String, byte[], @Nullable Object> deserializer;
-	private final Executor mainThread;
 	private final VariableRefresher refresher;
+	private final OnDemandVariables onDemand;
+	private final ReportedChanges reported;
 
 	private static final String[] NO_KEYS = new String[0];
 	private static final Object[] NO_VALUES = new Object[0];
@@ -58,7 +54,7 @@ public final class VariableStorageManager {
 	// whether storages have been set up, after which no more types can be registered.
 	private boolean started;
 	// whether loading has begun, after which no more types can be registered either.
-	private boolean loading;
+	private boolean startupBegun;
 	// whether the storages have been shut down, after which changes only reach the map
 	private volatile boolean closed;
 
@@ -91,8 +87,9 @@ public final class VariableStorageManager {
 		this.globals = globals;
 		this.serializer = serializer;
 		this.deserializer = deserializer;
-		this.mainThread = mainThread;
 		this.refresher = new VariableRefresher(globals, refreshSerializer, this::route, () -> storages, VariableStorage::report);
+		this.onDemand = new OnDemandVariables(this, globals, deserializer, refresher);
+		this.reported = new ReportedChanges(this, globals, deserializer, refresher, mainThread);
 	}
 
 	// ---------------------------- REGISTRATION ----------------------------
@@ -114,7 +111,7 @@ public final class VariableStorageManager {
 	public synchronized <T extends VariableStorage> boolean register(SkriptAddon addon, Class<T> storage,
 																	 BiFunction<SkriptAddon, String, T> constructor,
 																	 String... names) {
-		if (started || loading)
+		if (started || startupBegun)
 			throw new IllegalStateException("Storage types must be registered before variables are loaded: " + storage.getName());
 		StorageType<T> type = new StorageType<>(addon, storage, constructor, names); // checks the names
 		for (StorageType<?> registered : types) {
@@ -192,12 +189,12 @@ public final class VariableStorageManager {
 	 * @return the first storage, in config order, that accepts the name, or null if the change isn't saved:
 	 * the name is ephemeral, no storage accepts it, the storage that does failed to load, or the storages are closed
 	 */
-	private @Nullable VariableStorage route(String name) {
+	@Nullable VariableStorage route(String name) {
 		if (closed)
 			return null;
 		VariableStorage owner = ownerAmong(storages, name);
 		// a storage that failed to load still owns its names, so they don't end up saved somewhere else
-		return owner == null || owner.loadFailed ? null : owner;
+		return owner == null || owner.disabled ? null : owner;
 	}
 
 	/**
@@ -263,7 +260,7 @@ public final class VariableStorageManager {
 	 * up to and including the first one that accepts the whole list. Storages that failed to load are included,
 	 * so they are locked too. Empty if the list is ephemeral or the storages are closed.
 	 */
-	private List<VariableStorage> involvedIn(String listPrefix) {
+	List<VariableStorage> involvedIn(String listPrefix) {
 		if (listPrefix.startsWith(Variable.EPHEMERAL_VARIABLE_TOKEN) || closed) {
 			return List.of();
 		}
@@ -342,7 +339,7 @@ public final class VariableStorageManager {
 			// storages that aren't involved can't accept any name in the list, so the owner is one of these
 			owners[i] = onlyOwner != null ? onlyOwner : ownerAmong(involvedStorages, names[i]);
 			// owned by a storage that failed to load: not saved
-			if (owners[i] != null && owners[i].loadFailed)
+			if (owners[i] != null && owners[i].disabled)
 				owners[i] = null;
 			// don't serialize if we aren't gonna store it
 			if (owners[i] != null)
@@ -352,7 +349,7 @@ public final class VariableStorageManager {
 		underLocks(involvedStorages, () -> {
 			// clear first! the changes have to come after the clear, or draining drops them
 			for (VariableStorage storage : involvedStorages) {
-				if (!storage.loadFailed)
+				if (!storage.disabled)
 					storage.queue().recordClear(listPrefix, true);
 			}
 			globals.setList(listName, keys, values);
@@ -369,13 +366,12 @@ public final class VariableStorageManager {
 		return true;
 	}
 
-	// -------------------------- LAZY LOADING GUARDRAILS --------------------
+	// ---------------------------- ON-DEMAND ACCESS ----------------------------
 
-	private final LoadedVariables loaded = new LoadedVariables();
 	private boolean hasOnDemand; // whether any storage loads on demand. written before storages, read after it
 
-	LoadedVariables getLoadedVariables() {
-		return loaded;
+	LoadTickets getLoadTickets() {
+		return onDemand.tickets();
 	}
 
 	/**
@@ -411,7 +407,7 @@ public final class VariableStorageManager {
 	private boolean isListAccessible(String listPrefix, List<VariableStorage> involvedStorages) {
 		for (VariableStorage storage : involvedStorages) {
 			if (storage.loadsOnDemand())
-				return loaded.isLoaded(listPrefix);
+				return onDemand.tickets().isLoaded(listPrefix);
 		}
 		return true;
 	}
@@ -422,7 +418,7 @@ public final class VariableStorageManager {
 	 * @return whether the variable can be read and changed
 	 */
 	private boolean isAccessible(String name, @Nullable VariableStorage storage) {
-		return storage == null || !storage.loadsOnDemand() || loaded.isLoaded(name);
+		return storage == null || !storage.loadsOnDemand() || onDemand.tickets().isLoaded(name);
 	}
 
 	/**
@@ -433,27 +429,7 @@ public final class VariableStorageManager {
 	 * @return A future that completes when all of the roots have been loaded or fails if any timed out/fail.
 	 */
 	public CompletableFuture<Void> hold(Collection<String> roots) {
-		List<CompletableFuture<Void>> waits = new ArrayList<>();
-		for (String root : roots) {
-			// acquire the source storage[s] for this root
-			boolean list = root.endsWith(Variable.LIST_SUFFIX);
-			String key = list ? root.substring(0, root.length() - 1) : root;
-			List<VariableStorage> sources = onDemandSources(key, list);
-			if (sources.isEmpty())
-				continue;
-			// place a hold on this variable and get an action to do
-			Next next = list ? loaded.holdList(key) : loaded.holdName(key);
-			Ticket ticket = ticket(key, list);
-			assert ticket != null;
-			CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
-			// start the load if needed
-			if (next == Next.LOAD)
-				startLoad(ticket, sources);
-			// add to list of futures, unless it's already fully loaded.
-			if (next != Next.NOTHING)
-				waits.add(whenLoaded);
-		}
-		return CompletableFuture.allOf(waits.toArray(new CompletableFuture[0]));
+		return onDemand.hold(roots);
 	}
 
 	/**
@@ -463,7 +439,7 @@ public final class VariableStorageManager {
 	 * @param roots The variable names to release
 	 */
 	public void release(Collection<String> roots) {
-		release(roots, false);
+		onDemand.release(roots);
 	}
 
 	/**
@@ -473,147 +449,7 @@ public final class VariableStorageManager {
 	 * @param roots The variable names to release
 	 */
 	public void forceRelease(Collection<String> roots) {
-		release(roots, true);
-	}
-
-	private void release(Collection<String> roots, boolean force) {
-		for (String root : roots) {
-			// get ticket
-			boolean list = root.endsWith(Variable.LIST_SUFFIX);
-			Ticket ticket = ticket(list ? root.substring(0, root.length() - 1) : root, list);
-			if (ticket == null)
-				continue;
-			// call release/force release and start unloading if needed.
-			if ((force ? loaded.forceRelease(ticket) : loaded.release(ticket)) == Next.UNLOAD)
-				startUnload(ticket);
-		}
-	}
-
-	private @Nullable Ticket ticket(String key, boolean list) {
-		return list ? loaded.getListTicket(key) : loaded.getNameTicket(key);
-	}
-
-	/**
-	 * Determine which storages would need to be queried to load this variable
-	 *
-	 * @param key  The variable name/list prefix
-	 * @param list Whether it's a list
-	 * @return Which on-demand storages are responsible for this (usually just one)
-	 */
-	private List<VariableStorage> onDemandSources(String key, boolean list) {
-		if (!hasOnDemandStorages())
-			return List.of();
-		//  ez pz non-list, can only be a single storage
-		if (!list) {
-			VariableStorage storage = route(key);
-			return storage != null && storage.loadsOnDemand() ? List.of(storage) : List.of();
-		}
-		// if list, we check every possible involved in for on-demand
-		List<VariableStorage> sources = new ArrayList<>();
-		for (VariableStorage storage : involvedIn(key)) {
-			if (storage.loadsOnDemand())
-				sources.add(storage);
-		}
-		return sources;
-	}
-
-	/**
-	 * Starts loading a ticket from the relevant storages
-	 *
-	 * @param ticket  The ticket to load
-	 * @param sources The storages it will load from
-	 */
-	private void startLoad(Ticket ticket, List<VariableStorage> sources) {
-		List<VariableStorage> reading = new ArrayList<>();
-		for (VariableStorage storage : sources) {
-			// safety check
-			if (storage.hasUnsavedMigration()) {
-				failLoad(ticket, new IllegalStateException("The database '" + storage.getName()
-					+ "' is still saving variables moved to it at startup"));
-				return;
-			}
-			// mark as ready to read
-			if (!storage.loadFailed)
-				reading.add(storage);
-		}
-		// form a request
-		LoadRequest request = ticket.list
-			? LoadRequest.of(List.of(ticket.key), List.of())
-			: LoadRequest.names(List.of(ticket.key));
-		List<CompletableFuture<LoadResult>> reads = new ArrayList<>(reading.size());
-		// for each storage, queue the reads and get the load futures back
-		for (VariableStorage storage : reading)
-			reads.add(storage.submit(request, false));
-		// when they're all done loading, queue on main thread for deserialization and insertion to memory (see finishLoad)
-		CompletableFuture.allOf(reads.toArray(new CompletableFuture[0]))
-			.whenComplete((ignored, error) -> queueReport(() -> finishLoad(ticket, reading, reads, error)));
-	}
-
-	/**
-	 * Complete loading by deserializing and writing to memory, or unloading if no one wants it anymore.
-	 *
-	 * @param ticket  The ticket finishing loading
-	 * @param reading The storages that were involved in loading
-	 * @param reads   The reading futures that return the loading results (all complete)
-	 * @param error   any error thrown during loading
-	 */
-	private void finishLoad(Ticket ticket, List<VariableStorage> reading, List<CompletableFuture<LoadResult>> reads,
-	                        @Nullable Throwable error) {
-		// sanity checks
-		if (ticket.state != LoadedVariables.State.LOADING)
-			return;
-		if (closed) {
-			failLoad(ticket, new IllegalStateException("Variables are being saved for shutdown"));
-			return;
-		}
-		// something went wrong!
-		if (error != null) {
-			failLoad(ticket, error instanceof CompletionException && error.getCause() != null ? error.getCause() : error);
-			return;
-		}
-		// for each storage
-		Map<VariableStorage, Long> versions = new HashMap<>();
-		for (int i = 0; i < reading.size(); i++) {
-			VariableStorage storage = reading.get(i);
-			// get the results
-			LoadResult result = reads.get(i).join();
-			// save version for monitor changes safety (since those go through main conn not load conn, could race)
-			versions.put(storage, result.version());
-			int unreadable = 0;
-			for (SerializedVariable variable : result.values()) {
-				// for each value read, we double-check routing and that it isn't already in memory somehow
-				SerializedVariable.Value serialized = variable.value;
-				if (serialized == null || route(variable.name) != storage || loaded.hasInMemory(variable.name, ticket))
-					continue;
-				// deserialize and save to memory if valid
-				Object value = deserializer.apply(serialized.type, serialized.data);
-				if (value == null) {
-					unreadable++;
-					continue;
-				}
-				globals.setVariable(variable.name, value);
-				refresher.recordSaved(variable.name, serialized);
-			}
-			if (unreadable > 0) {
-				Skript.warning(unreadable + " variables in the database '" + storage.getName() + "' couldn't be read,"
-					+ " probably because their type no longer exists. They are left in the database as they are.");
-			}
-		}
-		ticket.versions = Map.copyOf(versions);
-		// make sure we are still in fact wanted and mark loading complete
-		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
-		if (loaded.markLoaded(ticket) == Next.UNLOAD)
-			startUnload(ticket);
-		whenLoaded.complete(null);
-	}
-
-	private void failLoad(Ticket ticket, Throwable error) {
-		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
-		loaded.markLoadFailed(ticket);
-		whenLoaded.completeExceptionally(error);
-	}
-
-	private void startUnload(Ticket ticket) {
+		onDemand.forceRelease(roots);
 	}
 
 	// ---------------------------- CONFIG UPDATE ----------------------------
@@ -636,7 +472,7 @@ public final class VariableStorageManager {
 				continue;
 			if (!(section.get("pattern") instanceof EntryNode pattern))
 				continue;
-			List<String> prefixes = VariableStorage.patternToPrefixes(pattern.getValue());
+			List<String> prefixes = StoragePrefixes.patternToPrefixes(pattern.getValue());
 			if (prefixes == null)
 				continue;
 			// the prefix entry is split at commas and trimmed, so such prefixes can only stay patterns
@@ -667,9 +503,9 @@ public final class VariableStorageManager {
 	 */
 	public boolean load(SectionNode databases) {
 		synchronized (this) {
-			if (started || loading)
+			if (started || startupBegun)
 				throw new IllegalStateException("Variables have already been loaded");
-			loading = true; // no more types can be registered
+			startupBegun = true; // no more types can be registered
 		}
 
 		boolean successful = true;
@@ -765,7 +601,7 @@ public final class VariableStorageManager {
 	 * @param configured the storages so far, in config order
 	 */
 	private static void keepFailed(VariableStorage storage, List<VariableStorage> configured) {
-		storage.loadFailed = true;
+		storage.disabled = true;
 		configured.add(storage);
 		List<String> prefixes = storage.getPrefixes();
 		if (prefixes == null) {
@@ -829,21 +665,21 @@ public final class VariableStorageManager {
 		synchronized (this) {
 			if (started)
 				throw new IllegalStateException("Variables have already been loaded");
-			loading = true;
+			startupBegun = true;
 		}
 
 		// start loading variables
 		boolean successful = true;
-		LoadProgress progress = new LoadProgress();
+		StartupProgress progress = new StartupProgress();
 		Migrator migrator = new Migrator(configured, globals, deserializer, refresher);
 		for (VariableStorage storage : configured) {
-			if (storage.loadFailed)
+			if (storage.disabled)
 				continue; // couldn't be set up, so it only holds its place in the routing order
 			long start = System.nanoTime();
 			if (Skript.logVeryHigh())
 				Skript.info("Loading database '" + storage.getName() + "'...");
 
-			Loader listener = new Loader(storage, progress, migrator);
+			StartupListener listener = new StartupListener(storage, progress, migrator);
 			try {
 				storage.load(listener);
 			} catch (IOException e) {
@@ -879,7 +715,7 @@ public final class VariableStorageManager {
 
 		// start saving and loading threads for each successful storage
 		for (VariableStorage storage : configured) {
-			if (storage.loadFailed)
+			if (storage.disabled)
 				continue;
 			try {
 				storage.startLoading();
@@ -889,7 +725,7 @@ public final class VariableStorageManager {
 				failed(storage);
 				successful = false;
 			}
-			if (!storage.loadFailed) {
+			if (!storage.disabled) {
 				try {
 					storage.startSaving();
 				} catch (RuntimeException e) {
@@ -906,8 +742,8 @@ public final class VariableStorageManager {
 		setStorages(configured);
 		// only now, so a reported change is checked against the storages that are running
 		for (VariableStorage storage : configured) {
-			if (!storage.loadFailed)
-				storage.startReceiving(reports);
+			if (!storage.disabled)
+				storage.startReceiving(reported.handler());
 		}
 
 		if (configured.isEmpty()) {
@@ -933,7 +769,7 @@ public final class VariableStorageManager {
 	 * @param storage the storage that failed to load or start
 	 */
 	private static void failed(VariableStorage storage) {
-		storage.loadFailed = true;
+		storage.disabled = true;
 		storage.stopReceiving();
 		storage.stopLoading();
 		closeQuietly(storage);
@@ -960,7 +796,7 @@ public final class VariableStorageManager {
 	 * Counts the variables loaded across all storages, and logs the count every second, or every five seconds
 	 * at low verbosity, so it's clear that loading many variables is still going.
 	 */
-	private static final class LoadProgress {
+	private static final class StartupProgress {
 
 		private final long intervalNanos = TimeUnit.SECONDS.toNanos(Skript.logNormal() ? 1 : 5);
 		private long count;
@@ -987,10 +823,10 @@ public final class VariableStorageManager {
 	 * Storages load one at a time, on the thread loading variables, which is the main thread while Skript enables.
 	 * So this needs no locking, and can deserialize types that need the main thread.
 	 */
-	private final class Loader implements LoadListener {
+	private final class StartupListener implements LoadListener {
 
 		private final VariableStorage source;
-		private final LoadProgress progress;
+		private final StartupProgress progress;
 		private final Migrator migrator;
 		private int loaded;
 		private int unreadable;
@@ -1001,7 +837,7 @@ public final class VariableStorageManager {
 		 * @param progress  the progress shared by all storages
 		 * @param migrator the migration shared by all storages
 		 */
-		Loader(VariableStorage source, LoadProgress progress, Migrator migrator) {
+		StartupListener(VariableStorage source, StartupProgress progress, Migrator migrator) {
 			this.source = source;
 			this.progress = progress;
 			this.migrator = migrator;
@@ -1049,7 +885,7 @@ public final class VariableStorageManager {
 			return;
 		// before the final refresh, so a storage that finds it lost data can still request a resave
 		for (VariableStorage storage : storages) {
-			if (storage.loadFailed)
+			if (storage.disabled)
 				continue;
 			try {
 				storage.checkIntegrity();
@@ -1068,7 +904,7 @@ public final class VariableStorageManager {
 		}
 		closed = true; // routing only changes the map from now on, and reports are ignored
 		for (VariableStorage storage : storages) {
-			if (storage.loadFailed)
+			if (storage.disabled)
 				continue; // already closed when it failed
 			boolean stopped = true;
 			try {
@@ -1095,15 +931,19 @@ public final class VariableStorageManager {
 	}
 
 	/**
-	 * Runs this tick's share of the refresh, which saves values that changed in memory without being set again.
-	 * Called on the main thread at the end of every tick, by {@link VariableRefreshTicker}.
+	 * Runs this tick's share of the work that happens at the end of a tick: first the unloads of released variables,
+	 * for at most a few milliseconds, then the refresh, which saves values that changed in memory without being set
+	 * again, with whatever time is left. Both stop at the deadline and carry on next tick.
+	 * Called on the main thread at the end of every tick, by {@link VariableTicker}.
 	 *
 	 * @param now      {@link System#nanoTime()} now
 	 * @param deadline the {@link System#nanoTime()} to stop by
 	 */
-	void refreshTick(long now, long deadline) {
-		if (!closed)
-			refresher.tick(now, deadline);
+	void tickEnd(long now, long deadline) {
+		if (closed)
+			return;
+		onDemand.tick(now, deadline);
+		refresher.tick(now, deadline);
 	}
 
 	/**
@@ -1117,7 +957,7 @@ public final class VariableStorageManager {
 			return true; // close() already saved everything it could
 		boolean saved = true;
 		for (VariableStorage storage : storages) {
-			if (storage.loadFailed)
+			if (storage.disabled)
 				continue;
 			if (!storage.flush()) // keeps going, so every storage gets its chance
 				saved = false;
@@ -1127,184 +967,11 @@ public final class VariableStorageManager {
 
 	// ---------------------------- REPORTED CHANGES ----------------------------
 
-	/**
-	 * How long a {@link #mainThread} task may spend on reported changes. It runs before the tick's work, when there's
-	 * no telling how much of the tick that work needs, so it only gets this much. Whatever is left is applied at the end
-	 * of the tick, by {@link #reportTick}, with the time the tick has left over.
-	 */
-	private static final long REPORT_BUDGET_NANOS = TickBudget.REPORT_MIN_NANOS;
-
-	// reported changes and afterReports tasks waiting for the main thread, in the order they were reported
-	private final Queue<Runnable> pendingReports = new ConcurrentLinkedQueue<>();
-	// whether something will apply them: a task queued on the main thread, or the end of the tick for what a task left.
-	// While it's set, queueing a report schedules nothing, so only one task is ever queued
-	private final AtomicBoolean reportsScheduled = new AtomicBoolean();
-
-	/**
-	 * Applies the changes storages report from outside this server. They are handed to the main thread,
-	 * in the order they were reported, since some types can only be deserialized there. Ignored once closed.
-	 */
-	private final VariableStorage.ChangeHandler reports = new VariableStorage.ChangeHandler() {
-
-		@Override
-		public void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value) {
-			if (!closed)
-				queueReport(() -> applyUpdate(source, name, value));
-		}
-
-		@Override
-		public void cleared(VariableStorage source, String listName) {
-			if (!closed)
-				queueReport(() -> applyClear(source, listName));
-		}
-
-		@Override
-		public void afterReports(VariableStorage source, Runnable task) {
-			if (!closed)
-				queueReport(task); // same queue, so it runs after every report before it
-		}
-
-	};
-
-	/**
-	 * Queues a task to run on the main thread after every task queued before it, and makes sure the main thread
-	 * will apply the queue. Any thread may call this.
-	 */
-	private void queueReport(Runnable task) {
-		pendingReports.add(task);
-		if (reportsScheduled.compareAndSet(false, true))
-			mainThread.execute(() -> applyReports(System.nanoTime() + REPORT_BUDGET_NANOS));
+	void queueReport(Runnable task) {
+		reported.queue(task);
 	}
 
-	/**
-	 * Applies what's left of the reported changes at the end of a tick, until the deadline.
-	 * Called on the main thread at the end of every tick, by {@link VariableRefreshTicker}.
-	 *
-	 * @param deadline the {@link System#nanoTime()} to stop by
-	 */
 	void reportTick(long deadline) {
-		if (!pendingReports.isEmpty())
-			applyReports(deadline);
+		reported.tick(deadline);
 	}
-
-	/**
-	 * Runs queued report tasks on the main thread, in order, until the deadline. If any are left,
-	 * {@link #reportsScheduled} stays set, and the end of the tick carries on with them.
-	 *
-	 * @param deadline the {@link System#nanoTime()} to stop by
-	 */
-	private void applyReports(long deadline) {
-		while (true) {
-			Runnable task = pendingReports.poll();
-			if (task == null) {
-				reportsScheduled.set(false);
-				// a task queued between the poll and clearing the flag didn't schedule this, so take it on now
-				if (pendingReports.isEmpty() || !reportsScheduled.compareAndSet(false, true))
-					return;
-				continue;
-			}
-			try {
-				task.run();
-			} catch (RuntimeException e) {
-				// one broken report mustn't stop the ones after it
-				Skript.exception(e, "Applying a variable change reported by a database failed");
-			}
-			// an Error is thrown on, leaving the rest to the end of the tick, like when the time is up
-			// nanoTime values may overflow, so they're only ever compared by their difference
-			if (System.nanoTime() - deadline >= 0 && !pendingReports.isEmpty())
-				return; // still scheduled, so nothing queues another task: the end of the tick carries on
-		}
-	}
-
-	/**
-	 * Applies a reported change to a variable, on the main thread. Ignored if the reporting storage doesn't save
-	 * the variable, or the value can't be read. Drops any unsaved local change to the variable,
-	 * and never queues the change for saving.
-	 *
-	 * @param source the storage that reported the change
-	 * @param name   the variable's name
-	 * @param value  the new stored value, or null if the variable was deleted
-	 */
-	private void applyUpdate(VariableStorage source, String name, SerializedVariable.@Nullable Value value) {
-		if (route(name) != source) { // closed, ephemeral, or saved by another storage here
-			if (!closed)
-				Skript.debug("Ignoring a change to '" + name + "' from the database '" + source.getName() + "', which doesn't save it");
-			return;
-		}
-		Object deserialized = null;
-		if (value != null) {
-			deserialized = deserializer.apply(value.type, value.data);
-			if (deserialized == null) {
-				Skript.debug("Ignoring a change to '" + name + "' from the database '" + source.getName() + "', which couldn't be read");
-				return;
-			}
-		}
-		Object newValue = deserialized;
-		source.queue().externalWrite(name, () -> globals.setVariable(name, newValue));
-		if (value != null) // the storage has this value already, so the refresh mustn't save it back
-			refresher.recordSaved(name, value);
-	}
-
-	/**
-	 * Applies a reported deletion of a list, on the main thread, under the reporting storage's exclusive lock.
-	 * Only the variables in the list that the storage saves are deleted, so other storages' parts of the list stay.
-	 * Ignored if the storage saves no part of the list. Drops unsaved local changes under the list,
-	 * and never queues the deletion for saving.
-	 *
-	 * @param source   the storage that reported the deletion
-	 * @param listName the list's full name, such as {@code a::*}
-	 */
-	private void applyClear(VariableStorage source, String listName) {
-		String listPrefix = listName.substring(0, listName.length() - 1);
-		List<VariableStorage> involved = involvedIn(listPrefix); // empty if closed or ephemeral
-		if (!involved.contains(source)) {
-			if (!closed)
-				Skript.debug("Ignoring a clear of '" + listName + "' from the database '" + source.getName() + "', which doesn't save it");
-			return;
-		}
-		ChangeQueue queue = source.queue();
-		long stamp = queue.lockExclusive();
-		try {
-			// drops the unsaved local changes under the list, without asking the storage to delete it again
-			queue.recordClear(listPrefix, false);
-			if (involved.size() == 1 && source.accept(listPrefix)) {
-				globals.setVariable(listName, null); // the whole list is this storage's
-			} else {
-				// only delete what this storage saves, so other storages' parts of the list stay
-				List<String> owned = new ArrayList<>();
-				collectOwned(source, listPrefix, globals.getVariable(listName), owned);
-				for (String name : owned)
-					globals.setVariable(name, null);
-			}
-		} finally {
-			queue.unlockExclusive(stamp);
-		}
-	}
-
-	/**
-	 * Collects the names of the variables in a list, including nested lists, that a storage saves.
-	 * Skips nested lists the storage can't save any part of.
-	 *
-	 * @param source     the storage
-	 * @param listPrefix the list's name with {@code ::} instead of {@code ::*} at the end
-	 * @param list       the list from the map, or null if there is none
-	 * @param owned      where to add the names
-	 */
-	private void collectOwned(VariableStorage source, String listPrefix, @Nullable Object list, List<String> owned) {
-		if (!(list instanceof VariableList variables))
-			return;
-		for (Map.Entry<String, Object> child : variables.children().entrySet()) {
-			String name = listPrefix + child.getKey();
-			if (child.getValue() instanceof VariableList nested) {
-				if (nested.ownValue() != null && route(name) == source)
-					owned.add(name);
-				String nestedPrefix = name + Variable.SEPARATOR;
-				if (source.couldAccept(nestedPrefix))
-					collectOwned(source, nestedPrefix, nested, owned);
-			} else if (route(name) == source) {
-				owned.add(name);
-			}
-		}
-	}
-
 }

@@ -2,7 +2,7 @@ package org.skriptlang.skript.variables.storage.flatfile;
 
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.variables.storage.CsvFormat;
-import org.skriptlang.skript.variables.storage.LoadReport;
+import org.skriptlang.skript.variables.storage.LoadProblems;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -40,7 +40,7 @@ final class Changes {
 	 * @param report   Where to report problems
 	 * @throws IOException If the rows can't be read
 	 */
-	void read(BufferedReader reader, boolean tornTail, FileLoadReport report) throws IOException {
+	void read(BufferedReader reader, boolean tornTail, FileLoadProblems report) throws IOException {
 		String line;
 		String next = reader.readLine(); // read one line ahead, to know which line is the last
 		int lineNumber = 0;
@@ -49,7 +49,7 @@ final class Changes {
 			lineNumber++;
 			// torn last line
 			if (next == null && tornTail) {
-				report.addAfterCompacted(FileLoadReport.INCOMPLETE, lineNumber, null);
+				report.addAfterCompacted(FileLoadProblems.INCOMPLETE, lineNumber, null);
 				break;
 			}
 			// skip non-var rows
@@ -59,7 +59,7 @@ final class Changes {
 			// parse row
 			Row row = Row.parse(line);
 			if (row == null) {
-				report.addAfterCompacted(LoadReport.INVALID, lineNumber, null);
+				report.addAfterCompacted(LoadProblems.INVALID, lineNumber, null);
 				continue;
 			}
 			count++;
@@ -125,7 +125,7 @@ final class Changes {
 	 * @return How many rows were read from the compacted rows
 	 * @throws IOException If the compacted rows can't be read, or the sink fails
 	 */
-	long applyTo(BufferedReader compacted, FileLoadReport report, Row.Sink sink) throws IOException {
+	long applyTo(BufferedReader compacted, FileLoadProblems report, Row.Sink sink) throws IOException {
 		Iterator<Map.Entry<String, @Nullable String>> appendedChanges = rows.entrySet().iterator();
 		Map.Entry<String, @Nullable String> nextChange = advance(appendedChanges);
 		long compactedRows = 0;
@@ -141,13 +141,13 @@ final class Changes {
 			// parse row
 			Row row = Row.parse(line);
 			if (row == null) {
-				report.add(LoadReport.INVALID, lineNumber, null);
+				report.add(LoadProblems.INVALID, lineNumber, null);
 				continue;
 			}
 			// ensure there's no deletes/out-of-order rows in here, it should be sorted with valid values only
 			String name = row.name();
 			if (row.deleted() || lastName != null && name.compareTo(lastName) <= 0) {
-				report.add(FileLoadReport.MISPLACED, lineNumber, null);
+				report.add(FileLoadProblems.MISPLACED, lineNumber, null);
 				continue;
 			}
 			lastName = name;

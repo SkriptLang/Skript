@@ -1,22 +1,22 @@
 package org.skriptlang.skript.variables.storage.flatfile;
 
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.variables.storage.LoadReport;
+import org.skriptlang.skript.variables.storage.LoadProblems;
 
 /**
- * A {@link LoadReport} for a file, which describes problems by their line and adds the problems only files have.
+ * A {@link LoadProblems} for a file, which describes problems by their line and adds the problems only files have.
  * <p>
  * The rows after the compacted rows are read first, before we know how many lines come before them.
  * So their problems are added with lines counted from the end of the compacted rows,
  * and get their real line numbers once {@link #compactedLines(int)} is known.
  */
-final class FileLoadReport {
+final class FileLoadProblems {
 
-	// the kinds of problems only a file can have; the others are in LoadReport
+	// the kinds of problems only a file can have; the others are in LoadProblems
 	static final String INCOMPLETE = "incomplete last rows (discarded)";
 	static final String MISPLACED = "compacted rows out of order or deleting something (discarded)";
 
-	private final LoadReport report = new LoadReport();
+	private final LoadProblems report = new LoadProblems();
 	// how many lines the file has up to the end of the compacted rows
 	private int compactedLines;
 
@@ -75,7 +75,7 @@ final class FileLoadReport {
 	private static String where(String problem, int line, @Nullable String name) {
 		if (name == null)
 			return "line " + line;
-		if (problem.equals(LoadReport.UNREADABLE))
+		if (problem.equals(LoadProblems.UNREADABLE))
 			return name + " (line " + line + ")";
 		return name;
 	}

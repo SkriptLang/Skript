@@ -103,6 +103,18 @@ final class VariableRefresher {
 	}
 
 	/**
+	 * Refreshes one variable now, instead of waiting for a pass to reach it: if its value was changed in place since
+	 * it was last saved, the new value is queued, and its hash is recorded as saved.
+	 * Used before a variable is unloaded, so a change made in place isn't lost when it leaves memory.
+	 * Main thread only, like a pass.
+	 *
+	 * @param name the variable's name
+	 */
+	void check(String name) {
+		refresh(name, saved);
+	}
+
+	/**
 	 * Forgets what was saved for a variable, because it was just set. Its new value is queued already, but isn't
 	 * hashed, since that would slow down every set. Without this, a value set and then changed back in place to
 	 * what was saved before would match the old hash, and never be saved.

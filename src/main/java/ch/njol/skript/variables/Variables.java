@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.variables.VariableMap;
-import org.skriptlang.skript.variables.storage.VariableRefreshTicker;
+import org.skriptlang.skript.variables.storage.VariableTicker;
 import org.skriptlang.skript.variables.storage.VariableStorage;
 import org.skriptlang.skript.variables.storage.VariableStorageManager;
 import org.skriptlang.skript.variables.storage.flatfile.FlatFileStorage;
@@ -170,7 +170,7 @@ public class Variables {
 		Skript.closeOnDisable(Variables::close);
 		registerBuiltInStorages();
 		boolean loaded = STORAGE_MANAGER.load(section);
-		Bukkit.getPluginManager().registerEvents(new VariableRefreshTicker(STORAGE_MANAGER), Skript.getInstance());
+		Bukkit.getPluginManager().registerEvents(new VariableTicker(STORAGE_MANAGER), Skript.getInstance());
 		return loaded;
 	}
 

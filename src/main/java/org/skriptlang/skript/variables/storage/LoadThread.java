@@ -10,15 +10,21 @@ import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 
 /**
- * This handles on-demand loads from a storage, on a separate thread.
- * Reads are queued and run in order, with force loads given priority. Reads taking too long will time out and fail.
+ * Reads variables from a storage on demand, on a thread of its own. Each storage that loads on demand has one,
+ * separate from its saving thread, so a load never waits behind a save.
  * <p>
- * Each load is a {@link CompletableFuture}. A load that times out fails its future.
+ * Loads are queued and read one at a time, in the order they were submitted, except that force loads go to the
+ * front of the queue. Each load is a {@link CompletableFuture} that completes on this thread with what was read,
+ * or fails if the read throws. Moving the values into memory is up to the caller, on the main thread.
  * <p>
- * Reads can't be interrupted reliably (JDBC may close the connection or ignore it), so the thread is stopped
- * by queueing a marker instead.
+ * A load that isn't done within the timeout fails, and the time it spent waiting in the queue counts. A read that's
+ * already running can't be cancelled, so it carries on and its result is dropped; a load that timed out while
+ * queued is skipped.
+ * <p>
+ * Reads can't be interrupted reliably (JDBC may close the connection or ignore it), so the thread is stopped by
+ * queueing a marker instead. Stopping fails every load still queued, and waits a while for the read in progress to finish.
  */
-final class OnDemandLoader {
+final class LoadThread {
 
 	/**
 	 * A response from an on-demand storage load
@@ -60,7 +66,7 @@ final class OnDemandLoader {
 	 * @param reader        reads a request from the storage
 	 * @param timeoutMillis how long a load may take, counted from when it's submitted, so waiting in the queue counts
 	 */
-	OnDemandLoader(String storageName, Reader reader, long timeoutMillis) {
+	LoadThread(String storageName, Reader reader, long timeoutMillis) {
 		this.storageName = storageName;
 		this.reader = reader;
 		this.timeoutMillis = timeoutMillis;

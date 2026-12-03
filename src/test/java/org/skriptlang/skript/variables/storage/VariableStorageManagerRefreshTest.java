@@ -69,8 +69,8 @@ public class VariableStorageManagerRefreshTest {
 	 * The first tick, which only schedules the first pass, then a tick once it's due, with time for all of it.
 	 */
 	private void tickThroughAPass() {
-		manager.refreshTick(System.nanoTime(), System.nanoTime() + A_DAY);
-		manager.refreshTick(System.nanoTime() + A_DAY, System.nanoTime() + A_DAY);
+		manager.tickEnd(System.nanoTime(), System.nanoTime() + A_DAY);
+		manager.tickEnd(System.nanoTime() + A_DAY, System.nanoTime() + A_DAY);
 	}
 
 	/**

@@ -10,13 +10,12 @@ import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.Timespan;
 import ch.njol.skript.variables.SerializedVariable;
-import ch.njol.skript.variables.Variables;
 import com.google.errorprone.annotations.ThreadSafe;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.addon.SkriptAddon;
-import org.skriptlang.skript.variables.storage.OnDemandLoader.LoadResult;
+import org.skriptlang.skript.variables.storage.LoadThread.LoadResult;
 
 import java.io.Closeable;
 import java.io.File;
@@ -24,14 +23,11 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.locks.LockSupport;
-import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Saves global variables somewhere where they survive a restart, such as a file or a database.
@@ -90,11 +86,11 @@ public abstract class VariableStorage implements Closeable {
 
 	// config stuff
 	private String name;
-	private String @Nullable [] prefixes; // null accepts every name
+	private StoragePrefixes prefixes = StoragePrefixes.ALL;
 	private @Nullable File file;
 	private boolean ownsFile = false;
 	private boolean onDemand; // whether to load variable on demand instead of all at startup
-	boolean loadFailed;
+	boolean disabled;
 	private volatile boolean migrationUnsaved;
 
 	// the changes waiting to be saved
@@ -103,20 +99,12 @@ public abstract class VariableStorage implements Closeable {
 	// whether the storage asked for all of its variables to be saved again.
 	private final AtomicBoolean resaveRequested = new AtomicBoolean();
 
-	// saving thread stuff
-	private final ReentrantLock saveLock = new ReentrantLock();
-	private @Nullable Batch failedBatch; // a batch whose save failed and needs to be retried before draining again. guarded by saveLock.
-	private int failures;                // number of saves failed in a row. guarded by saveLock.
-	private long intervalNanos;          // read once from saveIntervalMillis() in startSaving
-	private volatile boolean saving;     // whether the save loop should be running
-	private volatile @Nullable Thread saveThread;
+	private final SaveThread saver = new SaveThread(this);
 	private static final long STOP_TIMEOUT_MILLIS = 30_000; // how long stopSaving() waits for the saving thread
-	private static final int FINAL_SAVE_ATTEMPTS = 3;        // how often stopSaving() tries to save what is left
 
 	// backup stuff
 	private long backupIntervalNanos; // 0 means backups are off. Set while configuring.
 	private int backupsToKeep = -1;   // -1 keeps every backup. Set while configuring.
-	private @Nullable StorageBackups backups; // created in startSaving. guarded by saveLock.
 
 	/**
 	 * @param registeringAddon the addon that registered this storage's type
@@ -185,176 +173,11 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	final boolean loadRouting(SectionNode node) {
 		name = node.getKey();
-		return loadPrefix(node);
-	}
-
-	/**
-	 * Reads the {@code prefix} option, or translates the old {@code pattern} option if there is no prefix.
-	 * If neither exists, the storage matches every variable name.
-	 * Config files are updated from {@code pattern} to {@code prefix} once, when Skript updates the config,
-	 * so a {@code pattern} is only left here if that update was skipped or the pattern couldn't be translated.
-	 *
-	 * @param node the configuration node
-	 * @return false if the options are invalid; an error is printed in that case
-	 */
-	private boolean loadPrefix(SectionNode node) {
-		String configuredPrefix = node.getValue("prefix");
-		String configuredPattern = node.getValue("pattern");
-
-		List<String> translated = null;
-		if (configuredPattern != null) {
-			translated = patternToPrefixes(configuredPattern);
-			if (translated == null) {
-				Skript.error("The 'pattern' of the database '" + getName() + "' is '" + configuredPattern + "', "
-					+ "which must be replaced with a 'prefix' entry instead. Databases now pick their variables "
-					+ "by the start of their names only, such as 'prefix: kills::' or 'prefix: a_, b_'.");
-				return false;
-			}
-		}
-
-		if (configuredPrefix != null && translated != null
-			&& !Objects.equals(asSet(normalizePrefixes(splitPrefixes(configuredPrefix))), asSet(normalizePrefixes(translated)))) {
-			Skript.error("The database '" + getName() + "' has both a 'prefix' ('" + configuredPrefix + "') "
-				+ "and a 'pattern' ('" + configuredPattern + "') that don't match. Remove the 'pattern'.");
+		StoragePrefixes read = StoragePrefixes.read(node, name);
+		if (read == null)
 			return false;
-		}
-
-		if (configuredPrefix != null) {
-			prefixes = normalizePrefixes(splitPrefixes(configuredPrefix));
-		} else {
-			prefixes = translated == null ? null : normalizePrefixes(translated);
-		}
+		prefixes = read;
 		return true;
-	}
-
-	/**
-	 * Splits a configured {@code prefix} value into its prefixes, which are separated by commas.
-	 *
-	 * @param configured the configured value, such as {@code bank::, tax::}
-	 * @return the prefixes, trimmed, without empty ones
-	 */
-	private static List<String> splitPrefixes(String configured) {
-		List<String> split = new ArrayList<>();
-		for (String part : configured.split(",")) {
-			String trimmed = part.trim();
-			if (!trimmed.isEmpty())
-				split.add(trimmed);
-		}
-		return split;
-	}
-
-	/**
-	 * @param configured prefixes from the config or a translated pattern
-	 * @return the prefixes to match names with, without duplicates, lowercased if variables are case-insensitive
-	 * since their names are lowercased too. Null if every name is accepted: when there are no prefixes, or one of them
-	 * is empty, {@code .*} or {@code .+}.
-	 */
-	private static String @Nullable [] normalizePrefixes(List<String> configured) {
-		Set<String> normalized = new LinkedHashSet<>();
-		for (String prefix : configured) {
-			if (prefix.isEmpty() || prefix.equals(".*") || prefix.equals(".+"))
-				return null; // accepts every name
-			normalized.add(Variables.caseInsensitiveVariables ? prefix.toLowerCase(Locale.ENGLISH) : prefix);
-		}
-		return normalized.isEmpty() ? null : normalized.toArray(new String[0]);
-	}
-
-	private static @Nullable Set<String> asSet(String @Nullable [] prefixes) {
-		return prefixes == null ? null : Set.of(prefixes);
-	}
-
-	/**
-	 * Translates an old regex {@code pattern} into prefixes, if the pattern only matched by fixed starts.
-	 * <ul>
-	 *     <li>{@code .*}, {@code .+} and {@code (?!-).*} matched every name ({@code -} names aren't saved anyway),
-	 *     so they become no prefixes, which accepts every name.</li>
-	 *     <li>A literal followed by {@code .*} or {@code .+} becomes that literal.
-	 *     Backslash escapes like {@code \.} are resolved.</li>
-	 *     <li>A group of literal alternatives followed by {@code .*} or {@code .+}, such as {@code (bank|tax).*},
-	 *     becomes one prefix per alternative.</li>
-	 *     <li>Both may start with {@code (?i)}, in which case the prefixes are lowercased.</li>
-	 *     <li>Anything else, such as {@code (?!x_).*}, {@code db[0-9]::.*} or {@code kills::(a|b).*},
-	 *     can't be translated.</li>
-	 * </ul>
-	 *
-	 * @param pattern the old pattern
-	 * @return the prefixes, empty for every name, or null if the pattern can't be translated
-	 */
-	static @Nullable List<String> patternToPrefixes(String pattern) {
-		String rest = pattern.trim();
-		if (rest.equals(".*") || rest.equals(".+") || rest.equals("(?!-).*") || rest.equals("(?!-).+"))
-			return List.of();
-		boolean ignoreCase = rest.startsWith("(?i)");
-		if (ignoreCase)
-			rest = rest.substring(4);
-		if (!rest.endsWith(".*") && !rest.endsWith(".+"))
-			return null;
-		rest = rest.substring(0, rest.length() - 2);
-
-		List<String> alternatives;
-		if (rest.startsWith("(") && rest.endsWith(")") && !rest.endsWith("\\)")) {
-			String group = rest.substring(rest.startsWith("(?:") ? 3 : 1, rest.length() - 1);
-			alternatives = splitAlternatives(group);
-		} else {
-			alternatives = List.of(rest);
-		}
-
-		List<String> prefixes = new ArrayList<>(alternatives.size());
-		for (String alternative : alternatives) {
-			String literal = regexLiteral(alternative);
-			if (literal == null)
-				return null;
-			if (literal.isEmpty())
-				return List.of(); // an empty alternative matched every name
-			// prefixes can't ignore case, but lowercase ones match the names case-insensitive variables are saved under
-			prefixes.add(ignoreCase ? literal.toLowerCase(Locale.ENGLISH) : literal);
-		}
-		return prefixes;
-	}
-
-	/**
-	 * Splits a group's contents at its unescaped {@code |}s, keeping escapes for {@link #regexLiteral(String)}.
-	 */
-	private static List<String> splitAlternatives(String group) {
-		List<String> alternatives = new ArrayList<>();
-		StringBuilder current = new StringBuilder();
-		for (int i = 0; i < group.length(); i++) {
-			char c = group.charAt(i);
-			if (c == '\\' && i + 1 < group.length()) {
-				current.append(c).append(group.charAt(++i));
-			} else if (c == '|') {
-				alternatives.add(current.toString());
-				current.setLength(0);
-			} else {
-				current.append(c);
-			}
-		}
-		alternatives.add(current.toString());
-		return alternatives;
-	}
-
-	/**
-	 * @param regex part of a pattern
-	 * @return the text it matches, if it only matches that one text, otherwise null
-	 */
-	private static @Nullable String regexLiteral(String regex) {
-		StringBuilder literal = new StringBuilder(regex.length());
-		for (int i = 0; i < regex.length(); i++) {
-			char c = regex.charAt(i);
-			if (c == '\\') {
-				if (++i == regex.length())
-					return null; // a lone backslash at the end
-				char escaped = regex.charAt(i);
-				if (Character.isLetterOrDigit(escaped))
-					return null; // \d, \w, \Q, back references and the like aren't literals
-				literal.append(escaped);
-			} else if ("[](){}|?+*^$.".indexOf(c) >= 0) {
-				return null; // has regex syntax, so it isn't just a literal
-			} else {
-				literal.append(c);
-			}
-		}
-		return literal.toString();
 	}
 
 	/**
@@ -654,13 +477,7 @@ public abstract class VariableStorage implements Closeable {
 	 * @return true if every change queued before the call is now saved, false if a save failed
 	 */
 	public final boolean flush() {
-		saveLock.lock();
-		try {
-			saveCycle();
-			return failedBatch == null;
-		} finally {
-			saveLock.unlock();
-		}
+		return saver.flush();
 	}
 
 	/**
@@ -895,34 +712,16 @@ public abstract class VariableStorage implements Closeable {
 
 	// ---------------------------- SAVING ----------------------------
 
-	//<editor-fold desc="saving thread logic">
-
 	/**
 	 * Starts the saving thread, which calls {@link ChangeQueue#drain()} and {@link #save(Batch)} on its own schedule.
 	 * Called once by the router after {@link #load(LoadListener)} succeeds. Storages must not call this themselves.
 	 * If {@link #load(LoadListener)} fails, this should never be called and the storage is closed.
 	 */
 	void startSaving() {
-		if (saveThread != null)
-			throw new IllegalStateException("Saving thread already started");
 		long millis = saveIntervalMillis();
 		if (millis <= 0)
 			throw new IllegalStateException(getClass().getName() + " returned a save interval of " + millis + " ms");
-		intervalNanos = millis * 1_000_000L;
-		if (backupIntervalNanos > 0 || backupsToKeep == 0) { // keeping none still deletes the old ones
-			saveLock.lock();
-			try {
-				backups = new StorageBackups(getName(), backupFolder(), compressBackups(), backupIntervalNanos,
-					backupsToKeep, System.nanoTime(), Clock.systemDefaultZone(), this::writeBackup, this::reportSaveFailure);
-				backups.start(); // deletes old backups if none are to be kept
-			} finally {
-				saveLock.unlock();
-			}
-		}
-		saving = true;
-		saveThread = new Thread(this::saveLoop, "Skript variable storage " + getName() + " saving thread");
-		saveThread.setDaemon(true);
-		saveThread.start();
+		saver.start(millis * 1_000_000L, backupIntervalNanos, backupsToKeep);
 	}
 
 	/**
@@ -933,7 +732,7 @@ public abstract class VariableStorage implements Closeable {
 	 * a change queued after the final save is lost.
 	 * <p>
 	 * Waits up to {@link #stopTimeoutMillis()} ms for the saving thread to finish its current save.
-	 * Then makes up to {@value #FINAL_SAVE_ATTEMPTS} final save attempts, without backoff,
+	 * Then makes up to {@value SaveThread#FINAL_SAVE_ATTEMPTS} final save attempts, without backoff,
 	 * and reports how many changes are still unsaved if they all fail.
 	 *
 	 * @return false if the saving thread is still inside {@link #save(Batch)} after the timeout, in which case
@@ -943,40 +742,7 @@ public abstract class VariableStorage implements Closeable {
 	boolean stopSaving() {
 		stopReceiving(); // nothing reported from now on should change variables mid-shutdown
 		queue.close(); // nothing is queued after this, so the final save gets everything that will ever be queued
-		Thread thread = saveThread;
-		if (thread == null)
-			return true;
-		saving = false;
-		LockSupport.unpark(thread);
-		long timeout = stopTimeoutMillis();
-		try {
-			thread.join(timeout);
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-		}
-		if (thread.isAlive()) {
-			// stuck inside save() and holding saveLock, so a final save would get stuck too
-			reportSaveFailure(null, "The saving thread of the database '" + getName() + "' did not finish after "
-				+ timeout / 1000 + " seconds; its unsaved changes are lost, and the database is left open");
-			return false;
-		}
-		saveThread = null;
-
-		// save thread is done, so we can save what is left on this thread. This is the last chance to save anything.
-		saveLock.lock();
-		try {
-			for (int attempt = 0; attempt < FINAL_SAVE_ATTEMPTS; attempt++) {
-				saveCycle();
-				if (failedBatch == null)
-					return true;
-			}
-			int unsaved = failedBatch.clears().size() + failedBatch.changes().size() + queue.count();
-			reportSaveFailure(null, "Could not save " + unsaved + " variable changes to the database '" + getName()
-				+ "' before shutting down; they are lost");
-			return true;
-		} finally {
-			saveLock.unlock();
-		}
+		return saver.stop();
 	}
 
 	/**
@@ -985,29 +751,6 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	long stopTimeoutMillis() {
 		return STOP_TIMEOUT_MILLIS;
-	}
-
-	/**
-	 * The save loop, which just keeps calling {@link #saveCycle()} and {@link #backupIfDue()},
-	 * and waiting for the next save time. Exits when {@link #saving} is set to false.
-	 * <p>
-	 * Backups are only made here, not in {@link #saveCycle()}, so that {@link #flush()} and {@link #stopSaving()}
-	 * never make the calling thread wait for a backup.
-	 */
-	private void saveLoop() {
-		while (saving) {
-			long start = System.nanoTime();
-			long next = intervalNanos;
-			try {
-				next = saveCycle();
-				backupIfDue();
-			} catch (Throwable t) { // never let the thread die, or nothing is saved again
-				reportSaveFailure(t, "Unexpected error while saving variables to '" + getName() + "'");
-			}
-			long wait = next - (System.nanoTime() - start);
-			if (wait > 0)
-				LockSupport.parkNanos(this, wait);
-		}
 	}
 
 	/**
@@ -1056,108 +799,12 @@ public abstract class VariableStorage implements Closeable {
 	}
 
 	/**
-	 * Does one cycle of saving: drains pending changes and saves them.
-	 * If a save fails, the batch is kept and retried on the next cycle.
-	 * <p>
-	 * Holds {@link #saveLock} while saving, so that only one save is in progress at a time.
-	 * Also called by {@link #flush()} to save pending changes immediately
-	 * and {@link #stopSaving()} to save pending changes before stopping the saving thread.
-	 *
-	 * @return how long until the next save cycle, in nanoseconds
-	 */
-	private long saveCycle() {
-		saveLock.lock();
-		try {
-			if (failedBatch != null) {
-				if (!trySave(failedBatch))
-					return backoffNanos();            // still failing: don't drain, keep at most one held batch
-				failedBatch = null;
-				batchSaved();
-			}
-			// drain and save the next batch. If it fails, keep it for the next cycle.
-			failedBatch = queue.drain();
-			if (!failedBatch.isEmpty()) {
-				if (!trySave(failedBatch))
-					return backoffNanos();
-				batchSaved();
-			}
-			failedBatch = null;
-			// everything queued before this cycle's drain is saved, including any variables moved here at startup
-			if (migrationUnsaved)
-				migrationUnsaved = false;
-			saveCycleEnded();
-			return intervalNanos;
-		} finally {
-			saveLock.unlock();
-		}
-	}
-
-	/**
 	 * Called at the end of each save cycle in which nothing was left unsaved: every change drained so far has been saved,
 	 * and the next is drained after this returns. Called whether or not there was anything to save, about every
 	 * {@link #saveIntervalMillis()} ms on the saving thread, and by {@link #flush()} on its caller's. The next cycle waits
 	 * for it, so the longer it takes, the later changes are saved. Not called while a failed batch waits for a retry.
 	 */
 	protected void saveCycleEnded() {}
-
-	/**
-	 * Notes that a batch was saved, so the next backup has something new in it. The caller must hold {@link #saveLock}.
-	 */
-	private void batchSaved() {
-		if (backups != null)
-			backups.changed();
-	}
-
-	/**
-	 * Tries to save a batch, catching anything it throws and logging it. If it fails, the batch should be kept for the next cycle.
-	 * Errors are caught too, so they back off like any other failure and can't escape {@link #stopSaving()}.
-	 *
-	 * @param batch the batch to save
-	 * @return true if the save succeeded, false if it failed
-	 */
-	private boolean trySave(Batch batch) {
-		try {
-			save(batch);
-		} catch (Throwable e) {
-			failures++;
-			if (failures == 1 || failures % 10 == 0)
-				reportSaveFailure(e, "Could not save " + batch.changes().size() + " variable changes to '" + getName()
-					+ "' (attempt " + failures + "); retrying");
-			return false;
-		}
-		if (failures > 0) {
-			reportSaveRecovered(failures);
-			failures = 0;
-		}
-		return true;
-	}
-
-	/**
-	 * @return The backoff time for the next save cycle, in nanoseconds, based on the number of failures in a row.
-	 * The backoff time is capped at 60 seconds, and doubles for each failure up to 6 failures in a row.
-	 * This is used to avoid overwhelming the storage with save attempts when it is failing.
-	 */
-	private long backoffNanos() {
-		return TimeUnit.SECONDS.toNanos(Math.min(60, 1 << Math.min(failures - 1, 6)));
-	}
-
-	//</editor-fold>
-
-	//<editor-fold desc="backups">
-	/**
-	 * Writes a backup if one is due, unless a batch is failing to save, since the stored data is then behind.
-	 * Called by the save loop only. Holds {@link #saveLock}, so nothing is saved while the backup is written.
-	 * Never throws.
-	 */
-	private void backupIfDue() {
-		saveLock.lock();
-		try {
-			if (backups != null && backups.isOn() && failedBatch == null)
-				backups.backupIfDue(System.nanoTime());
-		} finally {
-			saveLock.unlock();
-		}
-	}
 
 	/**
 	 * @return the folder this storage's backups go in, {@code plugins/Skript/backups/variables/<name>/}.
@@ -1175,7 +822,27 @@ public abstract class VariableStorage implements Closeable {
 	boolean compressBackups() {
 		return SkriptConfig.compressBackups.value();
 	}
-	//</editor-fold>
+
+	/**
+	 * @return how many times the saving thread has drained the queue
+	 * @see SaveThread#drainCount()
+	 */
+	long drainCount() {
+		return saver.drainCount();
+	}
+
+	/**
+	 * @return the last drain that has been saved, along with every drain before it
+	 * @see SaveThread#savedThrough()
+	 */
+	long savedThrough() {
+		return saver.savedThrough();
+	}
+
+	void cycleSaved() {
+		if (migrationUnsaved)
+			migrationUnsaved = false;
+	}
 
 	// --------------------- ON-DEMAND LOADING -----------------------
 
@@ -1200,13 +867,13 @@ public abstract class VariableStorage implements Closeable {
 	}
 
 	private static final long LOAD_TIMEOUT_MILLIS = 10_000;
-	private volatile @Nullable OnDemandLoader loader;
+	private volatile @Nullable LoadThread loader;
 
 	@SuppressWarnings("DataFlowIssue")
 	void startLoading() {
 		if (!loadsOnDemand())
 			return;
-		loader = new OnDemandLoader(getName(), request -> {
+		loader = new LoadThread(getName(), request -> {
 			List<SerializedVariable> values = new ArrayList<>();
 			long version = load(request, (name, value) -> values.add(new SerializedVariable(name, value)));
 			return new LoadResult(values, version);
@@ -1214,14 +881,24 @@ public abstract class VariableStorage implements Closeable {
 		loader.start();
 	}
 
+	/**
+	 * Queues a load on this storage's load thread.
+	 *
+	 * @param request what to read
+	 * @param force   whether to read it before every load already queued
+	 * @return completes with what was read, off the main thread: on the load thread, or the JDK's timer thread for a
+	 * timeout. Fails if the read throws, if it isn't done 10 seconds from now, if loading stops before it runs,
+	 * or straight away if this storage doesn't load on demand or loading hasn't started.
+	 * @see LoadThread#submit(LoadRequest, boolean)
+	 */
 	CompletableFuture<LoadResult> submit(LoadRequest request, boolean force) {
-		OnDemandLoader loader = this.loader;
+		LoadThread loader = this.loader;
 		return loader != null ? loader.submit(request, force)
 			: CompletableFuture.failedFuture(new IllegalStateException("The database '" + getName() + "' doesn't load on demand"));
 	}
 
 	boolean stopLoading() {
-		OnDemandLoader loader = this.loader;
+		LoadThread loader = this.loader;
 		return loader == null || loader.stop(stopTimeoutMillis());
 	}
 
@@ -1292,14 +969,7 @@ public abstract class VariableStorage implements Closeable {
 	 * @return whether the name starts with one of this storage's prefixes; always true if it accepts every name
 	 */
 	public final boolean accept(String name) {
-		String[] prefixes = this.prefixes;
-		if (prefixes == null)
-			return true;
-		for (String prefix : prefixes) {
-			if (name.startsWith(prefix))
-				return true;
-		}
-		return false;
+		return prefixes.accept(name);
 	}
 
 	/**
@@ -1310,14 +980,7 @@ public abstract class VariableStorage implements Closeable {
 	 * @return whether one of this storage's prefixes starts with this name; always true if it accepts every name
 	 */
 	final boolean couldAccept(String name) {
-		String[] prefixes = this.prefixes;
-		if (prefixes == null)
-			return true;
-		for (String prefix : prefixes) {
-			if (name.startsWith(prefix) || prefix.startsWith(name))
-				return true;
-		}
-		return false;
+		return prefixes.couldAccept(name);
 	}
 
 	/**
@@ -1326,7 +989,7 @@ public abstract class VariableStorage implements Closeable {
 	 * @see #accept(String)
 	 */
 	public final @Nullable @Unmodifiable List<String> getPrefixes() {
-		return prefixes == null ? null : List.of(prefixes);
+		return prefixes.list();
 	}
 
 }

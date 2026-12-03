@@ -140,8 +140,9 @@ class RecordingStorage extends VariableStorage {
 	volatile long requestVersion = UNKNOWN_VERSION;
 
 	/**
-	 * If set, {@link #load(LoadRequest, LoadListener)} counts down {@link #requestStarted} after recording the request,
-	 * then waits until this is counted down before reading, standing in for a slow read.
+	 * If set, {@link #load(LoadRequest, LoadListener)} counts down {@link #requestStarted} after recording the request
+	 * and taking its snapshot of the stored data, then waits until this is counted down before passing it on,
+	 * standing in for a slow read.
 	 */
 	volatile @Nullable CountDownLatch blockRequests;
 
@@ -247,7 +248,7 @@ class RecordingStorage extends VariableStorage {
 	 */
 	static void awaitSavingIdle(VariableStorageManager manager) {
 		for (VariableStorage storage : manager.storages()) {
-			if (storage instanceof RecordingStorage recording && !storage.loadFailed)
+			if (storage instanceof RecordingStorage recording && !storage.disabled)
 				recording.awaitSavingIdle();
 		}
 	}
@@ -267,7 +268,7 @@ class RecordingStorage extends VariableStorage {
 	 * @return this storage
 	 */
 	RecordingStorage setPrefixesForTest(String @Nullable ... prefixes) {
-		setField("prefixes", prefixes == null ? null : prefixes.clone());
+		setField("prefixes", prefixes == null ? StoragePrefixes.ALL : new StoragePrefixes(prefixes.clone()));
 		return this;
 	}
 
@@ -323,6 +324,10 @@ class RecordingStorage extends VariableStorage {
 	@Override
 	protected long load(LoadRequest request, LoadListener listener) throws IOException {
 		requests.add(request);
+		Map<String, SerializedVariable.Value> stored;
+		synchronized (saved) {
+			stored = new TreeMap<>(saved);
+		}
 		CountDownLatch block = blockRequests;
 		if (block != null) {
 			requestStarted.countDown();
@@ -335,10 +340,6 @@ class RecordingStorage extends VariableStorage {
 		}
 		if (failRequests != null)
 			throw failRequests;
-		Map<String, SerializedVariable.Value> stored;
-		synchronized (saved) {
-			stored = new TreeMap<>(saved);
-		}
 		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet()) {
 			if (request.covers(entry.getKey()))
 				listener.loaded(entry.getKey(), entry.getValue());

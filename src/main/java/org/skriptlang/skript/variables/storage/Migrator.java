@@ -146,7 +146,7 @@ final class Migrator {
 		for (Map.Entry<String, MisplacedVariable> entry : misplaced.entrySet()) {
 			String name = entry.getKey();
 			MisplacedVariable variable = entry.getValue();
-			if (variable.owner.loadFailed) {
+			if (variable.owner.disabled) {
 				ownerFailed++; // left where it is, since the owner can't save it
 			} else if (unresolved.contains(name)) {
 				notRead++; // left where it is, since its value or its owner couldn't be read
@@ -248,7 +248,7 @@ final class Migrator {
 		misplacedByStorage(variable -> variable.keeper != null && variable.value == null ? variable.keeper : null)
 			.forEach((keeper, names) -> {
 				// ignore closed storages + attempt to read the variables
-				if (keeper.loadFailed || !read(keeper, names, (name, value) -> misplaced.get(name).value = value)) {
+				if (keeper.disabled || !read(keeper, names, (name, value) -> misplaced.get(name).value = value)) {
 					unresolved.addAll(names);
 					return;
 				}
@@ -284,7 +284,7 @@ final class Migrator {
 	private Map<VariableStorage, List<String>> misplacedByStorage(Function<MisplacedVariable, @Nullable VariableStorage> storage) {
 		Map<VariableStorage, List<String>> grouped = new LinkedHashMap<>();
 		misplaced.forEach((name, variable) -> {
-			if (variable.owner.loadFailed || unresolved.contains(name))
+			if (variable.owner.disabled || unresolved.contains(name))
 				return;
 			VariableStorage ask = storage.apply(variable);
 			if (ask != null)
@@ -350,10 +350,10 @@ final class Migrator {
 		 * @param name the variable's name
 		 */
 		void deleteCopies(String name) {
-			if (keeper != null && !keeper.loadFailed)
+			if (keeper != null && !keeper.disabled)
 				keeper.queue().write(name, null, NO_MAP_WRITE);
 			for (VariableStorage other : others) {
-				if (!other.loadFailed)
+				if (!other.disabled)
 					other.queue().write(name, null, NO_MAP_WRITE);
 			}
 		}

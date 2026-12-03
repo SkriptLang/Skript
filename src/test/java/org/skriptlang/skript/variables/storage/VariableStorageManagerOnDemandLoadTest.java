@@ -6,8 +6,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.skriptlang.skript.variables.VariableMap;
-import org.skriptlang.skript.variables.storage.LoadedVariables.State;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Ticket;
+import org.skriptlang.skript.variables.storage.LoadTickets.State;
+import org.skriptlang.skript.variables.storage.LoadTickets.Ticket;
 
 import java.io.IOException;
 import java.util.List;
@@ -119,7 +119,7 @@ public class VariableStorageManagerOnDemandLoadTest {
 	}
 
 	private Ticket listTicket(String prefix) {
-		return manager.getLoadedVariables().getListTicket(prefix);
+		return manager.getLoadTickets().getListTicket(prefix);
 	}
 
 	// ---- loading ----
@@ -142,8 +142,8 @@ public class VariableStorageManagerOnDemandLoadTest {
 		assertEquals(1, storage.requests.size());
 		assertEquals(List.of("a::"), storage.requests.get(0).prefixes());
 
-		manager.refreshTick(System.nanoTime(), System.nanoTime() + A_DAY);
-		manager.refreshTick(System.nanoTime() + A_DAY, System.nanoTime() + A_DAY);
+		manager.tickEnd(System.nanoTime(), System.nanoTime() + A_DAY);
+		manager.tickEnd(System.nanoTime() + A_DAY, System.nanoTime() + A_DAY);
 		assertTrue("loaded values are already saved", storage.queue().drain().isEmpty());
 	}
 
@@ -233,7 +233,7 @@ public class VariableStorageManagerOnDemandLoadTest {
 
 		release("a::*", "b");
 		assertEquals(State.UNLOADING, listTicket("a::").state);
-		assertEquals(State.UNLOADING, manager.getLoadedVariables().getNameTicket("b").state);
+		assertEquals(State.UNLOADING, manager.getLoadTickets().getNameTicket("b").state);
 	}
 
 	// ---- failures ----
