@@ -66,13 +66,23 @@ public class LoadedVariablesTest {
 	}
 
 	@Test
-	public void holdingAnUnloadingTicketWaitsAndReloadsIt() {
+	public void holdingAnUnloadingTicketCancelsTheUnload() {
 		Ticket ticket = loadList("a::");
 		assertEquals(Next.UNLOAD, loaded.release(ticket));
-		assertEquals(Next.WAIT, loaded.holdList("a::"));
-		assertEquals(Next.LOAD, loaded.markUnloaded(ticket));
-		assertEquals(State.LOADING, ticket.state);
+		assertEquals(Next.NOTHING, loaded.holdList("a::"));
+		assertEquals(State.LOADED, ticket.state);
 		assertEquals(1, ticket.count);
+		assertThrows(IllegalStateException.class, () -> loaded.markUnloaded(ticket));
+	}
+
+	@Test
+	public void aLoadingTicketHasAFutureToWaitOn() {
+		loaded.holdList("a::");
+		Ticket ticket = list("a::");
+		assertFalse(ticket.whenLoaded.isDone());
+		loadList("b::");
+		assertEquals(Next.NOTHING, loaded.holdList("b::c::"));
+		assertTrue("nothing to wait for", list("b::c::").whenLoaded.isDone());
 	}
 
 	@Test
@@ -123,11 +133,11 @@ public class LoadedVariablesTest {
 	}
 
 	@Test
-	public void releasingDuringAnUnloadDoesntReload() {
+	public void releasingAfterACancelledUnloadUnloadsAgain() {
 		Ticket ticket = loadList("a::");
 		loaded.release(ticket);
 		loaded.holdList("a::");
-		assertEquals(Next.NOTHING, loaded.release(ticket));
+		assertEquals(Next.UNLOAD, loaded.release(ticket));
 		assertEquals(Next.NOTHING, loaded.markUnloaded(ticket));
 		assertNull("the ticket is gone", loaded.getListTicket("a::"));
 	}
@@ -152,11 +162,11 @@ public class LoadedVariablesTest {
 	}
 
 	@Test
-	public void forceReleaseDuringAnUnloadCancelsTheReload() {
+	public void forceReleaseAfterACancelledUnloadUnloadsAgain() {
 		Ticket ticket = loadList("a::");
 		loaded.release(ticket);
 		loaded.holdList("a::");
-		assertEquals(Next.NOTHING, loaded.forceRelease(ticket));
+		assertEquals(Next.UNLOAD, loaded.forceRelease(ticket));
 		assertEquals(Next.NOTHING, loaded.markUnloaded(ticket));
 		assertNull(loaded.getListTicket("a::"));
 	}
@@ -171,6 +181,21 @@ public class LoadedVariablesTest {
 		assertNull(loaded.getListTicket("a::"));
 		assertEquals("a later hold starts over", Next.LOAD, loaded.holdList("a::"));
 		assertEquals(1, list("a::").count);
+	}
+
+	@Test
+	public void releasingAFailedTicketDoesNothing() {
+		loaded.holdList("a::");
+		Ticket failed = list("a::");
+		loaded.markLoadFailed(failed);
+		assertEquals(0, failed.count);
+		assertEquals(State.UNLOADED, failed.state);
+		assertEquals(Next.NOTHING, loaded.release(failed));
+		assertEquals(Next.NOTHING, loaded.forceRelease(failed));
+
+		Ticket current = loadList("a::");
+		loaded.removeTicket(failed);
+		assertSame("a stale ticket doesn't remove its replacement", current, loaded.getListTicket("a::"));
 	}
 
 	@Test
@@ -221,6 +246,16 @@ public class LoadedVariablesTest {
 	public void aTicketAroundALoadedOneStillLoads() {
 		loadList("player::abc::stats::");
 		assertEquals("the outer list has names the inner doesn't", Next.LOAD, loaded.holdList("player::abc::"));
+	}
+
+	@Test
+	public void aTicketInsideAnUnloadingOneIsLoadedAtOnce() {
+		Ticket outer = loadList("player::abc::");
+		loaded.release(outer);
+		assertEquals(Next.NOTHING, loaded.holdList("player::abc::stats::"));
+		assertEquals(State.LOADED, list("player::abc::stats::").state);
+		assertEquals(Next.NOTHING, loaded.holdName("player::abc::coins"));
+		assertEquals(State.UNLOADING, outer.state);
 	}
 
 	@Test
@@ -299,6 +334,54 @@ public class LoadedVariablesTest {
 		assertTrue(loaded.isLoaded("b::1"));
 		assertTrue(loaded.isLoaded("c::d::1"));
 		assertFalse(loaded.isLoaded("c::1"));
+	}
+
+	@Test
+	public void unloadingTicketsStillHaveTheirValuesInMemory() {
+		loaded.holdList("a::");
+		Ticket ticket = list("a::");
+		assertFalse("still loading", loaded.hasInMemory("a::1", null));
+		loaded.markLoaded(ticket);
+		assertTrue(loaded.hasInMemory("a::1", null));
+		loaded.release(ticket);
+		assertTrue("unloading", loaded.hasInMemory("a::1", null));
+		assertFalse(loaded.hasInMemory("a::1", ticket));
+		assertFalse(loaded.hasInMemory("a", null));
+		loaded.markUnloaded(ticket);
+		assertFalse(loaded.hasInMemory("a::1", null));
+	}
+
+	@Test
+	public void aNameTicketIsInMemoryOnlyForItself() {
+		loaded.holdName("money");
+		Ticket ticket = name("money");
+		loaded.markLoaded(ticket);
+		assertTrue(loaded.hasInMemory("money", null));
+		assertFalse(loaded.hasInMemory("money", ticket));
+		assertFalse(loaded.hasInMemory("money::1", null));
+	}
+
+	@Test
+	public void loadingOverlapsAreFoundAboveAndBelow() {
+		Ticket middle = loadList("a::b::");
+		assertFalse(loaded.hasLoadingOverlap(middle));
+
+		loaded.holdList("a::");
+		assertTrue("a loading list around it", loaded.hasLoadingOverlap(middle));
+		loaded.markLoaded(list("a::"));
+		assertFalse(loaded.hasLoadingOverlap(middle));
+
+		loaded.holdList("x::");
+		loaded.holdList("x::y::");
+		assertTrue("a loading list inside it", loaded.hasLoadingOverlap(list("x::")));
+		loaded.holdName("p::q");
+		Ticket p = loadList("p::");
+		assertTrue("a loading name inside it", loaded.hasLoadingOverlap(p));
+
+		assertFalse("siblings don't overlap", loaded.hasLoadingOverlap(loadList("ab::")));
+		loaded.holdList("m::");
+		loaded.holdName("m::n");
+		assertTrue("a loading list around a name", loaded.hasLoadingOverlap(name("m::n")));
 	}
 
 	@Test
