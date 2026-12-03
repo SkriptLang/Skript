@@ -172,6 +172,9 @@ final class Migrator {
 				// still queued for the owner, which keeps retrying. the copies stay until a later start
 				// finds the owner has the variable
 				notMoved += names.size();
+				// its database doesn't have them yet, so loading from it would miss them until they're saved
+				if (owner.loadsOnDemand())
+					owner.markMigrationUnsaved();
 			}
 		}
 		misplaced.clear();

@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.addon.SkriptAddon;
+import org.skriptlang.skript.variables.storage.OnDemandLoader.LoadResult;
 
 import java.io.Closeable;
 import java.io.File;
@@ -24,13 +25,8 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -99,6 +95,7 @@ public abstract class VariableStorage implements Closeable {
 	private boolean ownsFile = false;
 	private boolean onDemand; // whether to load variable on demand instead of all at startup
 	boolean loadFailed;
+	private volatile boolean migrationUnsaved;
 
 	// the changes waiting to be saved
 	private final ChangeQueue queue = new ChangeQueue();
@@ -583,6 +580,7 @@ public abstract class VariableStorage implements Closeable {
 	 * Reads the stored variables the request covers, and passes each to the listener's loaded method.
 	 * Names that aren't stored are skipped without a message. Only called for storages that
 	 * support on-demand loading, and never at the same time as load(LoadListener) or another call to this.
+	 * May be called wile save runs on the save thread, and also called during startup during migration.
 	 *
 	 * @return the storage's version counter as of the read, or UNKNOWN_VERSION if it has none
 	 */
@@ -629,26 +627,6 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	protected boolean supportsBackups() {
 		return false;
-	}
-
-	/**
-	 * Whether this storage supports random access and partial loading, which {@code loading: on demand} needs.
-	 * If false, {@code loading: on demand} is ignored with a warning, and every variable is loaded at startup.
-	 * Called once, while configuring, before {@link #configure(SectionNode)}.
-	 *
-	 * @return true if this storage can load its variables on demand
-	 */
-	protected boolean supportsOnDemandLoading() {
-		return false;
-	}
-
-	/**
-	 * Whether this storage loads its variables on demand instead of all at startup.
-	 *
-	 * @return true for storages that have {@code loading} set to {@code on demand} and return true for {@link #supportsOnDemandLoading()}
-	 */
-	protected final boolean loadsOnDemand() {
-		return onDemand;
 	}
 
 	/**
@@ -1104,6 +1082,9 @@ public abstract class VariableStorage implements Closeable {
 				batchSaved();
 			}
 			failedBatch = null;
+			// everything queued before this cycle's drain is saved, including any variables moved here at startup
+			if (migrationUnsaved)
+				migrationUnsaved = false;
 			saveCycleEnded();
 			return intervalNanos;
 		} finally {
@@ -1196,7 +1177,72 @@ public abstract class VariableStorage implements Closeable {
 	}
 	//</editor-fold>
 
+	// --------------------- ON-DEMAND LOADING -----------------------
+
+	/**
+	 * Whether this storage supports random access and partial loading, which {@code loading: on demand} needs.
+	 * If false, {@code loading: on demand} is ignored with a warning, and every variable is loaded at startup.
+	 * Called once, while configuring, before {@link #configure(SectionNode)}.
+	 *
+	 * @return true if this storage can load its variables on demand
+	 */
+	protected boolean supportsOnDemandLoading() {
+		return false;
+	}
+
+	/**
+	 * Whether this storage loads its variables on demand instead of all at startup.
+	 *
+	 * @return true for storages that have {@code loading} set to {@code on demand} and return true for {@link #supportsOnDemandLoading()}
+	 */
+	protected final boolean loadsOnDemand() {
+		return onDemand;
+	}
+
+	private static final long LOAD_TIMEOUT_MILLIS = 10_000;
+	private volatile @Nullable OnDemandLoader loader;
+
+	@SuppressWarnings("DataFlowIssue")
+	void startLoading() {
+		if (!loadsOnDemand())
+			return;
+		loader = new OnDemandLoader(getName(), request -> {
+			List<SerializedVariable> values = new ArrayList<>();
+			long version = load(request, (name, value) -> values.add(new SerializedVariable(name, value)));
+			return new LoadResult(values, version);
+		}, LOAD_TIMEOUT_MILLIS);
+		loader.start();
+	}
+
+	CompletableFuture<LoadResult> submit(LoadRequest request, boolean force) {
+		OnDemandLoader loader = this.loader;
+		return loader != null ? loader.submit(request, force)
+			: CompletableFuture.failedFuture(new IllegalStateException("The database '" + getName() + "' doesn't load on demand"));
+	}
+
+	boolean stopLoading() {
+		OnDemandLoader loader = this.loader;
+		return loader == null || loader.stop(stopTimeoutMillis());
+	}
+
 	// ---------------------------- MISC ----------------------------
+
+	/**
+	 * Records that variables moved to this storage at startup couldn't be saved and therefore are still queued.
+	 */
+	void markMigrationUnsaved() {
+		migrationUnsaved = true;
+	}
+
+	/**
+	 * Whether variables moved to this storage at startup still haven't been saved.
+	 * If true, on demand storages will refuse loads since their state is not reliable.
+	 *
+	 * @return whether moved variables are still waiting to be saved
+	 */
+	boolean hasUnsavedMigration() {
+		return migrationUnsaved;
+	}
 
 	/**
 	 * @return Whether this storage requires a file for it to work.

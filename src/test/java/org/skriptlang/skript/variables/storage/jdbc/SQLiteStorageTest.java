@@ -1110,4 +1110,78 @@ public class SQLiteStorageTest {
 		assertEquals("2", row("b").text());
 	}
 
+	// ---- the connection for loads on demand ----
+
+	@Test
+	public void aStartupStorageNeverOpensALoadConnection() {
+		JdbcStorage storage = loadedStorage();
+		assertNotNull(JdbcConnections.mainConnection(storage));
+		assertNull(JdbcConnections.loadConnection(storage));
+	}
+
+	@Test
+	public void loadsUseTheirOwnConnectionOpenedOnFirstUse() throws Exception {
+		createTables();
+		insert("a", "one");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+		assertNull("not opened until the first load", JdbcConnections.loadConnection(storage));
+
+		assertEquals(Map.of("a", "one"), read(storage, LoadRequest.names(List.of("a"))));
+		Connection loads = JdbcConnections.loadConnection(storage);
+		assertNotNull(loads);
+		assertNotSame(JdbcConnections.mainConnection(storage), loads);
+
+		read(storage, LoadRequest.names(List.of("a")));
+		assertSame("kept open for the next load", loads, JdbcConnections.loadConnection(storage));
+	}
+
+	@Test
+	public void aLoadDoesntWaitBehindASave() throws Exception {
+		createTables();
+		insert("a", "one");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+		List<Map<String, String>> read = new ArrayList<>();
+		long took = JdbcConnections.whileMainLockIsHeld(storage,
+			() -> read.add(read(storage, LoadRequest.names(List.of("a")))));
+		assertEquals(List.of(Map.of("a", "one")), read);
+		assertTrue("the load waited for the main connection's lock: " + took + " ms", took < 5_000);
+	}
+
+	@Test
+	public void aFailedLoadDropsItsConnectionAndTheNextOneReconnects() throws Exception {
+		createTables();
+		insert("a", "one");
+		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
+		read(storage, LoadRequest.names(List.of("a")));
+		Connection before = JdbcConnections.loadConnection(storage);
+
+		sql("ALTER TABLE " + TABLE + "_meta RENAME TO hidden_meta");
+		assertThrows(IOException.class, () -> read(storage, LoadRequest.names(List.of("a"))));
+		assertNull("dropped after the failure", JdbcConnections.loadConnection(storage));
+		assertTrue(before.isClosed());
+
+		sql("ALTER TABLE hidden_meta RENAME TO " + TABLE + "_meta");
+		assertEquals(Map.of("a", "one"), read(storage, LoadRequest.names(List.of("a"))));
+		assertNotNull(JdbcConnections.loadConnection(storage));
+	}
+
+	@Test
+	public void closingClosesBothConnections() throws Exception {
+		createTables();
+		insert("a", "one");
+		VariableStorageManager manager = loadOnDemand(VariableMap.concurrent());
+		JdbcStorage storage = storage(manager);
+		read(storage, LoadRequest.names(List.of("a")));
+		Connection main = JdbcConnections.mainConnection(storage), loads = JdbcConnections.loadConnection(storage);
+		assertNotNull(main);
+		assertNotNull(loads);
+
+		close(manager);
+		managers.remove(manager);
+		assertTrue(main.isClosed());
+		assertTrue(loads.isClosed());
+		assertNull(JdbcConnections.mainConnection(storage));
+		assertNull(JdbcConnections.loadConnection(storage));
+	}
+
 }

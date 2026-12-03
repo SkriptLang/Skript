@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 import static org.junit.Assert.*;
@@ -706,6 +707,64 @@ public class MySQLStorageTest {
 		loadExpecting(VariableMap.concurrent(), true, database("default", "type: mariadb"));
 
 		assertEquals(0L, count("1 = 1"));
+	}
+
+	// ---- the connection for loads on demand ----
+
+	@Test
+	public void loadsUseTheirOwnConnectionAndDontWaitBehindASave() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+		assertNull("not opened until the first load", JdbcConnections.loadConnection(storage));
+
+		List<Map<String, String>> read = new ArrayList<>();
+		long took = JdbcConnections.whileMainLockIsHeld(storage,
+			() -> read.add(read(storage, LoadRequest.names(List.of("a")))));
+		assertEquals(List.of(Map.of("a", "one")), read);
+		assertTrue("the load waited for the main connection's lock: " + took + " ms", took < 5_000);
+		assertNotNull(JdbcConnections.loadConnection(storage));
+		assertNotSame(JdbcConnections.mainConnection(storage), JdbcConnections.loadConnection(storage));
+	}
+
+	@Test
+	public void aStuckLoadGivesUpAfterItsQueryTimeoutAndReconnects() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+		read(storage, LoadRequest.names(List.of("a")));
+
+		// another session's write lock on the counter table blocks the load's first read until the query timeout
+		long start = System.nanoTime();
+		try (Connection locker = open(); Statement statement = locker.createStatement()) {
+			statement.execute("LOCK TABLES " + TABLE + "_meta WRITE");
+			assertThrows(IOException.class, () -> read(storage, LoadRequest.names(List.of("a"))));
+			statement.execute("UNLOCK TABLES");
+		}
+		long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+		assertTrue("gave up after " + took + " ms", took >= 9_000 && took < 30_000);
+		assertNull("dropped after the failure", JdbcConnections.loadConnection(storage));
+
+		assertEquals(Map.of("a", "one"), read(storage, LoadRequest.names(List.of("a"))));
+	}
+
+	@Test
+	public void closingClosesBothConnections() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		VariableStorageManager manager = loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand"));
+		JdbcStorage storage = storage(manager);
+		read(storage, LoadRequest.names(List.of("a")));
+		Connection main = JdbcConnections.mainConnection(storage), loads = JdbcConnections.loadConnection(storage);
+		assertNotNull(main);
+		assertNotNull(loads);
+
+		closeAll();
+		assertTrue(main.isClosed());
+		assertTrue(loads.isClosed());
 	}
 
 }

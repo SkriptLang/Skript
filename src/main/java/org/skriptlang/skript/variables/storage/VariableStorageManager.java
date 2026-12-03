@@ -686,18 +686,28 @@ public final class VariableStorageManager {
 		// move variables to the storages that own them, before saving starts
 		migrator.resolve();
 
-		// start saving threads for each successful storage
+		// start saving and loading threads for each successful storage
 		for (VariableStorage storage : configured) {
 			if (storage.loadFailed)
 				continue;
 			try {
-				storage.startSaving();
+				storage.startLoading();
 			} catch (RuntimeException e) {
 				//noinspection ThrowableNotThrown
-				Skript.exception(e, "Failed to start saving the database '" + storage.getName() + "'."
-					+ " Its variables won't be saved until the server restarts.");
+				Skript.exception(e, "Failed to start loading from the on-demand database '" + storage.getName() + "'.");
 				failed(storage);
 				successful = false;
+			}
+			if (!storage.loadFailed) {
+				try {
+					storage.startSaving();
+				} catch (RuntimeException e) {
+					//noinspection ThrowableNotThrown
+					Skript.exception(e, "Failed to start saving the database '" + storage.getName() + "'."
+						+ " Its variables won't be saved until the server restarts.");
+					failed(storage);
+					successful = false;
+				}
 			}
 		}
 
@@ -734,6 +744,7 @@ public final class VariableStorageManager {
 	private static void failed(VariableStorage storage) {
 		storage.loadFailed = true;
 		storage.stopReceiving();
+		storage.stopLoading();
 		closeQuietly(storage);
 	}
 
@@ -870,8 +881,15 @@ public final class VariableStorageManager {
 				continue; // already closed when it failed
 			boolean stopped = true;
 			try {
+				// stop any more loads if this is on-demand
+				stopped &= storage.stopLoading();
+			} catch (Throwable e) {
+				//noinspection ThrowableNotThrown
+				Skript.exception(e, "Failed to stop the loads from the database '" + storage.getName() + "' while shutting down");
+			}
+			try {
 				// closes its queue first, so nothing racing this can be queued after the final save
-				stopped = storage.stopSaving();
+				stopped &= storage.stopSaving();
 			} catch (Throwable e) {
 				//noinspection ThrowableNotThrown
 				Skript.exception(e, "Failed to save the database '" + storage.getName() + "' while shutting down");
