@@ -138,6 +138,39 @@ public class VariableStorageManagerMigrationTest {
 	}
 
 	@Test
+	public void anOnDemandOwnerThatCantSaveMovedVariablesRefusesLoadsUntilItDoes() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = storage("default");
+		kills.failSaves.set(Integer.MAX_VALUE); // until the test lets the retry through, as the saving thread retries too
+		all.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(kills, all));
+		assertTrue("its database doesn't have the moved variable yet", kills.hasUnsavedMigration());
+		kills.failSaves.set(0);
+		assertTrue(kills.flush()); // the retry saves it
+		assertFalse(kills.hasUnsavedMigration());
+		assertEquals(Map.of("kills::steve", "3"), stored(kills));
+	}
+
+	@Test
+	public void aStartupOwnerThatCantSaveMovedVariablesIsntGated() {
+		RecordingStorage kills = storage("kills", "kills::"), all = storage("default");
+		kills.failSaves.set(Integer.MAX_VALUE);
+		all.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(kills, all));
+		assertFalse("its variables are in memory, so nothing is read later", kills.hasUnsavedMigration());
+	}
+
+	@Test
+	public void movesThatSaveDontGate() {
+		RecordingStorage kills = onDemand("kills", "kills::"), all = storage("default");
+		all.saved.put("kills::steve", value("3"));
+
+		assertTrue(loadStorages(kills, all));
+		assertFalse(kills.hasUnsavedMigration());
+	}
+
+	@Test
 	public void ifTheOwnerFailedToLoadTheCopyStaysWhereItIs() {
 		RecordingStorage kills = storage("kills", "kills::"), all = storage("default");
 		kills.failLoad = new IOException("unreachable");
