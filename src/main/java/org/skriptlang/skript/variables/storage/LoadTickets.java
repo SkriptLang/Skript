@@ -106,7 +106,7 @@ final class LoadTickets {
 	 *     <li>{@code LOADED}: {@link Next#NOTHING}.</li>
 	 *     <li>{@code UNLOADING}: its values are still in memory, so the unload is cancelled and the ticket goes back
 	 *     to {@code LOADED}. {@link Next#NOTHING}; the unload job drops itself once it sees the state change.</li>
-	 *     <li>{@code UNLOADED}, a new ticket: if another ticket already has its values in memory
+	 *     <li>{@code UNLOADED}, a new ticket or one whose load failed: if another ticket already has its values in memory
 	 *     (see {@link #hasInMemory}), it starts {@code LOADED}, and {@link Next#NOTHING}. Otherwise it becomes
 	 *     {@code LOADING} with a new {@link Ticket#whenLoaded} future, and {@link Next#LOAD}: the caller must
 	 *     start the load.</li>
@@ -143,12 +143,12 @@ final class LoadTickets {
 	 * While the ticket is {@code LOADING}, only the count drops, and {@link #markLoaded(Ticket)} starts the unload
 	 * if no holds are left once it's loaded.
 	 * <p>
+	 * A ticket whose load failed is {@code UNLOADED}, and is removed once its last hold is released.
+	 * <p>
 	 * A null ticket, or one with no holds, is ignored, so a release that has nothing to release does no harm.
 	 *
 	 * @param ticket the ticket to release, or null if the name has none
 	 * @return {@link Next#UNLOAD} if the caller must start an unload, otherwise {@link Next#NOTHING}
-	 * @throws IllegalStateException if the ticket is {@code UNLOADED} but still counts holds, which means it was used
-	 * after it was removed
 	 */
 	Next release(Ticket ticket) {
 		if (ticket == null || ticket.count == 0)
@@ -166,7 +166,11 @@ final class LoadTickets {
 				}
 				yield Next.NOTHING;
 			}
-			case UNLOADED -> throw new IllegalStateException("An unloaded ticket cannot be released!");
+			case UNLOADED -> {
+				if (--ticket.count == 0)
+					removeTicket(ticket);
+				yield Next.NOTHING;
+			}
 		};
 	}
 
@@ -174,11 +178,10 @@ final class LoadTickets {
 	 * Takes away every hold at once, for when the values must leave memory whatever still holds them.
 	 * Otherwise the same as {@link #release(Ticket)}: a {@code LOADED} ticket becomes {@code UNLOADING} and this
 	 * returns {@link Next#UNLOAD}, and a {@code LOADING} one is unloaded by {@link #markLoaded(Ticket)} once it loads.
-	 * The holders aren't told; their own releases later find nothing to release.
+	 * A ticket whose load failed is removed. The holders aren't told; their own releases later find nothing to release.
 	 *
 	 * @param ticket the ticket to release, or null if the name has none
 	 * @return {@link Next#UNLOAD} if the caller must start an unload, otherwise {@link Next#NOTHING}
-	 * @throws IllegalStateException if the ticket is {@code UNLOADED} but still counts holds
 	 */
 	Next forceRelease(Ticket ticket) {
 		if (ticket == null || ticket.count == 0)
@@ -191,7 +194,10 @@ final class LoadTickets {
 				ticket.state = State.UNLOADING;
 				yield Next.UNLOAD;
 			}
-			case UNLOADED -> throw new IllegalStateException("An unloaded ticket cannot be released!");
+			case UNLOADED -> {
+				removeTicket(ticket);
+				yield Next.NOTHING;
+			}
 		};
 	}
 
@@ -217,9 +223,9 @@ final class LoadTickets {
 	}
 
 	/**
-	 * Marks a ticket's load as failed. Its holds are dropped and the ticket is removed, so the next hold on its key
-	 * makes a new ticket and tries the load again. Its holders' releases then find no ticket and do nothing, unless the
-	 * key was held again in the meantime, in which case they release the new ticket.
+	 * Marks a ticket's load as failed. It becomes {@code UNLOADED} but keeps its holds, so each holder's release
+	 * still takes away its own hold, and the ticket is removed with the last one (or right away if none are left).
+	 * A hold on it before then tries the load again, with a new {@link Ticket#whenLoaded}.
 	 * Doesn't fail {@link Ticket#whenLoaded}; that's up to the caller.
 	 *
 	 * @param ticket the ticket whose load failed
@@ -228,9 +234,9 @@ final class LoadTickets {
 	void markLoadFailed(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as failed to load.");
-		ticket.count = 0;
 		ticket.state = State.UNLOADED;
-		removeTicket(ticket);
+		if (ticket.count == 0)
+			removeTicket(ticket);
 	}
 
 	/**
