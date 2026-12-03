@@ -174,24 +174,57 @@ public class LoadTicketsTest {
 	// ---- finishing loads and unloads ----
 
 	@Test
-	public void aFailedLoadRemovesTheTicket() {
+	public void aFailedLoadKeepsItsHoldsUntilTheyAreReleased() {
 		loaded.holdList("a::");
-		loaded.holdList("a::");
-		loaded.markLoadFailed(list("a::"));
-		assertNull(loaded.getListTicket("a::"));
-		assertEquals("a later hold starts over", Next.LOAD, loaded.holdList("a::"));
-		assertEquals(1, list("a::").count);
-	}
-
-	@Test
-	public void releasingAFailedTicketDoesNothing() {
 		loaded.holdList("a::");
 		Ticket failed = list("a::");
 		loaded.markLoadFailed(failed);
-		assertEquals(0, failed.count);
+		assertSame(failed, loaded.getListTicket("a::"));
 		assertEquals(State.UNLOADED, failed.state);
+		assertEquals(2, failed.count);
+		assertFalse(loaded.isLoaded("a::1"));
+
 		assertEquals(Next.NOTHING, loaded.release(failed));
+		assertSame(failed, loaded.getListTicket("a::"));
+		assertEquals(Next.NOTHING, loaded.release(failed));
+		assertNull(loaded.getListTicket("a::"));
+	}
+
+	@Test
+	public void aFailedLoadWithNoHoldsLeftIsRemoved() {
+		loaded.holdList("a::");
+		Ticket ticket = list("a::");
+		loaded.release(ticket);
+		loaded.markLoadFailed(ticket);
+		assertNull(loaded.getListTicket("a::"));
+	}
+
+	@Test
+	public void holdingAFailedTicketLoadsItAgain() {
+		loaded.holdList("a::");
+		Ticket failed = list("a::");
+		loaded.markLoadFailed(failed);
+		assertEquals(Next.LOAD, loaded.holdList("a::"));
+		assertSame(failed, list("a::"));
+		assertEquals(State.LOADING, failed.state);
+		assertFalse(failed.whenLoaded.isDone());
+		assertEquals(2, failed.count);
+
+		assertEquals(Next.NOTHING, loaded.markLoaded(failed));
+		assertEquals("the old holder releases its own hold", Next.NOTHING, loaded.release(failed));
+		assertEquals(State.LOADED, failed.state);
+		assertEquals(1, failed.count);
+	}
+
+	@Test
+	public void forceReleasingAFailedTicketRemovesIt() {
+		loaded.holdList("a::");
+		loaded.holdList("a::");
+		Ticket failed = list("a::");
+		loaded.markLoadFailed(failed);
 		assertEquals(Next.NOTHING, loaded.forceRelease(failed));
+		assertNull(loaded.getListTicket("a::"));
+		assertEquals(Next.NOTHING, loaded.release(failed));
 
 		Ticket current = loadList("a::");
 		loaded.removeTicket(failed);

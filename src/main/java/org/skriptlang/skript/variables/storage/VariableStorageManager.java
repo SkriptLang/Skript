@@ -442,6 +442,10 @@ public final class VariableStorageManager {
 		onDemand.release(roots);
 	}
 
+	public boolean forceLoad(Collection<String> roots, long timeoutNanos) {
+		return onDemand.forceLoad(roots, timeoutNanos);
+	}
+
 	/**
 	 * Forcibly releases all holds on a set of variable names
 	 * Main thread only!

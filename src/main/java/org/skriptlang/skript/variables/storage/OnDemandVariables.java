@@ -19,7 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 
 /**
@@ -71,8 +73,11 @@ final class OnDemandVariables {
 			assert ticket != null;
 			CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
 			// start the load if needed
-			if (next == Next.LOAD)
-				startLoad(ticket, sources);
+			if (next == Next.LOAD) {
+				Attempt attempt = startLoad(ticket, sources, false);
+				if (attempt != null)
+					finishLater(ticket, attempt);
+			}
 			// add to list of futures, unless it's already fully loaded.
 			if (next != Next.NOTHING)
 				waits.add(whenLoaded);
@@ -88,6 +93,77 @@ final class OnDemandVariables {
 	 */
 	void release(Collection<String> roots) {
 		release(roots, false);
+	}
+
+	/**
+	 * Forcibly load a set of variables. This blocks until all variables are loaded or the timeout is reached.
+	 * If timeout is reached, the loads will continue in the background.
+	 *
+	 * @param roots        the variable names to load
+	 * @param timeoutNanos how long to block at maximum
+	 * @return true if every variable name loaded successfully.
+	 */
+	boolean forceLoad(Collection<String> roots, long timeoutNanos) {
+		long deadline = System.nanoTime() + timeoutNanos;
+		boolean allLoaded = true;
+		List<Ticket> forced = new ArrayList<>();
+		List<Attempt> forcedAttempts = new ArrayList<>();
+		for (String root : roots) {
+			// get source storages
+			boolean list = root.endsWith(Variable.LIST_SUFFIX);
+			String key = list ? root.substring(0, root.length() - 1) : root;
+			List<VariableStorage> sources = onDemandSources(key, list);
+			if (sources.isEmpty())
+				continue;
+			// place hold
+			Next next = list ? loaded.holdList(key) : loaded.holdName(key);
+			if (next == Next.NOTHING)
+				continue;
+			// get ticket
+			Ticket ticket = ticket(key, list);
+			assert ticket != null;
+			// if we are already loading this async, cancel that one
+			if (next == Next.WAIT) {
+				Attempt running = attempts.get(ticket);
+				if (running != null)
+					running.cancel();
+			}
+			// start a force load for this one
+			Attempt attempt = startLoad(ticket, sources, true);
+			if (attempt == null) {
+				allLoaded = false;
+				continue;
+			}
+			forced.add(ticket);
+			forcedAttempts.add(attempt);
+		}
+		if (forced.isEmpty())
+			return allLoaded;
+
+		// combined future
+		CompletableFuture<Void> all = CompletableFuture.allOf(forcedAttempts.stream()
+			.map(Attempt::all).toArray(CompletableFuture[]::new));
+		try {
+			// block until they finish or timeout
+			all.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+		} catch (TimeoutException | ExecutionException ignored) {
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+
+		//for any that finished, process the ones that are done and set the others up to finish async
+		for (int i = 0; i < forced.size(); i++) {
+			Ticket ticket = forced.get(i);
+			Attempt attempt = forcedAttempts.get(i);
+			if (attempt.all().isDone()) {
+				finishLoad(ticket, attempt, attempt.error());
+			} else {
+				finishLater(ticket, attempt);
+			}
+			if (ticket.state != LoadTickets.State.LOADED)
+				allLoaded = false;
+		}
+		return allLoaded;
 	}
 
 	/**
@@ -146,15 +222,17 @@ final class OnDemandVariables {
 	 *
 	 * @param ticket  The ticket to load
 	 * @param sources The storages it will load from
+	 * @param force whether to insert it at the start or not
+	 * @return the load attempt for this load
 	 */
-	private void startLoad(Ticket ticket, List<VariableStorage> sources) {
+	private @Nullable Attempt startLoad(Ticket ticket, List<VariableStorage> sources, boolean force) {
 		List<VariableStorage> reading = new ArrayList<>();
 		for (VariableStorage storage : sources) {
 			// safety check
 			if (storage.hasUnsavedMigration()) {
 				failLoad(ticket, new IllegalStateException("The database '" + storage.getName()
 					+ "' is still saving variables moved to it at startup"));
-				return;
+				return null;
 			}
 			// mark as ready to read
 			if (!storage.disabled)
@@ -167,25 +245,32 @@ final class OnDemandVariables {
 		List<CompletableFuture<LoadResult>> reads = new ArrayList<>(reading.size());
 		// for each storage, queue the reads and get the load futures back
 		for (VariableStorage storage : reading)
-			reads.add(storage.submit(request, false));
+			reads.add(storage.submit(request, force));
+		Attempt attempt = new Attempt(reading, reads, CompletableFuture.allOf(reads.toArray(new CompletableFuture[0])));
+		attempts.put(ticket, attempt);
+		return attempt;
+	}
+
+	// helper to attach a main-thread call to finishLoad when they're done
+	private void finishLater(Ticket ticket, Attempt attempt) {
 		// when they're all done loading, queue on main thread for deserialization and insertion to memory (see finishLoad)
-		CompletableFuture.allOf(reads.toArray(new CompletableFuture[0]))
-			.whenComplete((ignored, error) -> manager.queueReport(() -> finishLoad(ticket, reading, reads, error)));
+		attempt.all().whenComplete((ignored, error) -> manager.queueReport(() -> finishLoad(ticket, attempt, error)));
 	}
 
 	/**
 	 * Complete loading by deserializing and writing to memory, or unloading if no one wants it anymore.
 	 *
 	 * @param ticket  The ticket finishing loading
-	 * @param reading The storages that were involved in loading
-	 * @param reads   The reading futures that return the loading results (all complete)
+	 * @param attempt The load attempt that finished; ignored if it isn't the ticket's current one
 	 * @param error   any error thrown during loading
 	 */
-	private void finishLoad(Ticket ticket, List<VariableStorage> reading, List<CompletableFuture<LoadResult>> reads,
-	                        @Nullable Throwable error) {
+	private void finishLoad(Ticket ticket, Attempt attempt, @Nullable Throwable error) {
 		// sanity checks
-		if (ticket.state != LoadTickets.State.LOADING)
+		if (ticket.state != LoadTickets.State.LOADING || attempts.get(ticket) != attempt)
 			return;
+		attempts.remove(ticket);
+		List<VariableStorage> reading = attempt.reading();
+		List<CompletableFuture<LoadResult>> reads = attempt.reads();
 		if (manager.isClosed()) {
 			failLoad(ticket, new IllegalStateException("Variables are being saved for shutdown"));
 			return;
@@ -243,6 +328,22 @@ final class OnDemandVariables {
 	private static final int UNLOAD_CHECK_EVERY = 32;
 
 	private final Map<Ticket, Unload> unloads = new LinkedHashMap<>();
+	private final Map<Ticket, Attempt> attempts = new HashMap<>();
+
+	// helper class for a load attempt, used to track separate attempts at loading specific tickets to prevent conflicts between force and async loads.
+	private record Attempt(List<VariableStorage> reading, List<CompletableFuture<LoadResult>> reads,
+	                       CompletableFuture<Void> all) {
+
+		void cancel() {
+			for (CompletableFuture<LoadResult> read : reads)
+				read.cancel(false);
+		}
+
+		@Nullable Throwable error() {
+			return all.handle((ignored, error) -> error).join();
+		}
+
+	}
 
 	// helper class to assist in managing what to unload
 	private static final class Unload {

@@ -246,10 +246,11 @@ public class VariableStorageManagerOnDemandLoadTest {
 		CompletableFuture<Void> holds = manager.hold(List.of("a::*"));
 		await(holds);
 		assertTrue(failure(holds) instanceof IOException);
-		assertNull("the ticket is gone", listTicket("a::"));
+		assertEquals("the hold is kept", State.UNLOADED, listTicket("a::").state);
 		assertFalse(manager.isAccessible("a::1"));
 		assertNull(globals.getVariable("a::1"));
 		release("a::*");
+		assertNull("the ticket is gone", listTicket("a::"));
 
 		storage.failRequests = null;
 		loaded("a::*");
@@ -266,7 +267,26 @@ public class VariableStorageManagerOnDemandLoadTest {
 		assertTrue("refused at once", holds.isCompletedExceptionally());
 		assertTrue(failure(holds) instanceof IllegalStateException);
 		assertTrue(storage.requests.isEmpty());
+		assertEquals(State.UNLOADED, listTicket("a::").state);
+		release("a::*");
 		assertNull(listTicket("a::"));
+	}
+
+	@Test
+	public void aHolderFromBeforeAFailedLoadReleasesOnlyItsOwnHold() {
+		store("a::1", "one");
+		load(storage);
+		storage.failRequests = new IOException("failing on purpose");
+		CompletableFuture<Void> failed = manager.hold(List.of("a::*"));
+		await(failed);
+		assertTrue(failed.isCompletedExceptionally());
+
+		storage.failRequests = null;
+		loaded("a::*");
+		release("a::*");
+		assertEquals(State.LOADED, listTicket("a::").state);
+		assertEquals(1, listTicket("a::").count);
+		assertEquals("one", globals.getVariable("a::1"));
 	}
 
 	@Test
