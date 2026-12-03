@@ -4,7 +4,7 @@ import ch.njol.skript.variables.SerializedVariable;
 import org.junit.Before;
 import org.junit.Test;
 import org.skriptlang.skript.variables.VariableMap;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Ticket;
+import org.skriptlang.skript.variables.storage.LoadTickets.Ticket;
 import org.skriptlang.skript.variables.storage.VariableStorage.Batch;
 
 import java.nio.charset.StandardCharsets;
@@ -25,7 +25,7 @@ public class VariableStorageManagerAccessTest {
 
 	private VariableMap globals;
 	private VariableStorageManager manager;
-	private LoadedVariables loaded;
+	private LoadTickets loaded;
 
 	@Before
 	public void setUp() {
@@ -33,7 +33,7 @@ public class VariableStorageManagerAccessTest {
 		manager = new VariableStorageManager(globals,
 			value -> new SerializedVariable.Value("string", String.valueOf(value).getBytes(StandardCharsets.UTF_8)),
 			(type, data) -> null, Runnable::run);
-		loaded = manager.getLoadedVariables();
+		loaded = manager.getLoadTickets();
 	}
 
 	private static RecordingStorage storage(String... prefixes) {
@@ -52,14 +52,14 @@ public class VariableStorageManagerAccessTest {
 	 * Holds a list as a script would, and finishes its load.
 	 */
 	private Ticket loadList(String prefix) {
-		assertEquals(LoadedVariables.Next.LOAD, loaded.holdList(prefix));
+		assertEquals(LoadTickets.Next.LOAD, loaded.holdList(prefix));
 		Ticket ticket = loaded.getListTicket(prefix);
 		loaded.markLoaded(ticket);
 		return ticket;
 	}
 
 	private void loadName(String name) {
-		assertEquals(LoadedVariables.Next.LOAD, loaded.holdName(name));
+		assertEquals(LoadTickets.Next.LOAD, loaded.holdName(name));
 		loaded.markLoaded(loaded.getNameTicket(name));
 	}
 

@@ -292,7 +292,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	@FunctionalInterface
 	private interface ReadAction<T> {
-		T read(Connection connection, LoadReport problems) throws SQLException, IOException;
+		T read(Connection connection, LoadProblems problems) throws SQLException, IOException;
 	}
 
 	@Override
@@ -326,7 +326,7 @@ public abstract class JdbcStorage extends VariableStorage {
 		try {
 			Connection connection = slot.get();
 			try {
-				LoadReport problems = new LoadReport();
+				LoadProblems problems = new LoadProblems();
 				T result = action.read(connection, problems);
 				connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
 				problems.print("the table '" + table + "' of the database '" + getName() + "'",
@@ -348,15 +348,15 @@ public abstract class JdbcStorage extends VariableStorage {
 	 * Passes each readable row to the listener, and counts the rest as problems.
 	 * The result must select name, type and value, in that order.
 	 */
-	private static void passRows(ResultSet rows, LoadListener listener, LoadReport problems) throws SQLException {
+	private static void passRows(ResultSet rows, LoadListener listener, LoadProblems problems) throws SQLException {
 		while (rows.next()) {
 			String name = rows.getString(1);
 			String type = rows.getString(2);
 			byte[] data = rows.getBytes(3);
 			if (name == null || type == null || data == null) {
-				problems.add(LoadReport.INVALID, name);
+				problems.add(LoadProblems.INVALID, name);
 			} else if (name.endsWith("::*")) {
-				problems.add(LoadReport.LIST_VALUES, name);
+				problems.add(LoadProblems.LIST_VALUES, name);
 			} else {
 				listener.loaded(name, new SerializedVariable.Value(type, data));
 			}
@@ -366,7 +366,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	/**
 	 * Reads every variable's row, and passes each readable one to the listener.
 	 */
-	private void readRows(Connection connection, LoadListener listener, LoadReport problems) throws SQLException {
+	private void readRows(Connection connection, LoadListener listener, LoadProblems problems) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement("SELECT name, type, value FROM " + table)) {
 			statement.setFetchSize(loadFetchSize());
 			try (ResultSet rows = statement.executeQuery()) {
@@ -377,9 +377,9 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	/**
 	 * Reads every variable's name, without its value, for a storage that loads on demand.
-	 * Basically the same as {@link #readRows(Connection, LoadListener, LoadReport)} but no values.
+	 * Basically the same as {@link #readRows(Connection, LoadListener, LoadProblems)} but no values.
 	 */
-	private void readStoredNames(Connection connection, LoadListener listener, LoadReport problems) throws SQLException {
+	private void readStoredNames(Connection connection, LoadListener listener, LoadProblems problems) throws SQLException {
 		// the schema makes every column NOT NULL, so only the name needs reading
 		try (PreparedStatement statement = connection.prepareStatement("SELECT name FROM " + table)) {
 			statement.setFetchSize(loadFetchSize());
@@ -387,9 +387,9 @@ public abstract class JdbcStorage extends VariableStorage {
 				while (rows.next()) {
 					String name = rows.getString(1);
 					if (name == null) {
-						problems.add(LoadReport.INVALID, (String) null);
+						problems.add(LoadProblems.INVALID, (String) null);
 					} else if (name.endsWith("::*")) {
-						problems.add(LoadReport.LIST_VALUES, name);
+						problems.add(LoadProblems.LIST_VALUES, name);
 					} else {
 						listener.stored(name);
 					}
@@ -403,7 +403,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	 *
 	 * @param queryTimeoutSeconds how long each query may take, or 0 for no limit
 	 */
-	private void readPrefixes(Connection connection, List<String> prefixes, LoadListener listener, LoadReport problems,
+	private void readPrefixes(Connection connection, List<String> prefixes, LoadListener listener, LoadProblems problems,
 							  int queryTimeoutSeconds) throws SQLException {
 		if (prefixes.isEmpty())
 			return;
@@ -429,7 +429,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	 *
 	 * @param queryTimeoutSeconds how long each query may take, or 0 for no limit
 	 */
-	private void readExactNames(Connection connection, Set<String> names, LoadListener listener, LoadReport problems,
+	private void readExactNames(Connection connection, Set<String> names, LoadListener listener, LoadProblems problems,
 								int queryTimeoutSeconds) throws SQLException {
 		List<String> all = new ArrayList<>(names);
 		// for each chunk
@@ -647,7 +647,7 @@ public abstract class JdbcStorage extends VariableStorage {
 					} catch (IOException e) {
 						throw new UncheckedIOException(e);
 					}
-				}, new LoadReport());
+				}, new LoadProblems());
 				writer.finish();
 				connection.commit();
 			} catch (SQLException | RuntimeException e) {

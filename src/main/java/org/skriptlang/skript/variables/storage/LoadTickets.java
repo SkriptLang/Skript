@@ -21,7 +21,7 @@ import java.util.concurrent.CompletableFuture;
  * In cases where a load is requested before unloading runs, we can save effort and move a UNLOADING ticket back to LOADED.
  * And if a ticket is requested that's already covered by an existing ticket in memory, we can move it directly from UNLOADED to LOADED.
  */
-final class LoadedVariables {
+final class LoadTickets {
 
 	/**
 	 * What state a specific variable's ticket is in.
@@ -71,6 +71,13 @@ final class LoadedVariables {
 	private final Map<String, Ticket> lists = new HashMap<>();
 	private final Map<String, Ticket> names = new HashMap<>();
 
+	/**
+	 * Holds a list and every variable under it, making a ticket for the list if it has none.
+	 *
+	 * @param prefix the list's prefix, ending in the separator, such as {@code a::}
+	 * @return what the caller has to do next, as described on {@link #hold(Ticket)}
+	 * @throws IllegalArgumentException if the prefix doesn't end in the separator
+	 */
 	Next holdList(String prefix) {
 		// check if prefix is properly formed
 		if (!prefix.endsWith(Variable.SEPARATOR))
@@ -80,11 +87,34 @@ final class LoadedVariables {
 		return hold(ticket);
 	}
 
+	/**
+	 * Holds a single variable, making a ticket for it if it has none.
+	 *
+	 * @param name the variable's name
+	 * @return what the caller has to do next, as described on {@link #hold(Ticket)}
+	 */
 	Next holdName(String name) {
 		Ticket ticket = names.computeIfAbsent(name, key -> new Ticket(key, false));
 		return hold(ticket);
 	}
 
+	/**
+	 * Adds a hold to a ticket. Each hold must be matched by a release, or the ticket is never unloaded.
+	 * What happens depends on the ticket's state:
+	 * <ul>
+	 *     <li>{@code LOADING}: the load already running covers this hold too, so {@link Next#WAIT} for it.</li>
+	 *     <li>{@code LOADED}: {@link Next#NOTHING}.</li>
+	 *     <li>{@code UNLOADING}: its values are still in memory, so the unload is cancelled and the ticket goes back
+	 *     to {@code LOADED}. {@link Next#NOTHING}; the unload job drops itself once it sees the state change.</li>
+	 *     <li>{@code UNLOADED}, a new ticket: if another ticket already has its values in memory
+	 *     (see {@link #hasInMemory}), it starts {@code LOADED}, and {@link Next#NOTHING}. Otherwise it becomes
+	 *     {@code LOADING} with a new {@link Ticket#whenLoaded} future, and {@link Next#LOAD}: the caller must
+	 *     start the load.</li>
+	 * </ul>
+	 *
+	 * @param ticket the ticket to hold
+	 * @return what the caller has to do next
+	 */
 	Next hold(Ticket ticket) {
 		ticket.count++;
 		return switch (ticket.state) {
@@ -107,6 +137,19 @@ final class LoadedVariables {
 		};
 	}
 
+	/**
+	 * Takes away one hold. When the last hold of a {@code LOADED} ticket is released, it becomes {@code UNLOADING},
+	 * and this returns {@link Next#UNLOAD}: the caller must start the unload.
+	 * While the ticket is {@code LOADING}, only the count drops, and {@link #markLoaded(Ticket)} starts the unload
+	 * if no holds are left once it's loaded.
+	 * <p>
+	 * A null ticket, or one with no holds, is ignored, so a release that has nothing to release does no harm.
+	 *
+	 * @param ticket the ticket to release, or null if the name has none
+	 * @return {@link Next#UNLOAD} if the caller must start an unload, otherwise {@link Next#NOTHING}
+	 * @throws IllegalStateException if the ticket is {@code UNLOADED} but still counts holds, which means it was used
+	 * after it was removed
+	 */
 	Next release(Ticket ticket) {
 		if (ticket == null || ticket.count == 0)
 			return Next.NOTHING;
@@ -127,6 +170,16 @@ final class LoadedVariables {
 		};
 	}
 
+	/**
+	 * Takes away every hold at once, for when the values must leave memory whatever still holds them.
+	 * Otherwise the same as {@link #release(Ticket)}: a {@code LOADED} ticket becomes {@code UNLOADING} and this
+	 * returns {@link Next#UNLOAD}, and a {@code LOADING} one is unloaded by {@link #markLoaded(Ticket)} once it loads.
+	 * The holders aren't told; their own releases later find nothing to release.
+	 *
+	 * @param ticket the ticket to release, or null if the name has none
+	 * @return {@link Next#UNLOAD} if the caller must start an unload, otherwise {@link Next#NOTHING}
+	 * @throws IllegalStateException if the ticket is {@code UNLOADED} but still counts holds
+	 */
 	Next forceRelease(Ticket ticket) {
 		if (ticket == null || ticket.count == 0)
 			return Next.NOTHING;
@@ -142,6 +195,16 @@ final class LoadedVariables {
 		};
 	}
 
+	/**
+	 * Marks a ticket's load as finished, once its values are in memory. If it's still held, it becomes
+	 * {@code LOADED}. If every hold was released while it loaded, it goes straight to {@code UNLOADING}, and this
+	 * returns {@link Next#UNLOAD}: the caller must start the unload.
+	 * Doesn't complete {@link Ticket#whenLoaded}; that's up to the caller.
+	 *
+	 * @param ticket the ticket whose load finished
+	 * @return {@link Next#UNLOAD} if the caller must start an unload, otherwise {@link Next#NOTHING}
+	 * @throws IllegalStateException if the ticket isn't {@code LOADING}
+	 */
 	Next markLoaded(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as loaded.");
@@ -153,6 +216,15 @@ final class LoadedVariables {
 		return Next.UNLOAD;
 	}
 
+	/**
+	 * Marks a ticket's load as failed. Its holds are dropped and the ticket is removed, so the next hold on its key
+	 * makes a new ticket and tries the load again. Its holders' releases then find no ticket and do nothing, unless the
+	 * key was held again in the meantime, in which case they release the new ticket.
+	 * Doesn't fail {@link Ticket#whenLoaded}; that's up to the caller.
+	 *
+	 * @param ticket the ticket whose load failed
+	 * @throws IllegalStateException if the ticket isn't {@code LOADING}
+	 */
 	void markLoadFailed(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as failed to load.");
@@ -161,6 +233,14 @@ final class LoadedVariables {
 		removeTicket(ticket);
 	}
 
+	/**
+	 * Marks a ticket's unload as finished, once its values are out of memory, and removes the ticket.
+	 *
+	 * @param ticket the ticket whose unload finished
+	 * @return {@link Next#NOTHING}
+	 * @throws IllegalStateException if the ticket isn't {@code UNLOADING}, or is held. A hold would have put it
+	 * back to {@code LOADED}, so either means the caller didn't check the state first.
+	 */
 	Next markUnloaded(Ticket ticket) {
 		if (ticket == null || ticket.state != State.UNLOADING)
 			throw new IllegalStateException("A ticket must be in the UNLOADING state to be marked as unloaded.");
@@ -171,6 +251,12 @@ final class LoadedVariables {
 		return Next.NOTHING;
 	}
 
+	/**
+	 * Stops tracking a ticket, without changing its state. Only removes that exact ticket: if another ticket has
+	 * taken its key since, that one stays.
+	 *
+	 * @param ticket the ticket to remove
+	 */
 	void removeTicket(Ticket ticket) {
 		if (ticket.list) {
 			lists.remove(ticket.key, ticket);

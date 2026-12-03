@@ -1,18 +1,18 @@
 package org.skriptlang.skript.variables.storage;
 
 import org.junit.Test;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Next;
-import org.skriptlang.skript.variables.storage.LoadedVariables.State;
-import org.skriptlang.skript.variables.storage.LoadedVariables.Ticket;
+import org.skriptlang.skript.variables.storage.LoadTickets.Next;
+import org.skriptlang.skript.variables.storage.LoadTickets.State;
+import org.skriptlang.skript.variables.storage.LoadTickets.Ticket;
 
 import static org.junit.Assert.*;
 
 /**
- * Tests {@link LoadedVariables}: the ticket state machine, counting, nesting, and which names are loaded.
+ * Tests {@link LoadTickets}: the ticket state machine, counting, nesting, and which names are loaded.
  */
-public class LoadedVariablesTest {
+public class LoadTicketsTest {
 
-	private final LoadedVariables loaded = new LoadedVariables();
+	private final LoadTickets loaded = new LoadTickets();
 
 	private Ticket list(String prefix) {
 		Ticket ticket = loaded.getListTicket(prefix);
@@ -45,7 +45,7 @@ public class LoadedVariablesTest {
 		assertEquals(State.LOADING, ticket.state);
 		assertEquals(1, ticket.count);
 		assertTrue(ticket.list);
-		assertEquals(LoadedVariables.Mode.SHARED, ticket.mode);
+		assertEquals(LoadTickets.Mode.SHARED, ticket.mode);
 
 		assertEquals(Next.LOAD, loaded.holdName("money"));
 		assertFalse(name("money").list);

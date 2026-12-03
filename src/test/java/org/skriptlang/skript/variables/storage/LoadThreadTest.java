@@ -2,7 +2,7 @@ package org.skriptlang.skript.variables.storage;
 
 import org.junit.After;
 import org.junit.Test;
-import org.skriptlang.skript.variables.storage.OnDemandLoader.LoadResult;
+import org.skriptlang.skript.variables.storage.LoadThread.LoadResult;
 
 import java.io.IOException;
 import java.util.List;
@@ -17,10 +17,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
 /**
- * Tests {@link OnDemandLoader}: order, force loads, timeouts and late results, errors, and stopping.
+ * Tests {@link LoadThread}: order, force loads, timeouts and late results, errors, and stopping.
  * The reader is a lambda that records what it read, and can be held in the middle of a read.
  */
-public class OnDemandLoaderTest {
+public class LoadThreadTest {
 
 	private static final long TEST_TIMEOUT_MILLIS = 5_000; // how long a test waits for anything
 
@@ -28,7 +28,7 @@ public class OnDemandLoaderTest {
 	private volatile CountDownLatch hold = new CountDownLatch(0);   // a read waits on it before finishing
 	private volatile CountDownLatch reading = new CountDownLatch(1); // counted down when a read starts
 	private volatile Thread readThread;
-	private OnDemandLoader loader;
+	private LoadThread loader;
 
 	@After
 	public void tearDown() {
@@ -37,8 +37,8 @@ public class OnDemandLoaderTest {
 			loader.stop(TEST_TIMEOUT_MILLIS);
 	}
 
-	private OnDemandLoader loader(long timeoutMillis) {
-		loader = new OnDemandLoader("test", request -> {
+	private LoadThread loader(long timeoutMillis) {
+		loader = new LoadThread("test", request -> {
 			readThread = Thread.currentThread();
 			String name = request.names().iterator().next();
 			reads.add(name);
@@ -59,7 +59,7 @@ public class OnDemandLoaderTest {
 		return loader;
 	}
 
-	private OnDemandLoader loader() {
+	private LoadThread loader() {
 		return loader(TEST_TIMEOUT_MILLIS);
 	}
 
@@ -178,7 +178,7 @@ public class OnDemandLoaderTest {
 
 	@Test
 	public void loadsBeforeStartingOrAfterStoppingFail() throws Exception {
-		loader = new OnDemandLoader("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
+		loader = new LoadThread("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
 		assertTrue(failure(submit("before")) instanceof IllegalStateException);
 		loader.start();
 		assertTrue(loader.stop(TEST_TIMEOUT_MILLIS));
@@ -204,7 +204,7 @@ public class OnDemandLoaderTest {
 
 	@Test
 	public void stoppingNeverStartedIsFine() {
-		loader = new OnDemandLoader("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
+		loader = new LoadThread("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
 		assertTrue(loader.stop(TEST_TIMEOUT_MILLIS));
 	}
 
