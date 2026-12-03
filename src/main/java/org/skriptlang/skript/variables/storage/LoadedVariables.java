@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Tracks loading tickets for on demand variables.
@@ -12,11 +13,13 @@ import java.util.Map;
  * of the variables and how many places are currently requesting their loading (think reference counting in GC).
  * <p>
  * At 0 requests, they begin the unloading process, and at 1+, they begin (or continue) the loading process.
- * Requests made while a var in unloading will wait for it to be unloaded before re-loading it.
+ * Requests made while a var in unloading will stop it from unloading.
  * <p>
  * This behavior is driven by a state machine:
- * A ticket always goes from UNLOADED -> LOADING -> LOADED -> UNLOADING -> no ticket, this cycle is not broken outside of load failures.
+ * A ticket usually goes from UNLOADED -> LOADING -> LOADED -> UNLOADING -> no ticket.
  * Each transition is covered by the {@link Next} enum, which tells the manager what to do next with this ticket.
+ * In cases where a load is requested before unloading runs, we can save effort and move a UNLOADING ticket back to LOADED.
+ * And if a ticket is requested that's already covered by an existing ticket in memory, we can move it directly from UNLOADED to LOADED.
  */
 final class LoadedVariables {
 
@@ -27,7 +30,7 @@ final class LoadedVariables {
 		LOADING,
 		LOADED,
 		UNLOADING,
-		UNLOADED // used as the default when created, don't use after unloading because that ticket should just be dropped.
+		UNLOADED
 	}
 
 	/**
@@ -56,6 +59,8 @@ final class LoadedVariables {
 		State state = State.UNLOADED;
 		int count;
 		Mode mode = Mode.SHARED;
+		CompletableFuture<Void> whenLoaded = CompletableFuture.completedFuture(null);
+		Map<VariableStorage, Long> versions = Map.of();
 
 		Ticket(String key, boolean list) {
 			this.key = key;
@@ -83,15 +88,20 @@ final class LoadedVariables {
 	Next hold(Ticket ticket) {
 		ticket.count++;
 		return switch (ticket.state) {
-			case LOADING, UNLOADING -> Next.WAIT;
+			case LOADING -> Next.WAIT;
 			case LOADED -> Next.NOTHING;
+			case UNLOADING -> {
+				ticket.state = State.LOADED;
+				yield Next.NOTHING;
+			}
 			case UNLOADED -> { // new ticket
 				// check if we already loaded this with some other ticket (like if this is an element of a loaded list)
-				if (isLoaded(ticket.key)) {
+				if (hasInMemory(ticket.key, ticket)) {
 					ticket.state = State.LOADED;
 					yield Next.NOTHING;
 				}
 				ticket.state = State.LOADING;
+				ticket.whenLoaded = new CompletableFuture<>();
 				yield Next.LOAD;
 			}
 		};
@@ -146,25 +156,26 @@ final class LoadedVariables {
 	void markLoadFailed(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as failed to load.");
+		ticket.count = 0;
+		ticket.state = State.UNLOADED;
 		removeTicket(ticket);
 	}
 
 	Next markUnloaded(Ticket ticket) {
 		if (ticket == null || ticket.state != State.UNLOADING)
 			throw new IllegalStateException("A ticket must be in the UNLOADING state to be marked as unloaded.");
-		if (ticket.count > 0) {
-			ticket.state = State.LOADING;
-			return Next.LOAD;
-		}
+		if (ticket.count > 0)
+			throw new IllegalStateException("A held ticket can't be unloaded.");
+		ticket.state = State.UNLOADED;
 		removeTicket(ticket);
 		return Next.NOTHING;
 	}
 
 	void removeTicket(Ticket ticket) {
 		if (ticket.list) {
-			lists.remove(ticket.key);
+			lists.remove(ticket.key, ticket);
 		} else {
-			names.remove(ticket.key);
+			names.remove(ticket.key, ticket);
 		}
 	}
 
@@ -196,6 +207,52 @@ final class LoadedVariables {
 		for (int i = name.indexOf("::"); i >= 0; i = name.indexOf("::", i + 2)) {
 			ticket = lists.get(name.substring(0, i + 2));
 			if (ticket != null && ticket.state == State.LOADED && ticket != except)
+				return true;
+		}
+		return false;
+	}
+
+	/**
+	 * @param name   The variable name to check
+	 * @param except A ticket to exclude from checking
+	 * @return Whether this variable name is in memory currently (either loaded or unloading)
+	 */
+	boolean hasInMemory(String name, @Nullable Ticket except) {
+		Ticket ticket = names.get(name);
+		if (ticket != null && ticket != except && inMemory(ticket))
+			return true;
+		if (lists.isEmpty())
+			return false;
+		for (int i = name.indexOf("::"); i >= 0; i = name.indexOf("::", i + 2)) {
+			ticket = lists.get(name.substring(0, i + 2));
+			if (ticket != null && ticket != except && inMemory(ticket))
+				return true;
+		}
+		return false;
+	}
+
+	private static boolean inMemory(Ticket ticket) {
+		return ticket.state == State.LOADED || ticket.state == State.UNLOADING;
+	}
+
+	/**
+	 * @param ticket the ticket to check
+	 * @return Whether this ticket is covered by another loading ticket, or this one covers another loading ticket.
+	 */
+	boolean hasLoadingOverlap(Ticket ticket) {
+		// check if this covers/is covered by another list
+		for (Ticket other : lists.values()) {
+			if (other != ticket && other.state == State.LOADING
+				&& (ticket.key.startsWith(other.key) || ticket.list && other.key.startsWith(ticket.key)))
+				return true;
+		}
+		// single ticket, can't overlap with anything but itself now
+		if (!ticket.list) {
+			return false;
+		}
+		// if this is a list and it covers some other single ticket
+		for (Ticket other : names.values()) {
+			if (other.state == State.LOADING && other.key.startsWith(ticket.key))
 				return true;
 		}
 		return false;

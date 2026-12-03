@@ -135,6 +135,22 @@ class RecordingStorage extends VariableStorage {
 	volatile @Nullable IOException failRequests;
 
 	/**
+	 * Returned by {@link #load(LoadRequest, LoadListener)}.
+	 */
+	volatile long requestVersion = UNKNOWN_VERSION;
+
+	/**
+	 * If set, {@link #load(LoadRequest, LoadListener)} counts down {@link #requestStarted} after recording the request,
+	 * then waits until this is counted down before reading, standing in for a slow read.
+	 */
+	volatile @Nullable CountDownLatch blockRequests;
+
+	/**
+	 * Counted down by {@link #load(LoadRequest, LoadListener)} when it starts waiting on {@link #blockRequests}.
+	 */
+	volatile CountDownLatch requestStarted = new CountDownLatch(1);
+
+	/**
 	 * How often {@link #close()} was called.
 	 */
 	final AtomicInteger closes = new AtomicInteger();
@@ -307,6 +323,16 @@ class RecordingStorage extends VariableStorage {
 	@Override
 	protected long load(LoadRequest request, LoadListener listener) throws IOException {
 		requests.add(request);
+		CountDownLatch block = blockRequests;
+		if (block != null) {
+			requestStarted.countDown();
+			try {
+				if (!block.await(10, TimeUnit.SECONDS))
+					throw new IOException("a request was blocked for too long");
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
 		if (failRequests != null)
 			throw failRequests;
 		Map<String, SerializedVariable.Value> stored;
@@ -317,7 +343,7 @@ class RecordingStorage extends VariableStorage {
 			if (request.covers(entry.getKey()))
 				listener.loaded(entry.getKey(), entry.getValue());
 		}
-		return UNKNOWN_VERSION;
+		return requestVersion;
 	}
 
 	@Override

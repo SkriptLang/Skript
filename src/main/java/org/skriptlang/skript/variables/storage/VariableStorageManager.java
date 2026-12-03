@@ -7,19 +7,19 @@ import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.lang.Variable;
 import ch.njol.skript.log.SkriptLogger;
 import ch.njol.skript.variables.SerializedVariable;
-import com.sk89q.worldguard.protection.managers.migration.Migration;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.variables.VariableList;
 import org.skriptlang.skript.variables.VariableMap;
+import org.skriptlang.skript.variables.storage.LoadedVariables.Next;
+import org.skriptlang.skript.variables.storage.LoadedVariables.Ticket;
+import org.skriptlang.skript.variables.storage.OnDemandLoader.LoadResult;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.Executor;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -425,6 +425,197 @@ public final class VariableStorageManager {
 		return storage == null || !storage.loadsOnDemand() || loaded.isLoaded(name);
 	}
 
+	/**
+	 * Place a hold on a list of variable names for on-demand loading.
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to load: `a`, `b::*`.
+	 * @return A future that completes when all of the roots have been loaded or fails if any timed out/fail.
+	 */
+	public CompletableFuture<Void> hold(Collection<String> roots) {
+		List<CompletableFuture<Void>> waits = new ArrayList<>();
+		for (String root : roots) {
+			// acquire the source storage[s] for this root
+			boolean list = root.endsWith(Variable.LIST_SUFFIX);
+			String key = list ? root.substring(0, root.length() - 1) : root;
+			List<VariableStorage> sources = onDemandSources(key, list);
+			if (sources.isEmpty())
+				continue;
+			// place a hold on this variable and get an action to do
+			Next next = list ? loaded.holdList(key) : loaded.holdName(key);
+			Ticket ticket = ticket(key, list);
+			assert ticket != null;
+			CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
+			// start the load if needed
+			if (next == Next.LOAD)
+				startLoad(ticket, sources);
+			// add to list of futures, unless it's already fully loaded.
+			if (next != Next.NOTHING)
+				waits.add(whenLoaded);
+		}
+		return CompletableFuture.allOf(waits.toArray(new CompletableFuture[0]));
+	}
+
+	/**
+	 * Release holds on a set of variable names
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release
+	 */
+	public void release(Collection<String> roots) {
+		release(roots, false);
+	}
+
+	/**
+	 * Forcibly releases all holds on a set of variable names
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release
+	 */
+	public void forceRelease(Collection<String> roots) {
+		release(roots, true);
+	}
+
+	private void release(Collection<String> roots, boolean force) {
+		for (String root : roots) {
+			// get ticket
+			boolean list = root.endsWith(Variable.LIST_SUFFIX);
+			Ticket ticket = ticket(list ? root.substring(0, root.length() - 1) : root, list);
+			if (ticket == null)
+				continue;
+			// call release/force release and start unloading if needed.
+			if ((force ? loaded.forceRelease(ticket) : loaded.release(ticket)) == Next.UNLOAD)
+				startUnload(ticket);
+		}
+	}
+
+	private @Nullable Ticket ticket(String key, boolean list) {
+		return list ? loaded.getListTicket(key) : loaded.getNameTicket(key);
+	}
+
+	/**
+	 * Determine which storages would need to be queried to load this variable
+	 *
+	 * @param key  The variable name/list prefix
+	 * @param list Whether it's a list
+	 * @return Which on-demand storages are responsible for this (usually just one)
+	 */
+	private List<VariableStorage> onDemandSources(String key, boolean list) {
+		if (!hasOnDemandStorages())
+			return List.of();
+		//  ez pz non-list, can only be a single storage
+		if (!list) {
+			VariableStorage storage = route(key);
+			return storage != null && storage.loadsOnDemand() ? List.of(storage) : List.of();
+		}
+		// if list, we check every possible involved in for on-demand
+		List<VariableStorage> sources = new ArrayList<>();
+		for (VariableStorage storage : involvedIn(key)) {
+			if (storage.loadsOnDemand())
+				sources.add(storage);
+		}
+		return sources;
+	}
+
+	/**
+	 * Starts loading a ticket from the relevant storages
+	 *
+	 * @param ticket  The ticket to load
+	 * @param sources The storages it will load from
+	 */
+	private void startLoad(Ticket ticket, List<VariableStorage> sources) {
+		List<VariableStorage> reading = new ArrayList<>();
+		for (VariableStorage storage : sources) {
+			// safety check
+			if (storage.hasUnsavedMigration()) {
+				failLoad(ticket, new IllegalStateException("The database '" + storage.getName()
+					+ "' is still saving variables moved to it at startup"));
+				return;
+			}
+			// mark as ready to read
+			if (!storage.loadFailed)
+				reading.add(storage);
+		}
+		// form a request
+		LoadRequest request = ticket.list
+			? LoadRequest.of(List.of(ticket.key), List.of())
+			: LoadRequest.names(List.of(ticket.key));
+		List<CompletableFuture<LoadResult>> reads = new ArrayList<>(reading.size());
+		// for each storage, queue the reads and get the load futures back
+		for (VariableStorage storage : reading)
+			reads.add(storage.submit(request, false));
+		// when they're all done loading, queue on main thread for deserialization and insertion to memory (see finishLoad)
+		CompletableFuture.allOf(reads.toArray(new CompletableFuture[0]))
+			.whenComplete((ignored, error) -> queueReport(() -> finishLoad(ticket, reading, reads, error)));
+	}
+
+	/**
+	 * Complete loading by deserializing and writing to memory, or unloading if no one wants it anymore.
+	 *
+	 * @param ticket  The ticket finishing loading
+	 * @param reading The storages that were involved in loading
+	 * @param reads   The reading futures that return the loading results (all complete)
+	 * @param error   any error thrown during loading
+	 */
+	private void finishLoad(Ticket ticket, List<VariableStorage> reading, List<CompletableFuture<LoadResult>> reads,
+	                        @Nullable Throwable error) {
+		// sanity checks
+		if (ticket.state != LoadedVariables.State.LOADING)
+			return;
+		if (closed) {
+			failLoad(ticket, new IllegalStateException("Variables are being saved for shutdown"));
+			return;
+		}
+		// something went wrong!
+		if (error != null) {
+			failLoad(ticket, error instanceof CompletionException && error.getCause() != null ? error.getCause() : error);
+			return;
+		}
+		// for each storage
+		Map<VariableStorage, Long> versions = new HashMap<>();
+		for (int i = 0; i < reading.size(); i++) {
+			VariableStorage storage = reading.get(i);
+			// get the results
+			LoadResult result = reads.get(i).join();
+			// save version for monitor changes safety (since those go through main conn not load conn, could race)
+			versions.put(storage, result.version());
+			int unreadable = 0;
+			for (SerializedVariable variable : result.values()) {
+				// for each value read, we double-check routing and that it isn't already in memory somehow
+				SerializedVariable.Value serialized = variable.value;
+				if (serialized == null || route(variable.name) != storage || loaded.hasInMemory(variable.name, ticket))
+					continue;
+				// deserialize and save to memory if valid
+				Object value = deserializer.apply(serialized.type, serialized.data);
+				if (value == null) {
+					unreadable++;
+					continue;
+				}
+				globals.setVariable(variable.name, value);
+				refresher.recordSaved(variable.name, serialized);
+			}
+			if (unreadable > 0) {
+				Skript.warning(unreadable + " variables in the database '" + storage.getName() + "' couldn't be read,"
+					+ " probably because their type no longer exists. They are left in the database as they are.");
+			}
+		}
+		ticket.versions = Map.copyOf(versions);
+		// make sure we are still in fact wanted and mark loading complete
+		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
+		if (loaded.markLoaded(ticket) == Next.UNLOAD)
+			startUnload(ticket);
+		whenLoaded.complete(null);
+	}
+
+	private void failLoad(Ticket ticket, Throwable error) {
+		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
+		loaded.markLoadFailed(ticket);
+		whenLoaded.completeExceptionally(error);
+	}
+
+	private void startUnload(Ticket ticket) {
+	}
+
 	// ---------------------------- CONFIG UPDATE ----------------------------
 
 	/**
@@ -790,7 +981,7 @@ public final class VariableStorageManager {
 	}
 
 	/**
-	 * Puts the variables one storage loads into the map, and passes each to the {@link Migration},
+	 * Puts the variables one storage loads into the map, and passes each to the {@link Migrator},
 	 * so misplaced and duplicate variables can be resolved once every storage has loaded.
 	 * <p>
 	 * Storages load one at a time, on the thread loading variables, which is the main thread while Skript enables.
