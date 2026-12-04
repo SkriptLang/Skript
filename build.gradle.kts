@@ -21,12 +21,15 @@ configurations.testCompileOnly {
 	extendsFrom(configurations.compileOnly.get())
 }
 
+val paperVersion = "26.3"
+val adventureVersion = "5.2.0"
+
 dependencies {
 	// TODO migrate to lang3
 	compileOnly("commons-lang:commons-lang:2.6")
 
 	// Bukkit dependencies
-	compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+	compileOnly("io.papermc.paper:paper-api:${paperVersion}.build.+")
 	implementation("org.bstats:bstats-bukkit:3.2.1")
 	// bundled with Minecraft 1.19.4+ for display entity transforms
 	compileOnly("org.joml:joml:1.10.9")
@@ -158,23 +161,24 @@ tasks.javadoc {
 	title = "Skript ${project.property("version")}"
 	source = sourceSets.main.get().allJava
 
-	exclude(
-		"ch/njol/skript/conditions/**",
-		"ch/njol/skript/expressions/**",
-		"ch/njol/skript/effects/**",
-		"ch/njol/skript/events/**",
-		"ch/njol/skript/sections/**",
-		"ch/njol/skript/structures/**",
-		"ch/njol/skript/lang/function/EffFunctionCall.java",
-		"ch/njol/skript/lang/function/ExprFunctionCall.java",
-		"ch/njol/skript/hooks/**",
-		"ch/njol/skript/test/**",
-	)
+	val syntaxClassPattern = Regex("""^(Struct|Sec|EffSec|ExprSec|Eff|Cond|PropCond|Expr|Lit|PropExpr|Evt)[A-Z].*\.java$""")
+	exclude {
+		element -> syntaxClassPattern.matches(element.name)
+	}
 
 	classpath = configurations.compileClasspath.get() + sourceSets.main.get().output
+
+	val options = (options as StandardJavadocDocletOptions)
 	options.encoding = "UTF-8"
 	// currently our javadoc has a lot of errors, so we need to suppress the linter
-	(options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
+	options.addStringOption("Xdoclint:none", "-quiet")
+	options.links(
+		"https://jd.papermc.io/paper/${paperVersion}/",
+		"https://jd.papermc.io/adventure/${adventureVersion}/",
+		"https://guava.dev/releases/33.6.0-jre/api/docs/",
+		"https://www.javadocs.dev/com.google.code.gson/gson/2.14.0",
+		"https://www.javadocs.dev/org.jetbrains/annotations/26.0.2/"
+	)
 }
 
 /*
