@@ -64,6 +64,16 @@ class RecordingStorage extends VariableStorage {
 	long stopTimeoutMillis = 30_000;
 
 	/**
+	 * Returned by {@link #supportsOnDemandLoading()}.
+	 */
+	boolean onDemandSupported;
+
+	/**
+	 * What {@link #loadsOnDemand()} said during {@link #configure(SectionNode)}, or null before it's called.
+	 */
+	@Nullable Boolean onDemandInConfigure;
+
+	/**
 	 * The {@link System#nanoTime()} of every call to {@link #save(Batch)}, including failed calls.
 	 */
 	final List<Long> saveAttemptTimes = new CopyOnWriteArrayList<>();
@@ -113,6 +123,28 @@ class RecordingStorage extends VariableStorage {
 	 * If set, {@link #load(LoadListener)} throws it after reporting everything in {@link #saved}.
 	 */
 	volatile @Nullable IOException failLoad;
+
+	/**
+	 * Every request passed to {@link #load(LoadRequest, LoadListener)}, in order, including failed ones.
+	 */
+	final List<LoadRequest> requests = new CopyOnWriteArrayList<>();
+
+	/**
+	 * If set, {@link #load(LoadRequest, LoadListener)} throws it, after recording the request.
+	 */
+	volatile @Nullable IOException failRequests;
+
+	/**
+	 * If set, {@link #load(LoadRequest, LoadListener)} counts down {@link #requestStarted} after recording the request
+	 * and taking its snapshot of the stored data, then waits until this is counted down before passing it on,
+	 * standing in for a slow read.
+	 */
+	volatile @Nullable CountDownLatch blockRequests;
+
+	/**
+	 * Counted down by {@link #load(LoadRequest, LoadListener)} when it starts waiting on {@link #blockRequests}.
+	 */
+	volatile CountDownLatch requestStarted = new CountDownLatch(1);
 
 	/**
 	 * How often {@link #close()} was called.
@@ -211,7 +243,7 @@ class RecordingStorage extends VariableStorage {
 	 */
 	static void awaitSavingIdle(VariableStorageManager manager) {
 		for (VariableStorage storage : manager.storages()) {
-			if (storage instanceof RecordingStorage recording && !storage.loadFailed)
+			if (storage instanceof RecordingStorage recording && !storage.disabled)
 				recording.awaitSavingIdle();
 		}
 	}
@@ -231,7 +263,18 @@ class RecordingStorage extends VariableStorage {
 	 * @return this storage
 	 */
 	RecordingStorage setPrefixesForTest(String @Nullable ... prefixes) {
-		setField("prefixes", prefixes == null ? null : prefixes.clone());
+		setField("prefixes", prefixes == null ? StoragePrefixes.ALL : new StoragePrefixes(prefixes.clone()));
+		return this;
+	}
+
+	/**
+	 * Makes the storage load on demand, as {@code loading: on demand} in its config would.
+	 *
+	 * @return this storage
+	 */
+	RecordingStorage loadOnDemandForTest() {
+		onDemandSupported = true;
+		setField("onDemand", true);
 		return this;
 	}
 
@@ -247,7 +290,13 @@ class RecordingStorage extends VariableStorage {
 
 	@Override
 	protected boolean configure(SectionNode node) {
+		onDemandInConfigure = loadsOnDemand();
 		return true;
+	}
+
+	@Override
+	protected boolean supportsOnDemandLoading() {
+		return onDemandSupported;
 	}
 
 	@Override
@@ -256,10 +305,40 @@ class RecordingStorage extends VariableStorage {
 		synchronized (saved) {
 			stored = new TreeMap<>(saved); // sorted, so loading order is predictable
 		}
-		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet())
-			listener.loaded(entry.getKey(), entry.getValue());
+		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet()) {
+			if (loadsOnDemand()) {
+				listener.stored(entry.getKey());
+			} else {
+				listener.loaded(entry.getKey(), entry.getValue());
+			}
+		}
 		if (failLoad != null)
 			throw failLoad;
+	}
+
+	@Override
+	protected void load(LoadRequest request, LoadListener listener) throws IOException {
+		requests.add(request);
+		Map<String, SerializedVariable.Value> stored;
+		synchronized (saved) {
+			stored = new TreeMap<>(saved);
+		}
+		CountDownLatch block = blockRequests;
+		if (block != null) {
+			requestStarted.countDown();
+			try {
+				if (!block.await(10, TimeUnit.SECONDS))
+					throw new IOException("a request was blocked for too long");
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+		if (failRequests != null)
+			throw failRequests;
+		for (Map.Entry<String, SerializedVariable.Value> entry : stored.entrySet()) {
+			if (request.covers(entry.getKey()))
+				listener.loaded(entry.getKey(), entry.getValue());
+		}
 	}
 
 	@Override

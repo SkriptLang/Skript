@@ -12,6 +12,8 @@ import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.skriptlang.skript.variables.VariableMap;
+import org.skriptlang.skript.variables.storage.LoadListener;
+import org.skriptlang.skript.variables.storage.LoadRequest;
 import org.skriptlang.skript.variables.storage.VariableStorage;
 import org.skriptlang.skript.variables.storage.VariableStorageManager;
 
@@ -28,10 +30,12 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 import static org.junit.Assert.*;
@@ -530,6 +534,90 @@ public class MySQLStorageTest {
 		assertEquals(expected, loaded());
 	}
 
+	@Test
+	public void loadingOnDemandStreamsOnlyNames() throws Exception {
+		needsServer();
+		int count = 5_500; // enough rows that the names have to be streamed, like a full load's rows
+		SerializedVariable[] changes = new SerializedVariable[count];
+		for (int i = 0; i < count; i++)
+			changes[i] = change("many::" + i, String.valueOf(i));
+		save(loadedStorage(), List.of(), changes);
+		closeAll();
+
+		VariableMap globals = VariableMap.concurrent();
+		JdbcStorage storage = storage(loadExpecting(globals, true, database("default", "loading: on demand")));
+		assertEquals("no values are put in memory, and MySQL didn't fall back to startup", Map.of(), globals.getAll());
+
+		Set<String> names = new HashSet<>();
+		storage.load(new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {
+				fail("an on-demand storage shouldn't pass the value of '" + name + "'");
+			}
+
+			@Override
+			public void stored(String name) {
+				names.add(name);
+			}
+		});
+		assertEquals(count, names.size());
+		assertTrue(names.contains("many::0") && names.contains("many::" + (count - 1)));
+	}
+
+	/**
+	 * Reads a request from the storage, and returns what it read as text, failing if a name is read twice.
+	 */
+	private static Map<String, String> read(JdbcStorage storage, LoadRequest request) throws IOException {
+		Map<String, String> values = new HashMap<>();
+		storage.load(request, new LoadListener() {
+			@Override
+			public void loaded(String name, SerializedVariable.Value value) {
+				assertNull("'" + name + "' was read twice", values.put(name, new String(value.data, StandardCharsets.UTF_8)));
+			}
+
+			@Override
+			public void stored(String name) {
+				fail("a request's read shouldn't pass names without values, but passed '" + name + "'");
+			}
+		});
+		return values;
+	}
+
+	@Test
+	public void aPrefixReadsItsWholeListAndNothingElse() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "parent"), change("a::1", "one"), change("a::b::2", "two"),
+			change("a:x", "single colon"), change("a:;x", "at the upper bound"), change("ab::1", "sibling"),
+			change("A::1", "other case"), change("ä::名前", "wert"), change("äb::x", "sibling"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+
+		// the binary collation compares by code point, so the range holds exactly the list, case and all
+		assertEquals(Map.of("a::1", "one", "a::b::2", "two"), read(storage, LoadRequest.of(List.of("a::"), List.of())));
+		assertEquals(Map.of("ä::名前", "wert"), read(storage, LoadRequest.of(List.of("ä::"), List.of())));
+	}
+
+	@Test
+	public void manyNamesAreReadInChunks() throws Exception {
+		needsServer();
+		int count = 1_234; // two full chunks of 500 and a shorter last one
+		SerializedVariable[] changes = new SerializedVariable[count];
+		Map<String, String> expected = new HashMap<>();
+		List<String> asked = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			changes[i] = change("n" + i, String.valueOf(i));
+			expected.put("n" + i, String.valueOf(i));
+			asked.add("n" + i);
+		}
+		asked.add("missing");
+		JdbcStorage storage = loadedStorage();
+		save(storage, List.of(), changes);
+		closeAll();
+		storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+
+		assertEquals(expected, read(storage, LoadRequest.names(asked)));
+	}
+
 	// ---- limits ----
 
 	@Test
@@ -615,6 +703,64 @@ public class MySQLStorageTest {
 		loadExpecting(VariableMap.concurrent(), true, database("default", "type: mariadb"));
 
 		assertEquals(0L, count("1 = 1"));
+	}
+
+	// ---- the connection for loads on demand ----
+
+	@Test
+	public void loadsUseTheirOwnConnectionAndDontWaitBehindASave() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+		assertNull("not opened until the first load", JdbcConnections.loadConnection(storage));
+
+		List<Map<String, String>> read = new ArrayList<>();
+		long took = JdbcConnections.whileMainLockIsHeld(storage,
+			() -> read.add(read(storage, LoadRequest.names(List.of("a")))));
+		assertEquals(List.of(Map.of("a", "one")), read);
+		assertTrue("the load waited for the main connection's lock: " + took + " ms", took < 5_000);
+		assertNotNull(JdbcConnections.loadConnection(storage));
+		assertNotSame(JdbcConnections.mainConnection(storage), JdbcConnections.loadConnection(storage));
+	}
+
+	@Test
+	public void aStuckLoadGivesUpAfterItsQueryTimeoutAndReconnects() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
+		read(storage, LoadRequest.names(List.of("a")));
+
+		// another session's write lock on the table blocks the load's read until the query timeout
+		long start = System.nanoTime();
+		try (Connection locker = open(); Statement statement = locker.createStatement()) {
+			statement.execute("LOCK TABLES " + TABLE + " WRITE");
+			assertThrows(IOException.class, () -> read(storage, LoadRequest.names(List.of("a"))));
+			statement.execute("UNLOCK TABLES");
+		}
+		long took = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+		assertTrue("gave up after " + took + " ms", took >= 9_000 && took < 30_000);
+		assertNull("dropped after the failure", JdbcConnections.loadConnection(storage));
+
+		assertEquals(Map.of("a", "one"), read(storage, LoadRequest.names(List.of("a"))));
+	}
+
+	@Test
+	public void closingClosesBothConnections() throws Exception {
+		needsServer();
+		save(loadedStorage(), List.of(), change("a", "one"));
+		closeAll();
+		VariableStorageManager manager = loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand"));
+		JdbcStorage storage = storage(manager);
+		read(storage, LoadRequest.names(List.of("a")));
+		Connection main = JdbcConnections.mainConnection(storage), loads = JdbcConnections.loadConnection(storage);
+		assertNotNull(main);
+		assertNotNull(loads);
+
+		closeAll();
+		assertTrue(main.isClosed());
+		assertTrue(loads.isClosed());
 	}
 
 }
