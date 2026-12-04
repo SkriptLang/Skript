@@ -60,7 +60,6 @@ final class LoadTickets {
 		int count;
 		Mode mode = Mode.SHARED;
 		CompletableFuture<Void> whenLoaded = CompletableFuture.completedFuture(null);
-		Map<VariableStorage, Long> versions = Map.of();
 
 		Ticket(String key, boolean list) {
 			this.key = key;

@@ -135,11 +135,6 @@ class RecordingStorage extends VariableStorage {
 	volatile @Nullable IOException failRequests;
 
 	/**
-	 * Returned by {@link #load(LoadRequest, LoadListener)}.
-	 */
-	volatile long requestVersion = UNKNOWN_VERSION;
-
-	/**
 	 * If set, {@link #load(LoadRequest, LoadListener)} counts down {@link #requestStarted} after recording the request
 	 * and taking its snapshot of the stored data, then waits until this is counted down before passing it on,
 	 * standing in for a slow read.
@@ -322,7 +317,7 @@ class RecordingStorage extends VariableStorage {
 	}
 
 	@Override
-	protected long load(LoadRequest request, LoadListener listener) throws IOException {
+	protected void load(LoadRequest request, LoadListener listener) throws IOException {
 		requests.add(request);
 		Map<String, SerializedVariable.Value> stored;
 		synchronized (saved) {
@@ -344,7 +339,6 @@ class RecordingStorage extends VariableStorage {
 			if (request.covers(entry.getKey()))
 				listener.loaded(entry.getKey(), entry.getValue());
 		}
-		return requestVersion;
 	}
 
 	@Override

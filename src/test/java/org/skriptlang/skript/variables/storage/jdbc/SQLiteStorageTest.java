@@ -37,7 +37,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.stream.Stream;
 
@@ -705,18 +704,6 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void aReadReturnsTheCounterItSaw() throws Exception {
-		createTables();
-		insert("a", "1");
-		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
-		sql("UPDATE " + TABLE + "_meta SET version = 7 WHERE id = 0");
-
-		ValueCollector collector = new ValueCollector();
-		assertEquals(7, storage.load(LoadRequest.names(List.of("a")), collector));
-		assertEquals("the read doesn't move where polling starts", 0, storage.loadedVersion());
-	}
-
-	@Test
 	public void aReadSeesWhatThisServerSaved() throws Exception {
 		createTables();
 		JdbcStorage storage = storage(loadOnDemand(VariableMap.concurrent()));
@@ -1155,12 +1142,12 @@ public class SQLiteStorageTest {
 		read(storage, LoadRequest.names(List.of("a")));
 		Connection before = JdbcConnections.loadConnection(storage);
 
-		sql("ALTER TABLE " + TABLE + "_meta RENAME TO hidden_meta");
+		sql("ALTER TABLE " + TABLE + " RENAME TO hidden_variables");
 		assertThrows(IOException.class, () -> read(storage, LoadRequest.names(List.of("a"))));
 		assertNull("dropped after the failure", JdbcConnections.loadConnection(storage));
 		assertTrue(before.isClosed());
 
-		sql("ALTER TABLE hidden_meta RENAME TO " + TABLE + "_meta");
+		sql("ALTER TABLE hidden_variables RENAME TO " + TABLE);
 		assertEquals(Map.of("a", "one"), read(storage, LoadRequest.names(List.of("a"))));
 		assertNotNull(JdbcConnections.loadConnection(storage));
 	}

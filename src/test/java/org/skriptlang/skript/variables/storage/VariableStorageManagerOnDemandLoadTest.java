@@ -11,7 +11,6 @@ import org.skriptlang.skript.variables.storage.LoadTickets.Ticket;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -194,14 +193,6 @@ public class VariableStorageManagerOnDemandLoadTest {
 		assertNull(globals.getVariable("coins::1"));
 		assertEquals(List.of(), storage.requests.get(0).prefixes());
 		assertEquals(Set.of("coins"), storage.requests.get(0).names());
-	}
-
-	@Test
-	public void theReadsVersionIsKeptPerStorage() {
-		storage.requestVersion = 42;
-		load(storage);
-		loaded("a::*");
-		assertEquals(Map.of(storage, 42L), listTicket("a::").versions);
 	}
 
 	@Test
@@ -504,7 +495,6 @@ public class VariableStorageManagerOnDemandLoadTest {
 		assertNull(globals.getVariable("a::b::9"));
 		assertEquals(1, first.requests.size());
 		assertEquals(1, storage.requests.size());
-		assertEquals(Set.of(first, storage), listTicket("a::").versions.keySet());
 		assertTrue(manager.isAccessible("a::"));
 	}
 

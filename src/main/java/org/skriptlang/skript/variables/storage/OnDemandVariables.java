@@ -295,13 +295,10 @@ final class OnDemandVariables {
 			return;
 		}
 		// for each storage
-		Map<VariableStorage, Long> versions = new HashMap<>();
 		for (int i = 0; i < reading.size(); i++) {
 			VariableStorage storage = reading.get(i);
 			// get the results
 			LoadResult result = reads.get(i).join();
-			// save version for monitor changes safety (since those go through main conn not load conn, could race)
-			versions.put(storage, result.version());
 			int unreadable = 0;
 			for (SerializedVariable variable : result.values()) {
 				// for each value read, we double-check routing and that it isn't already in memory somehow
@@ -322,7 +319,6 @@ final class OnDemandVariables {
 					+ " probably because their type no longer exists. They are left in the database as they are.");
 			}
 		}
-		ticket.versions = Map.copyOf(versions);
 		// make sure we are still in fact wanted and mark loading complete
 		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
 		if (loaded.markLoaded(ticket) == Next.UNLOAD)
