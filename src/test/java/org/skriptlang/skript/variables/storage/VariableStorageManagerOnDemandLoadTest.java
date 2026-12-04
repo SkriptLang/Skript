@@ -148,6 +148,42 @@ public class VariableStorageManagerOnDemandLoadTest {
 	}
 
 	@Test
+	public void aReadBackByTickEndIsFinishedThereWithoutItsMainThreadTask() throws Exception {
+		store("a::1", "one");
+		load(storage);
+		CompletableFuture<Void> load = manager.hold(List.of("a::*"));
+		Runnable queuedFinish = mainTasks.poll(10, TimeUnit.SECONDS); // queued once the read is back
+		assertNotNull("the read never finished", queuedFinish);
+
+		manager.tickEnd(System.nanoTime(), System.nanoTime() + A_DAY);
+		assertTrue(load.isDone());
+		assertEquals("one", globals.getVariable("a::1"));
+
+		queuedFinish.run(); // the attempt was already finished, so this does nothing
+		assertEquals(1, storage.requests.size());
+		assertEquals("one", globals.getVariable("a::1"));
+		assertTrue(manager.isAccessible("a::1"));
+	}
+
+	@Test
+	public void aTickWithNoTimeLeftDoesntWaitForReads() throws Exception {
+		store("a::1", "one");
+		load(storage);
+		blockRequests(storage);
+		CompletableFuture<Void> load = manager.hold(List.of("a::*"));
+		awaitRequest(storage);
+
+		long now = System.nanoTime();
+		manager.tickEnd(now, now);
+		assertTrue("it waited", System.nanoTime() - now < TimeUnit.MILLISECONDS.toNanos(1));
+		assertFalse(load.isDone());
+
+		unblockRequests(storage);
+		await(load);
+		assertEquals("one", globals.getVariable("a::1"));
+	}
+
+	@Test
 	public void aHeldNameReadsOnlyItself() {
 		store("coins", "5");
 		store("coins::1", "in a list");
@@ -229,7 +265,9 @@ public class VariableStorageManagerOnDemandLoadTest {
 		loaded("a::*", "b");
 		assertEquals("one", globals.getVariable("a::1"));
 		assertEquals("two", globals.getVariable("b"));
-		assertEquals(2, storage.requests.size());
+		// read once each, together or apart depending on whether the load thread batched them
+		assertEquals(List.of("a::"), storage.requests.stream().flatMap(request -> request.prefixes().stream()).toList());
+		assertEquals(List.of("b"), storage.requests.stream().flatMap(request -> request.names().stream()).toList());
 
 		release("a::*", "b");
 		assertEquals(State.UNLOADING, listTicket("a::").state);

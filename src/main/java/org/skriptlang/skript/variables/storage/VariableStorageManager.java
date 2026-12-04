@@ -442,6 +442,15 @@ public final class VariableStorageManager {
 		onDemand.release(roots);
 	}
 
+	/**
+	 * Forcibly load a set of variables, blocking until they're all loaded or the timeout is reached.
+	 * If the timeout is reached, the loads continue in the background, and the holds are kept.
+	 * Main thread only!
+	 *
+	 * @param roots        The variable names to load: `a`, `b::*`.
+	 * @param timeoutNanos How long to block at most
+	 * @return Whether every variable name is loaded once this returns
+	 */
 	public boolean forceLoad(Collection<String> roots, long timeoutNanos) {
 		return onDemand.forceLoad(roots, timeoutNanos);
 	}

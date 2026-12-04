@@ -405,21 +405,27 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	private void readPrefixes(Connection connection, List<String> prefixes, LoadListener listener, LoadProblems problems,
 							  int queryTimeoutSeconds) throws SQLException {
-		if (prefixes.isEmpty())
-			return;
-		try (PreparedStatement statement = connection.prepareStatement(
-			"SELECT name, type, value FROM " + table + " WHERE name >= ? AND name < ?")) {
-			statement.setFetchSize(loadFetchSize()); // a list can be big, so MySQL must stream it
-			statement.setQueryTimeout(queryTimeoutSeconds);
-			for (String prefix : prefixes) {
-				statement.setString(1, prefix);
-				statement.setString(2, prefix.substring(0, prefix.length() - 1) + ';');
+		for (int start = 0; start < prefixes.size(); start += PREFIXES_PER_READ) {
+			List<String> chunk = prefixes.subList(start, Math.min(start + PREFIXES_PER_READ, prefixes.size()));
+			String sql = "SELECT name, type, value FROM " + table + " WHERE "
+				+ "(name >= ? AND name < ?) OR ".repeat(chunk.size() - 1) + "(name >= ? AND name < ?)";
+			try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				statement.setFetchSize(loadFetchSize()); // a list can be big, so MySQL must stream it
+				statement.setQueryTimeout(queryTimeoutSeconds);
+				for (int i = 0; i < chunk.size(); i++) {
+					String prefix = chunk.get(i);
+					statement.setString(2 * i + 1, prefix);
+					statement.setString(2 * i + 2, prefix.substring(0, prefix.length() - 1) + ';');
+				}
 				try (ResultSet rows = statement.executeQuery()) {
 					passRows(rows, listener, problems);
 				}
 			}
 		}
 	}
+
+	// how many prefixes one read asks for, two parameters each
+	private static final int PREFIXES_PER_READ = 64;
 
 	// how many names one read asks for. Old SQLite builds allow at most 999 parameters
 	private static final int NAMES_PER_READ = 500;

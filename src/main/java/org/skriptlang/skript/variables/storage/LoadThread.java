@@ -1,10 +1,15 @@
 package org.skriptlang.skript.variables.storage;
 
+import ch.njol.skript.lang.Variable;
 import ch.njol.skript.variables.SerializedVariable;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
@@ -51,6 +56,11 @@ final class LoadThread {
 	}
 
 	private static final LoadJob STOP = new LoadJob(LoadRequest.names(List.of()), new CompletableFuture<>());
+	/**
+	 * How many queued loads are read together at most. Loads queued while a read runs are read as one request,
+	 * which saves a round trip each on MySQL.
+	 */
+	static final int MAX_BATCH = 64;
 
 	private final String storageName;
 	private final Reader reader;
@@ -158,12 +168,74 @@ final class LoadThread {
 				return;
 			if (job.future().isDone())
 				continue; // already timed out before we got to it
-			try {
-				job.future().complete(reader.read(job.request()));
-			} catch (Throwable e) { // nothing may kill this thread, or every later load would hang until it times out
-				job.future().completeExceptionally(e);
+			List<LoadJob> batch = new ArrayList<>();
+			batch.add(job);
+			while (batch.size() < MAX_BATCH) {
+				LoadJob next = loadJobs.pollFirst();
+				if (next == null)
+					break;
+				if (next == STOP) {
+					loadJobs.offerFirst(STOP);
+					break;
+				}
+				if (!next.future().isDone())
+					batch.add(next);
 			}
+			read(batch);
 		}
+	}
+
+	/**
+	 * Reads a batch of loads as one request, and gives each load only what its own request covers.
+	 * If the read fails, every load in the batch fails with it.
+	 *
+	 * @param batch The loads to read, none of them done yet
+	 */
+	private void read(List<LoadJob> batch) {
+		try {
+			if (batch.size() == 1) {
+				batch.getFirst().future().complete(reader.read(batch.getFirst().request()));
+				return;
+			}
+			// which jobs asked for each name and prefix, so each row finds its jobs without checking every job
+			Map<String, List<LoadJob>> byName = new HashMap<>();
+			Map<String, List<LoadJob>> byPrefix = new HashMap<>();
+			Map<LoadJob, List<SerializedVariable>> values = new IdentityHashMap<>();
+			for (LoadJob job : batch) {
+				for (String name : job.request().names())
+					byName.computeIfAbsent(name, k -> new ArrayList<>(1)).add(job);
+				for (String prefix : job.request().prefixes())
+					byPrefix.computeIfAbsent(prefix, k -> new ArrayList<>(1)).add(job);
+				values.put(job, new ArrayList<>());
+			}
+			LoadResult result = reader.read(LoadRequest.of(byPrefix.keySet(), byName.keySet()));
+			for (SerializedVariable value : result.values()) {
+				String name = value.name;
+				addTo(byName.get(name), value, values);
+				// prefixes end with the separator, so only the name's own levels can cover it
+				for (int i = name.indexOf(Variable.SEPARATOR); i >= 0; i = name.indexOf(Variable.SEPARATOR, i + Variable.SEPARATOR.length()))
+					addTo(byPrefix.get(name.substring(0, i + Variable.SEPARATOR.length())), value, values);
+			}
+			for (LoadJob job : batch)
+				job.future().complete(new LoadResult(values.get(job), result.version()));
+		} catch (Throwable e) { // nothing may kill this thread, or every later load would hang until it times out
+			for (LoadJob job : batch)
+				job.future().completeExceptionally(e);
+		}
+	}
+
+	/**
+	 * Helper to add a value read to the results of each load that asked for it.
+	 *
+	 * @param jobs   The loads that asked for it, or null if none did this way
+	 * @param value  The value read
+	 * @param values The results so far, by load
+	 */
+	private static void addTo(@Nullable List<LoadJob> jobs, SerializedVariable value, Map<LoadJob, List<SerializedVariable>> values) {
+		if (jobs == null)
+			return;
+		for (LoadJob job : jobs)
+			values.get(job).add(value);
 	}
 
 }

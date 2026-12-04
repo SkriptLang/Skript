@@ -82,6 +82,7 @@ final class OnDemandVariables {
 			if (next != Next.NOTHING)
 				waits.add(whenLoaded);
 		}
+		runCompletions();
 		return CompletableFuture.allOf(waits.toArray(new CompletableFuture[0]));
 	}
 
@@ -125,6 +126,13 @@ final class OnDemandVariables {
 			// if we are already loading this async, cancel that one
 			if (next == Next.WAIT) {
 				Attempt running = attempts.get(ticket);
+				// its read is back already, so finish it here instead of reading again
+				if (running != null && running.all().isDone() && !running.all().isCompletedExceptionally()) {
+					finishLoad(ticket, running, null);
+					if (ticket.state != LoadTickets.State.LOADED)
+						allLoaded = false;
+					continue;
+				}
 				if (running != null)
 					running.cancel();
 			}
@@ -137,8 +145,10 @@ final class OnDemandVariables {
 			forced.add(ticket);
 			forcedAttempts.add(attempt);
 		}
-		if (forced.isEmpty())
+		if (forced.isEmpty()) {
+			resumeLater();
 			return allLoaded;
+		}
 
 		// combined future
 		CompletableFuture<Void> all = CompletableFuture.allOf(forcedAttempts.stream()
@@ -163,6 +173,7 @@ final class OnDemandVariables {
 			if (ticket.state != LoadTickets.State.LOADED)
 				allLoaded = false;
 		}
+		resumeLater();
 		return allLoaded;
 	}
 
@@ -254,7 +265,10 @@ final class OnDemandVariables {
 	// helper to attach a main-thread call to finishLoad when they're done
 	private void finishLater(Ticket ticket, Attempt attempt) {
 		// when they're all done loading, queue on main thread for deserialization and insertion to memory (see finishLoad)
-		attempt.all().whenComplete((ignored, error) -> manager.queueReport(() -> finishLoad(ticket, attempt, error)));
+		attempt.all().whenComplete((ignored, error) -> manager.queueReport(() -> {
+			finishLoad(ticket, attempt, error);
+			runCompletions();
+		}));
 	}
 
 	/**
@@ -313,24 +327,98 @@ final class OnDemandVariables {
 		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
 		if (loaded.markLoaded(ticket) == Next.UNLOAD)
 			startUnload(ticket);
-		whenLoaded.complete(null);
+		completions.add(new Completion(whenLoaded, null));
 	}
 
 	private void failLoad(Ticket ticket, Throwable error) {
 		CompletableFuture<Void> whenLoaded = ticket.whenLoaded;
 		loaded.markLoadFailed(ticket);
-		whenLoaded.completeExceptionally(error);
+		completions.add(new Completion(whenLoaded, error));
+	}
+
+	/**
+	 * Loads that finished or failed but haven't told their waiting scripts yet.
+	 * Completing a load resumes the scripts waiting on it, so it's done once the loads are settled, never midway.
+	 * Main thread only!
+	 */
+	private final List<Completion> completions = new ArrayList<>();
+
+	/**
+	 * A finished load that still has to complete its future.
+	 *
+	 * @param whenLoaded The ticket's future to complete
+	 * @param error      What the load failed with, or null if it succeeded
+	 */
+	private record Completion(CompletableFuture<Void> whenLoaded, @Nullable Throwable error) {
+
+		/**
+		 * Completes the future, resuming every script waiting on it.
+		 */
+		void run() {
+			if (error == null) {
+				whenLoaded.complete(null);
+			} else {
+				whenLoaded.completeExceptionally(error);
+			}
+		}
+
+	}
+
+	/**
+	 * Completes every pending load, resuming the scripts waiting on them right here.
+	 * Keeps going until none are left, since resumed scripts can load (and finish loading) more.
+	 * Main thread only!
+	 */
+	private void runCompletions() {
+		while (!completions.isEmpty()) {
+			// copied, since the scripts it resumes may load and finish more
+			List<Completion> run = List.copyOf(completions);
+			completions.clear();
+			for (Completion completion : run)
+				completion.run();
+		}
+	}
+
+	/**
+	 * For force loads: completes the pending loads without making the forcing script run other scripts mid-effect.
+	 * Loads nothing waits on are completed now, since nothing resumes. The rest are queued with the reports,
+	 * so their scripts resume at the end of this tick or the start of the next.
+	 * Main thread only!
+	 */
+	private void resumeLater() {
+		List<Completion> waitedOn = new ArrayList<>();
+		for (Completion completion : completions) {
+			if (completion.whenLoaded().getNumberOfDependents() == 0) {
+				completion.run(); // nothing waits on it, so nothing resumes
+			} else {
+				waitedOn.add(completion);
+			}
+		}
+		completions.clear();
+		if (!waitedOn.isEmpty())
+			manager.queueReport(() -> waitedOn.forEach(Completion::run));
 	}
 
 	// --------------------- UNLOADS -------------------------
 
 	private static final long UNLOAD_BUDGET_NANOS = TimeUnit.MILLISECONDS.toNanos(5);
 	private static final int UNLOAD_CHECK_EVERY = 32;
+	private static final long LOAD_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(2);
 
 	private final Map<Ticket, Unload> unloads = new LinkedHashMap<>();
+	/**
+	 * The current load attempt of each loading ticket. {@link #finishLoad} ignores any attempt that isn't in here,
+	 * so a cancelled async attempt can't finish (or fail) a ticket that a force load took over.
+	 */
 	private final Map<Ticket, Attempt> attempts = new HashMap<>();
 
-	// helper class for a load attempt, used to track separate attempts at loading specific tickets to prevent conflicts between force and async loads.
+	/**
+	 * A single attempt at loading a ticket, used to tell separate force and async loads of the same ticket apart.
+	 *
+	 * @param reading The storages being read, in the same order as {@code reads}
+	 * @param reads   The read of each storage
+	 * @param all     Completes once every read is done, failed or cancelled
+	 */
 	private record Attempt(List<VariableStorage> reading, List<CompletableFuture<LoadResult>> reads,
 	                       CompletableFuture<Void> all) {
 
@@ -365,6 +453,16 @@ final class OnDemandVariables {
 
 	// Return all single variable names to unload that are covered by this ticket
 	private List<String> unloadable(Ticket ticket) {
+		List<String> names = inMemoryUnder(ticket);
+		names.removeIf(name -> mustStay(name, ticket));
+		return names;
+	}
+
+	/**
+	 * @param ticket The ticket to check
+	 * @return Every variable name in memory that the ticket covers, whether or not it can be unloaded
+	 */
+	private List<String> inMemoryUnder(Ticket ticket) {
 		List<String> names = new ArrayList<>();
 		if (ticket.list) {
 			// get all variables to unload under this ticket's list
@@ -373,12 +471,38 @@ final class OnDemandVariables {
 			// just a single name
 			names.add(ticket.key);
 		}
-		names.removeIf(name -> {
-			// this makes sure that we should actually be unloading this and that it's not held by some other ticket.
-			VariableStorage storage = manager.route(name);
-			return storage == null || !storage.loadsOnDemand() || loaded.hasInMemory(name, ticket);
-		});
 		return names;
+	}
+
+	/**
+	 * Makes sure we should actually be unloading this and that it's not held by some other ticket.
+	 *
+	 * @param name   The variable name to check
+	 * @param ticket The ticket being unloaded
+	 * @return Whether the variable has to stay in memory: it isn't saved, doesn't load on demand, or another ticket has it
+	 */
+	private boolean mustStay(String name, Ticket ticket) {
+		VariableStorage storage = manager.route(name);
+		return storage == null || !storage.loadsOnDemand() || loaded.hasInMemory(name, ticket);
+	}
+
+	/**
+	 * Takes an unloaded ticket's variables out of memory, once they're saved. Only the ones that don't have to stay.
+	 * If none have to stay, a list is cleared in one go instead of one variable at a time.
+	 *
+	 * @param ticket The ticket that finished unloading
+	 */
+	private void removeFromMemory(Ticket ticket) {
+		List<String> names = inMemoryUnder(ticket);
+		int found = names.size();
+		names.removeIf(name -> mustStay(name, ticket));
+		// nothing in the list has to stay, so it can go in one step instead of one variable at a time
+		if (ticket.list && found > 0 && names.size() == found) {
+			globals.setVariable(ticket.key + "*", null);
+			return;
+		}
+		for (String name : names)
+			globals.setVariable(name, null);
 	}
 
 	// helper to get all the names of the recursive children of a list from memory
@@ -403,8 +527,68 @@ final class OnDemandVariables {
 	 * @param deadline When this must stop in nano time
 	 */
 	void tick(long now, long deadline) {
+		if (!attempts.isEmpty()) {
+			finishArrivedLoads(now, deadline);
+			now = System.nanoTime();
+		}
 		if (!unloads.isEmpty())
 			unloadTick(deadline - (now + UNLOAD_BUDGET_NANOS) < 0 ? deadline : now + UNLOAD_BUDGET_NANOS);
+	}
+
+	/**
+	 * Finishes the loads whose reads are back, so the scripts waiting on them carry on this tick instead of the next.
+	 * If the tick has time to spare, waits up to {@link #LOAD_WAIT_NANOS} for reads still running.
+	 * Goes again while that window lasts, since the scripts it resumes may start loads of their own.
+	 * Main thread only!
+	 *
+	 * @param now      Current nano time
+	 * @param deadline When this tick's work must stop in nano time
+	 */
+	private void finishArrivedLoads(long now, long deadline) {
+		// only wait out reads still running when the tick has time to spare: a server that's behind gets the
+		// minimum budget, and shouldn't spend it waiting
+		long waitUntil = deadline - now <= TickBudget.MIN_NANOS ? now
+			: deadline - (now + LOAD_WAIT_NANOS) < 0 ? deadline : now + LOAD_WAIT_NANOS;
+		while (true) {
+			awaitRunningAttempts(waitUntil);
+			boolean finishedAny = false;
+			// copied, since finishing resumes scripts, which may start or finish other loads
+			for (Map.Entry<Ticket, Attempt> entry : List.copyOf(attempts.entrySet())) {
+				Attempt attempt = entry.getValue();
+				if (attempt.all().isDone()) {
+					finishLoad(entry.getKey(), attempt, attempt.error());
+					finishedAny = true;
+				}
+			}
+			runCompletions();
+			// the scripts it resumed may have started loads of their own: go again while the window lasts
+			if (!finishedAny || System.nanoTime() - waitUntil >= 0)
+				return;
+		}
+	}
+
+	/**
+	 * Blocks until every running load attempt is done, or the time is up. Doesn't finish anything itself.
+	 *
+	 * @param waitUntil When to stop waiting in nano time
+	 */
+	private void awaitRunningAttempts(long waitUntil) {
+		long timeout = waitUntil - System.nanoTime();
+		if (timeout <= 0)
+			return;
+		List<CompletableFuture<Void>> running = new ArrayList<>();
+		for (Attempt attempt : attempts.values()) {
+			if (!attempt.all().isDone())
+				running.add(attempt.all());
+		}
+		if (running.isEmpty())
+			return;
+		try {
+			CompletableFuture.allOf(running.toArray(new CompletableFuture[0])).get(timeout, TimeUnit.NANOSECONDS);
+		} catch (TimeoutException | ExecutionException ignored) {
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	// process unloads until done or deadline is reached
@@ -434,8 +618,7 @@ final class OnDemandVariables {
 			if (!isSaved(unload.waitFor) || loaded.hasLoadingOverlap(ticket))
 				continue;
 			// once they're safely saved we can remove them all from memory and mark unloaded
-			for (String name : unloadable(ticket))
-				globals.setVariable(name, null);
+			removeFromMemory(ticket);
 			loaded.markUnloaded(ticket);
 			jobs.remove();
 		}

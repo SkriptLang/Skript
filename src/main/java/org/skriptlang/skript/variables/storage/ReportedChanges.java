@@ -145,6 +145,11 @@ final class ReportedChanges {
 				Skript.debug("Ignoring a change to '" + name + "' from the database '" + source.getName() + "', which doesn't save it");
 			return;
 		}
+		// unloaded data isn't in memory, and putting it there would leave it with no ticket to ever unload it
+		if (source.loadsOnDemand() && !manager.getLoadTickets().hasInMemory(name, null)) {
+			Skript.debug("Ignoring a change to '" + name + "' from the database '" + source.getName() + "', which isn't loaded");
+			return;
+		}
 		Object deserialized = null;
 		if (value != null) {
 			deserialized = deserializer.apply(value.type, value.data);
