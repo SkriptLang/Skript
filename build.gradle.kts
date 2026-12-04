@@ -82,7 +82,7 @@ tasks.shadowJar {
 	enabled = false
 }
 
-tasks.register<ShadowJar>("testJar") {
+val testJar = tasks.register<ShadowJar>("testJar") {
 	description = "Creates a JAR with test dependencies included."
 	archiveFileName = "Skript-JUnit.jar"
 	from(sourceSets.main.get().output, sourceSets.test.get().output)
@@ -130,18 +130,26 @@ tasks.withType<JavaCompile>().configureEach {
 group = "org.skriptlang"
 version = project.property("version") as String
 
-tasks.register<Jar>("sourcesJar") {
+val sourcesJar = tasks.register<Jar>("sourcesJar") {
 	description = "Creates a JAR with all sources."
 	from(sourceSets.main.get().allJava)
 	archiveClassifier = "sources"
+}
+
+val javadocJar = tasks.register<Jar>("javadocJar") {
+	description = "Creates a JAR with generated Javadoc."
+	from(tasks.javadoc)
+	archiveClassifier = "javadoc"
+
 }
 
 publishing {
 	publications {
 		create<MavenPublication>("maven") {
 			artifactId = "skript"
-			artifact(tasks.named("sourcesJar"))
-			artifact(tasks.named("jar"))
+			artifact(sourcesJar)
+			artifact(javadocJar)
+			artifact(tasks.jar)
 		}
 	}
 	repositories {
@@ -216,7 +224,7 @@ tasks.processResources {
 	)
 }
 
-tasks.register<ShadowJar>("nightlyRelease") {
+val nightlyRelease = tasks.register<ShadowJar>("nightlyRelease") {
 	description = "JAR task for nightly releases."
 
 	from(
@@ -243,7 +251,7 @@ tasks.register<ShadowJar>("nightlyRelease") {
 	archiveFileName = "Skript-nightly.jar"
 }
 
-tasks.register<ShadowJar>("githubRelease") {
+val githubRelease = tasks.register<ShadowJar>("githubRelease") {
 	description = "JAR task for GitHub releases."
 
 	from(sourceSets.main.get().output.classesDirs) // use classesDirs to exclude resources, processed below instead
@@ -304,9 +312,9 @@ fun registerSkriptTestTask(
 	group = "execution"
 
 	val jar = when (run) {
-		TestingRun.TESTS, TestingRun.NIGHTLY_DOCS -> tasks.named<ShadowJar>("nightlyRelease")
-		TestingRun.JUNIT -> tasks.named<ShadowJar>("testJar")
-		TestingRun.RELEASE_DOCS -> tasks.named<ShadowJar>("githubRelease")
+		TestingRun.TESTS, TestingRun.NIGHTLY_DOCS -> nightlyRelease
+		TestingRun.JUNIT -> testJar
+		TestingRun.RELEASE_DOCS -> githubRelease
 	}
 
 	javaLauncher = javaToolchains.launcherFor {
