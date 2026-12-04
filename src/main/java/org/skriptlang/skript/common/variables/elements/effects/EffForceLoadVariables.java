@@ -21,7 +21,6 @@ import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 @Name("Force Load Variables")
 @Description("""
@@ -51,7 +50,6 @@ public class EffForceLoadVariables extends Effect {
 
 	private static final long DEFAULT_TIMEOUT_MILLIS = 250;
 	private static final long MAX_TIMEOUT_MILLIS = 5_000;
-	private static final Pattern TICKS = Pattern.compile("\\bticks?\\b");
 
 	public static void register(SyntaxRegistry registry) {
 		registry.register(
