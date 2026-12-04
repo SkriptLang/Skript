@@ -293,45 +293,6 @@ public class VariableStorageManagerMigrationTest {
 	}
 
 	@Test
-	public void aKeepLocalReportDoesntReplaceAnUnsavedChange() {
-		RecordingStorage all = storage("default");
-		assertTrue(loadStorages(all));
-		manager.set("a", "local");
-
-		all.reportUpdatedForTest("a", value("remote"), VariableStorage.ReportPolicy.KEEP_LOCAL);
-		runAllMainThreadTasks();
-		assertEquals("local", globals.getVariable("a"));
-		assertEquals(Map.of("a", "local"), stored(all)); // still saved, after the reported change
-	}
-
-	@Test
-	public void aKeepLocalReportUnderAnUnsavedClearIsIgnored() {
-		RecordingStorage all = storage("default");
-		assertTrue(loadStorages(all));
-		manager.set("a::1", "1");
-		assertTrue(all.flush());
-		manager.set("a::*", null);
-
-		all.reportUpdatedForTest("a::1", value("remote"), VariableStorage.ReportPolicy.KEEP_LOCAL);
-		runAllMainThreadTasks();
-		assertNull(globals.getVariable("a::1"));
-		assertTrue(stored(all).isEmpty()); // the clear is still saved
-	}
-
-	@Test
-	public void aKeepLocalReportIsAppliedOnceTheChangeIsSaved() {
-		RecordingStorage all = storage("default");
-		assertTrue(loadStorages(all));
-		manager.set("a", "local");
-		assertTrue(all.flush());
-
-		all.reportUpdatedForTest("a", value("remote"), VariableStorage.ReportPolicy.KEEP_LOCAL);
-		runAllMainThreadTasks();
-		assertEquals("remote", globals.getVariable("a"));
-		assertEquals(Map.of("a", "local"), stored(all)); // the reported value isn't saved back
-	}
-
-	@Test
 	public void aReportedClearOfAWholeListClearsIt() {
 		RecordingStorage all = storage("default");
 		assertTrue(loadStorages(all));
@@ -345,41 +306,6 @@ public class VariableStorageManagerMigrationTest {
 		assertNull(globals.getVariable("a::1"));
 		assertNull(globals.getVariable("a::b::2"));
 		assertEquals("own value", globals.getVariable("a"));
-	}
-
-	@Test
-	public void aKeepLocalClearKeepsUnsavedChanges() {
-		RecordingStorage all = storage("default");
-		assertTrue(loadStorages(all));
-		manager.set("a::saved", "1");
-		manager.set("a::deleted", "2");
-		assertTrue(all.flush());
-		manager.set("a::unsaved", "local");
-		manager.set("a::deleted", null);
-
-		all.reportClearedForTest("a::*", VariableStorage.ReportPolicy.KEEP_LOCAL);
-		runAllMainThreadTasks();
-		assertNull(globals.getVariable("a::saved"));
-		assertNull(globals.getVariable("a::deleted"));
-		assertEquals("local", globals.getVariable("a::unsaved"));
-		// the unsaved changes are still saved, and the reported clear isn't saved back, since its storage already has it
-		assertEquals(Map.of("a::saved", "1", "a::unsaved", "local"), stored(all));
-	}
-
-	@Test
-	public void aKeepLocalClearUnderAnUnsavedClearIsIgnored() {
-		RecordingStorage all = storage("default");
-		assertTrue(loadStorages(all));
-		manager.set("a::1", "1");
-		assertTrue(all.flush());
-		manager.set("a::*", null);
-		manager.set("a::2", "after");
-
-		all.reportClearedForTest("a::b::*", VariableStorage.ReportPolicy.KEEP_LOCAL);
-		all.reportClearedForTest("a::*", VariableStorage.ReportPolicy.KEEP_LOCAL);
-		runAllMainThreadTasks();
-		assertEquals("after", globals.getVariable("a::2"));
-		assertEquals(Map.of("a::2", "after"), stored(all));
 	}
 
 	@Test

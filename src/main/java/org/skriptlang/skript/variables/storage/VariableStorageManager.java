@@ -1055,15 +1055,15 @@ public final class VariableStorageManager {
 	private final VariableStorage.ChangeHandler reports = new VariableStorage.ChangeHandler() {
 
 		@Override
-		public void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value, VariableStorage.ReportPolicy policy) {
+		public void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value) {
 			if (!closed)
-				queueReport(() -> applyUpdate(source, name, value, policy));
+				queueReport(() -> applyUpdate(source, name, value));
 		}
 
 		@Override
-		public void cleared(VariableStorage source, String listName, VariableStorage.ReportPolicy policy) {
+		public void cleared(VariableStorage source, String listName) {
 			if (!closed)
-				queueReport(() -> applyClear(source, listName, policy));
+				queueReport(() -> applyClear(source, listName));
 		}
 
 		@Override
@@ -1126,15 +1126,14 @@ public final class VariableStorageManager {
 
 	/**
 	 * Applies a reported change to a variable, on the main thread. Ignored if the reporting storage doesn't save
-	 * the variable, or the value can't be read. Drops or keeps an unsaved local change to the variable,
-	 * as the policy says, and never queues the change for saving.
+	 * the variable, or the value can't be read. Drops any unsaved local change to the variable,
+	 * and never queues the change for saving.
 	 *
 	 * @param source the storage that reported the change
 	 * @param name   the variable's name
 	 * @param value  the new stored value, or null if the variable was deleted
-	 * @param policy what to do if the variable has an unsaved local change
 	 */
-	private void applyUpdate(VariableStorage source, String name, SerializedVariable.@Nullable Value value, VariableStorage.ReportPolicy policy) {
+	private void applyUpdate(VariableStorage source, String name, SerializedVariable.@Nullable Value value) {
 		if (route(name) != source) { // closed, ephemeral, or saved by another storage here
 			if (!closed)
 				Skript.debug("Ignoring a change to '" + name + "' from the database '" + source.getName() + "', which doesn't save it");
@@ -1149,11 +1148,7 @@ public final class VariableStorageManager {
 			}
 		}
 		Object newValue = deserialized;
-		boolean applied = source.queue().externalWrite(name, policy, () -> globals.setVariable(name, newValue));
-		if (!applied) {
-			Skript.debug("Keeping the unsaved change to '" + name + "' over the one from the database '" + source.getName() + "'");
-			return;
-		}
+		source.queue().externalWrite(name, () -> globals.setVariable(name, newValue));
 		if (value != null) // the storage has this value already, so the refresh mustn't save it back
 			refresher.recordSaved(name, value);
 	}
@@ -1161,14 +1156,13 @@ public final class VariableStorageManager {
 	/**
 	 * Applies a reported deletion of a list, on the main thread, under the reporting storage's exclusive lock.
 	 * Only the variables in the list that the storage saves are deleted, so other storages' parts of the list stay.
-	 * Ignored if the storage saves no part of the list. Drops or keeps unsaved local changes under the list,
-	 * as the policy says, and never queues the deletion for saving.
+	 * Ignored if the storage saves no part of the list. Drops unsaved local changes under the list,
+	 * and never queues the deletion for saving.
 	 *
 	 * @param source   the storage that reported the deletion
 	 * @param listName the list's full name, such as {@code a::*}
-	 * @param policy   what to do with unsaved local changes under the list
 	 */
-	private void applyClear(VariableStorage source, String listName, VariableStorage.ReportPolicy policy) {
+	private void applyClear(VariableStorage source, String listName) {
 		String listPrefix = listName.substring(0, listName.length() - 1);
 		List<VariableStorage> involved = involvedIn(listPrefix); // empty if closed or ephemeral
 		if (!involved.contains(source)) {
@@ -1179,22 +1173,8 @@ public final class VariableStorageManager {
 		ChangeQueue queue = source.queue();
 		long stamp = queue.lockExclusive();
 		try {
-			List<SerializedVariable> kept = List.of();
-			if (policy == VariableStorage.ReportPolicy.KEEP_LOCAL) {
-				kept = queue.unsavedUnder(listPrefix);
-				if (kept == null) {
-					Skript.debug("Keeping the unsaved clear of '" + listName + "' over the one from the database '" + source.getName() + "'");
-					return;
-				}
-			}
-			// the kept changes are this storage's, since its queue has them, and their values are put back after the clear
-			Object[] keptValues = new Object[kept.size()];
-			for (int i = 0; i < keptValues.length; i++)
-				keptValues[i] = globals.getVariable(kept.get(i).name);
 			// drops the unsaved local changes under the list, without asking the storage to delete it again
 			queue.recordClear(listPrefix, false);
-			for (SerializedVariable change : kept)
-				queue.putPending(change.name, change.value); // after the clear, so it doesn't drop them
 			if (involved.size() == 1 && source.accept(listPrefix)) {
 				globals.setVariable(listName, null); // the whole list is this storage's
 			} else {
@@ -1203,10 +1183,6 @@ public final class VariableStorageManager {
 				collectOwned(source, listPrefix, globals.getVariable(listName), owned);
 				for (String name : owned)
 					globals.setVariable(name, null);
-			}
-			for (int i = 0; i < keptValues.length; i++) {
-				if (keptValues[i] != null) // a kept deletion is already gone
-					globals.setVariable(kept.get(i).name, keptValues[i]);
 			}
 		} finally {
 			queue.unlockExclusive(stamp);

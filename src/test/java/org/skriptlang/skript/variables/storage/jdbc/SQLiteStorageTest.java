@@ -106,13 +106,13 @@ public class SQLiteStorageTest {
 
 	/**
 	 * An SQLite storage that sends upserts as statements of up to 3 rows and 400 bytes, the way MySQL does with 1000 rows
-	 * and its packet size, so that path is tested without a MySQL server. Its tests monitor changes, so saves also log, unless one turns that off.
+	 * and its packet size, so that path is tested without a MySQL server.
 	 * A short row, such as {@code r1 = x}, counts as 138 bytes.
 	 */
-	static final class MultiRowStorage extends ShareableSQLiteStorage {
+	static final class MultiRowStorage extends SQLiteStorage {
 
 		/**
-		 * The row count of every upsert to the main table prepared, in order. A full statement is only prepared once per save.
+		 * The row count of every upsert prepared, in order. A full statement is only prepared once per save.
 		 */
 		final List<Integer> prepared = new ArrayList<>();
 
@@ -132,21 +132,8 @@ public class SQLiteStorageTest {
 
 		@Override
 		protected String upsertSql(String table, List<String> columns, int rows) {
-			if (!table.endsWith("_log"))
-				prepared.add(rows);
+			prepared.add(rows);
 			return super.upsertSql(table, columns, rows);
-		}
-
-	}
-
-	/**
-	 * An SQLite storage that acts like it can be monitored, so the change log and pruning that databases shared between
-	 * servers need can be tested without one.
-	 */
-	static final class MonitoredStorage extends ShareableSQLiteStorage {
-
-		MonitoredStorage(SkriptAddon registeringAddon, String type) {
-			super(registeringAddon, type);
 		}
 
 	}
@@ -189,8 +176,6 @@ public class SQLiteStorageTest {
 			manager.register(null, SmallValueStorage.class, SmallValueStorage::new, "smallvalues");
 		} else if (databases.contains("type: multirow")) {
 			manager.register(null, MultiRowStorage.class, MultiRowStorage::new, "multirow");
-		} else if (databases.contains("type: monitored")) {
-			manager.register(null, MonitoredStorage.class, MonitoredStorage::new, "monitored");
 		} else if (databases.contains("type: csv")) {
 			manager.register(null, FlatFileStorage.class, FlatFileStorage::new, "csv");
 		} else {
@@ -219,14 +204,11 @@ public class SQLiteStorageTest {
 	}
 
 	/**
-	 * @return A database section for the config, with any extra lines after the file. The types that act like a shared
-	 * database monitor changes, since only then do they keep a change log
+	 * @return A database section for the config, with any extra lines after the file
 	 */
 	private static String database(String name, String type, Path file, String... extra) {
 		StringBuilder section = new StringBuilder("\t" + name + ":\n\t\ttype: " + type
 			+ "\n\t\tfile: " + file.toString().replace('\\', '/') + "\n");
-		if (type.equals("monitored") || type.equals("multirow"))
-			section.append("\t\tmonitor changes: true\n");
 		for (String line : extra)
 			section.append("\t\t").append(line).append("\n");
 		return section.toString();
@@ -321,33 +303,6 @@ public class SQLiteStorageTest {
 	}
 
 	/**
-	 * Loads the file as a storage that keeps a change log, and returns it for saving batches to it directly.
-	 */
-	private JdbcStorage loadedMonitoredStorage() {
-		return storage(loadExpecting(VariableMap.concurrent(), true, database("default", "monitored", file)));
-	}
-
-	/**
-	 * @return The name of the change log's table, if the file has one
-	 */
-	private @Nullable Object logTable() throws SQLException {
-		return query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '" + TABLE + "_log'");
-	}
-
-	/**
-	 * @return The change log's entries, each as its version and name, such as {@code 3 a::*}, in the order they're read
-	 */
-	private List<String> logEntries() throws SQLException {
-		List<String> entries = new ArrayList<>();
-		try (Connection connection = open(); Statement statement = connection.createStatement();
-			 ResultSet result = statement.executeQuery("SELECT version, name FROM " + TABLE + "_log ORDER BY version, seq")) {
-			while (result.next())
-				entries.add(result.getLong(1) + " " + result.getString(2));
-		}
-		return entries;
-	}
-
-	/**
 	 * Saves a batch straight to the storage, like its saving thread does.
 	 */
 	private static void save(JdbcStorage storage, List<String> clears, SerializedVariable... changes) throws IOException {
@@ -412,17 +367,6 @@ public class SQLiteStorageTest {
 		return ((Number) query("SELECT version FROM " + TABLE + "_meta WHERE id = 0")).longValue();
 	}
 
-	/**
-	 * Lets the storage's pruning think an hour has passed since it saw the given version,
-	 * and that it last pruned long enough ago to prune again.
-	 */
-	private static void pretendAnHourPassedSince(JdbcStorage storage, long version) {
-		long now = System.nanoTime();
-		LogPruner pruner = new LogPruner(now - TimeUnit.HOURS.toNanos(1));
-		pruner.sample(now - TimeUnit.HOURS.toNanos(2), version);
-		storage.pruner(pruner);
-	}
-
 	@Test
 	public void loadingAnEmptyFileCreatesTheTables() throws SQLException {
 		VariableStorageManager manager = load(VariableMap.concurrent());
@@ -431,26 +375,11 @@ public class SQLiteStorageTest {
 
 		assertEquals(0L, ((Number) query("SELECT COUNT(*) FROM " + TABLE)).longValue());
 		assertEquals(0L, ((Number) query("SELECT version FROM " + TABLE + "_meta WHERE id = 0")).longValue());
-		assertNull("only monitoring needs the change log", logTable());
-	}
-
-	@Test
-	public void aMonitorableTableWithoutMonitoringLogsNothing() throws Exception {
-		VariableStorageManager manager = loadExpecting(VariableMap.concurrent(), true, database("default", "multirow", file)
-			.replace("monitor changes: true", "monitor changes: false"));
-		JdbcStorage storage = storage(manager);
-		save(storage, List.of(), change("a", "1"), change("list::1", "2"));
-		save(storage, List.of("list::"), deletion("a"));
-
-		assertEquals(List.of(), names());
-		assertNull("only monitoring needs the change log", logTable());
 	}
 
 	@Test
 	public void manyDeletionsAreSentInMultiRowStatements() throws Exception {
-		VariableStorageManager manager = loadExpecting(VariableMap.concurrent(), true, database("default", "multirow", file)
-			.replace("monitor changes: true", "monitor changes: false"));
-		JdbcStorage storage = storage(manager);
+		JdbcStorage storage = loadedMultiRowStorage();
 		SerializedVariable[] changes = new SerializedVariable[10];
 		SerializedVariable[] deletions = new SerializedVariable[9];
 		for (int i = 0; i < changes.length; i++)
@@ -465,14 +394,14 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void anotherServerSavingToAnUnmonitoredTableIsWarnedAboutOnce() throws Exception {
+	public void anotherServerSavingToTheTableIsWarnedAboutOnce() throws Exception {
 		JdbcStorage storage = storage(load(VariableMap.concurrent()));
 		assertEquals(List.of(), saveWarnings(storage, change("a", "1")));
 
 		sql("UPDATE " + TABLE + "_meta SET version = version + 1 WHERE id = 0"); // as another server's save would
 		List<String> warnings = saveWarnings(storage, change("b", "2"));
 		assertEquals(warnings.toString(), 1, warnings.size());
-		assertTrue(warnings.get(0), warnings.get(0).contains("'monitor changes'"));
+		assertTrue(warnings.get(0), warnings.get(0).contains("isn't supported"));
 
 		sql("UPDATE " + TABLE + "_meta SET version = version + 1 WHERE id = 0");
 		assertEquals(List.of(), saveWarnings(storage, change("c", "3"))); // once is enough
@@ -486,14 +415,6 @@ public class SQLiteStorageTest {
 		assertEquals(1, saveWarnings(storage, change("a", "1")).size());
 	}
 
-	@Test
-	public void aMonitoredTableIsntWarnedAboutOtherServers() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		sql("UPDATE " + TABLE + "_meta SET version = version + 1 WHERE id = 0");
-
-		assertEquals(List.of(), saveWarnings(storage, change("a", "1")));
-	}
-
 	/**
 	 * Saves a batch of changes, and returns the warnings that printed.
 	 */
@@ -505,20 +426,6 @@ public class SQLiteStorageTest {
 				.map(LogEntry::getMessage)
 				.toList();
 		}
-	}
-
-	@Test
-	public void aMonitoredTableGetsAChangeLog() throws SQLException {
-		close(loadExpecting(VariableMap.concurrent(), true, database("default", "monitored", file)));
-		assertEquals(TABLE + "_log", logTable());
-	}
-
-	@Test
-	public void theChangeLogIsKeptWithoutMonitoring() throws SQLException {
-		// another server sharing the table may still monitor it
-		close(loadExpecting(VariableMap.concurrent(), true, database("default", "monitored", file)));
-		createTables();
-		assertEquals(TABLE + "_log", logTable());
 	}
 
 	@Test
@@ -538,9 +445,9 @@ public class SQLiteStorageTest {
 	public void loadingAgainKeepsTheTables() throws SQLException {
 		createTables();
 		insert("a", "1");
-		createTables(); // CREATE ... IF NOT EXISTS, and the meta rows aren't inserted twice
+		createTables(); // CREATE ... IF NOT EXISTS, and the meta row isn't inserted twice
 		assertEquals(List.of("a"), names());
-		assertEquals(2L, ((Number) query("SELECT COUNT(*) FROM " + TABLE + "_meta")).longValue());
+		assertEquals(1L, ((Number) query("SELECT COUNT(*) FROM " + TABLE + "_meta")).longValue());
 	}
 
 	// ---- loading rows ----
@@ -678,27 +585,6 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void aDeletionIsLoggedIfMonitored() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		save(storage, List.of(), change("a", "1"), change("b", "2"));
-		long set = counter();
-		save(storage, List.of(), deletion("a"));
-
-		assertNull(row("a"));
-		assertEquals("a name keeps only its latest entry", List.of(set + " b", counter() + " a"), logEntries());
-	}
-
-	@Test
-	public void aListClearedAgainKeepsOneEntry() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		save(storage, List.of("a::"));
-		save(storage, List.of("a::", "b::", "a::"));
-
-		long version = counter();
-		assertEquals(List.of(version + " b::*", version + " a::*"), logEntries()); // the last of the save's clears of it
-	}
-
-	@Test
 	public void aClearOnlyRemovesItsList() throws Exception {
 		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("a", "own value"), change("a::b", "1"), change("a::b::c", "2"),
@@ -745,31 +631,6 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void aClearIsLoggedAsOneEntryIfMonitored() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		save(storage, List.of(), change("a", "own value"), change("a::b", "1"), change("a::c", "2"), change("ab::x", "3"));
-		save(storage, List.of("a::"));
-
-		assertNull(row("a::b"));
-		assertNull(row("a::c"));
-		assertEquals("own value", row("a").text());
-		assertEquals("3", row("ab::x").text());
-		List<String> entries = logEntries();
-		assertEquals(5, entries.size()); // four for the first save, one for the clear
-		assertEquals(counter() + " a::*", entries.get(4));
-	}
-
-	@Test
-	public void aSavesClearsAreLoggedBeforeItsChanges() throws Exception {
-		// a server reading the log applies them in that order, so a set after a clear survives it there too
-		JdbcStorage storage = loadedMonitoredStorage();
-		save(storage, List.of("b::", "a::"), change("a::!", "sorts before the clear's name"), deletion("x"));
-
-		long version = counter();
-		assertEquals(List.of(version + " b::*", version + " a::*", version + " a::!", version + " x"), logEntries());
-	}
-
-	@Test
 	public void savingTheSameBatchTwiceIsHarmless() throws Exception {
 		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("a::1", "1"), change("b", "2"));
@@ -786,15 +647,14 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void eachSaveBumpsTheCounterAndFilesItsLogEntriesUnderIt() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
+	public void eachSaveBumpsTheCounter() throws Exception {
+		JdbcStorage storage = loadedStorage();
 		long before = counter();
 		save(storage, List.of(), change("a", "1"));
 		save(storage, List.of(), change("b", "2"));
 		save(storage, List.of("c::"));
 
 		assertEquals(before + 3, counter());
-		assertEquals(List.of((before + 1) + " a", (before + 2) + " b", (before + 3) + " c::*"), logEntries());
 	}
 
 	@Test
@@ -873,21 +733,6 @@ public class SQLiteStorageTest {
 	}
 
 	@Test
-	public void logEntriesAreSentInMultiRowStatements() throws Exception {
-		MultiRowStorage storage = loadedMultiRowStorage();
-		SerializedVariable[] changes = new SerializedVariable[7]; // with the clear, three statements of up to 3 entries
-		for (int i = 0; i < changes.length; i++)
-			changes[i] = i % 2 == 0 ? change("r" + i, "x") : deletion("r" + i);
-		save(storage, List.of("list::"), changes);
-
-		long version = counter();
-		List<String> expected = new ArrayList<>(List.of(version + " list::*"));
-		for (int i = 0; i < changes.length; i++)
-			expected.add(version + " r" + i);
-		assertEquals("numbered in order across statements", expected, logEntries());
-	}
-
-	@Test
 	public void aSaveWithoutRowsPreparesNoUpsert() throws Exception {
 		MultiRowStorage storage = loadedMultiRowStorage();
 		save(storage, List.of(), change("list::1", "1"));
@@ -944,42 +789,6 @@ public class SQLiteStorageTest {
 		save(storage, List.of(), change("a", "2")); // a new connection, as after any failure
 		assertEquals("2", row("a").text());
 		assertEquals(version + 1, counter());
-	}
-
-	@Test
-	public void pruningRemovesOnlyOldLogEntries() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		save(storage, List.of(), change("old", "1"), change("kept", "2"));
-		save(storage, List.of(), deletion("old"));
-		long oldDeletion = counter();
-		save(storage, List.of(), change("recent", "3"));
-
-		// everything before the version after the old deletion is over an hour old
-		pretendAnHourPassedSince(storage, oldDeletion + 1);
-		save(storage, List.of(), change("trigger", "4"));
-
-		assertEquals(List.of((oldDeletion + 1) + " recent", (oldDeletion + 2) + " trigger"), logEntries());
-		assertEquals("the pruned versions are noted", oldDeletion + 1,
-			((Number) query("SELECT version FROM " + TABLE + "_meta WHERE id = 1")).longValue());
-		assertEquals("2", row("kept").text()); // values are never pruned, however old
-		assertEquals("3", row("recent").text());
-	}
-
-	@Test
-	public void pruningManyVersionsTakesSeveralStatements() throws Exception {
-		JdbcStorage storage = loadedMonitoredStorage();
-		sql("UPDATE " + TABLE + "_meta SET version = 2500 WHERE id = 0");
-		StringBuilder old = new StringBuilder("INSERT INTO " + TABLE + "_log (version, seq, name) VALUES (1, 0, 'x1')");
-		for (int version = 2; version <= 2_500; version++) // over two statements' worth of versions
-			old.append(", (").append(version).append(", 0, 'x").append(version).append("')");
-		sql(old.toString());
-		save(storage, List.of(), change("recent", "1"));
-		long recent = counter();
-
-		pretendAnHourPassedSince(storage, recent);
-		save(storage, List.of(), change("trigger", "2"));
-
-		assertEquals(List.of(recent + " recent", (recent + 1) + " trigger"), logEntries());
 	}
 
 	// ---- backups ----

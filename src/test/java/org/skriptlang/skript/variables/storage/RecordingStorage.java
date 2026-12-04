@@ -136,13 +136,6 @@ class RecordingStorage extends VariableStorage {
 	}
 
 	/**
-	 * Calls {@link #reportUpdated(String, SerializedVariable.Value, ReportPolicy)}, which is protected.
-	 */
-	void reportUpdatedForTest(String name, SerializedVariable.@Nullable Value value, ReportPolicy policy) {
-		reportUpdated(name, value, policy);
-	}
-
-	/**
 	 * Calls {@link #runAfterReports}, which is protected.
 	 */
 	void runAfterReportsForTest(Runnable task) {
@@ -154,13 +147,6 @@ class RecordingStorage extends VariableStorage {
 	 */
 	void reportClearedForTest(String listName) {
 		reportCleared(listName);
-	}
-
-	/**
-	 * Calls {@link #reportCleared(String, ReportPolicy)}, which is protected.
-	 */
-	void reportClearedForTest(String listName, ReportPolicy policy) {
-		reportCleared(listName, policy);
 	}
 
 	/**

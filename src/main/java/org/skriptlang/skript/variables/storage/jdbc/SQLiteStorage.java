@@ -18,7 +18,6 @@ import java.util.StringJoiner;
  * <p>
  * Each storage needs its own file. SQLite only lets one connection write to a file at a time, so two storages
  * sharing one would just take turns saving, and a damaged file would take both with it.
- * Since no other server can use the file either, nothing can monitor it, so it never keeps a change log.
  * <p>
  * We turn on WAL mode, so saves append to a log instead of rewriting the file in place, and readers never block the
  * writer. With {@code synchronous=NORMAL}, a save survives the server process crashing, though maybe not a power cut,
@@ -56,14 +55,14 @@ public class SQLiteStorage extends JdbcStorage {
 	}
 
 	@Override
-	protected List<String> schemaSql(String table, String metaTable, String logTable) {
+	protected List<String> schemaSql(String table, String metaTable) {
 		return List.of(
 			// make the main table (name, type, value)
 			"CREATE TABLE IF NOT EXISTS " + table + " (name TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL, "
 				+ "value BLOB NOT NULL) WITHOUT ROWID",
-			// the meta table holds the version counter with id 0, and the version the change log is pruned below with id 1
+			// the meta table holds the version counter with id 0
 			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)",
-			"INSERT OR IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0), (1, 0)");
+			"INSERT OR IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
 	}
 
 	@Override
@@ -87,11 +86,4 @@ public class SQLiteStorage extends JdbcStorage {
 		return true;
 	}
 
-	/**
-	 * @return False, since only this server can use the file
-	 */
-	@Override
-	protected boolean supportsMonitoring() {
-		return false;
-	}
 }

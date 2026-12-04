@@ -675,18 +675,16 @@ public abstract class VariableStorage implements Closeable {
 		 * @param source the storage that reported it
 		 * @param name   the variable's name, which isn't a list name
 		 * @param value  the new stored value, or null if the variable was deleted
-		 * @param policy what to do if the variable has an unsaved local change
 		 */
-		void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value, ReportPolicy policy);
+		void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value);
 
 		/**
 		 * Applies a deletion of a list that a storage reported with {@link VariableStorage#reportCleared}.
 		 *
 		 * @param source   the storage that reported it
 		 * @param listName the list's full name, such as {@code a::*}
-		 * @param policy   what to do with unsaved local changes under the list
 		 */
-		void cleared(VariableStorage source, String listName, ReportPolicy policy);
+		void cleared(VariableStorage source, String listName);
 
 		/**
 		 * Runs a task on the main thread after every change the storage reported before this call.
@@ -701,11 +699,11 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	private static final ChangeHandler STOPPED = new ChangeHandler() {
 		@Override
-		public void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value, ReportPolicy policy) {
+		public void updated(VariableStorage source, String name, SerializedVariable.@Nullable Value value) {
 		}
 
 		@Override
-		public void cleared(VariableStorage source, String listName, ReportPolicy policy) {
+		public void cleared(VariableStorage source, String listName) {
 		}
 
 		@Override
@@ -720,9 +718,12 @@ public abstract class VariableStorage implements Closeable {
 
 	/**
 	 * Tells Skript that a variable in this storage was changed from outside this server,
-	 * dropping any change to it that this server has not saved yet.
-	 * Same as {@link #reportUpdated(String, SerializedVariable.Value, ReportPolicy)}
-	 * with {@link ReportPolicy#REPLACE_LOCAL}.
+	 * for example by another server writing to the same database. Any change to it that this server
+	 * hasn't saved yet is dropped, so the stored value is kept.
+	 * <p>
+	 * The change is never passed back to any storage, so the storage must already hold it.
+	 * May be called from any thread, but only once loading has finished and the storage is running.
+	 * Ignored once the storage has stopped. Skript deserializes the value on the main thread.
 	 *
 	 * @param name  the name of the variable
 	 * @param value the new serialized value of the variable, or {@code null} if the variable was deleted
@@ -730,69 +731,28 @@ public abstract class VariableStorage implements Closeable {
 	 * @throws IllegalArgumentException if {@code name} is a list, such as {@code a::*}
 	 */
 	protected final void reportUpdated(String name, SerializedVariable.@Nullable Value value) {
-		reportUpdated(name, value, ReportPolicy.REPLACE_LOCAL);
-	}
-
-	/**
-	 * Tells Skript that a variable in this storage was changed from outside this server,
-	 * for example by another server writing to the same SQL database.
-	 * If this server has an unsaved change to the variable, the policy decides which one wins:
-	 * {@link ReportPolicy#REPLACE_LOCAL} drops the local change, so the stored value is kept,
-	 * and {@link ReportPolicy#KEEP_LOCAL} ignores the report, since the local change will be saved after it.
-	 * <p>
-	 * The change is never passed back to any storage, so the storage must already hold it.
-	 * A report that {@code KEEP_LOCAL} ignores leaves Skript's value and the stored one different
-	 * until the local change is saved.
-	 * <p>
-	 * May be called from any thread, but only once loading has finished and the storage is running.
-	 * Ignored once the storage has stopped. Skript deserializes the value on the main thread.
-	 *
-	 * @param name   the name of the variable
-	 * @param value  the new serialized value of the variable, or {@code null} if the variable was deleted
-	 * @param policy what to do if the variable has an unsaved local change
-	 * @throws IllegalStateException    if the storage isn't running yet
-	 * @throws IllegalArgumentException if {@code name} is a list, such as {@code a::*}
-	 */
-	protected final void reportUpdated(String name, SerializedVariable.@Nullable Value value, ReportPolicy policy) {
 		if (name.endsWith(Variable.LIST_SUFFIX))
 			throw new IllegalArgumentException("Can't update a list as a single variable: " + name);
-		handler().updated(this, name, value, policy);
-	}
-
-	/**
-	 * Tells Skript that a list in this storage was deleted from outside this server,
-	 * dropping any changes under it that this server has not saved yet.
-	 * Same as {@link #reportCleared(String, ReportPolicy)} with {@link ReportPolicy#REPLACE_LOCAL}.
-	 *
-	 * @param listName the full name of the list, including the {@code ::*} ending, such as {@code a::*}
-	 * @throws IllegalStateException    if the storage isn't running yet
-	 * @throws IllegalArgumentException if {@code listName} doesn't end with {@code ::*}
-	 */
-	protected final void reportCleared(String listName) {
-		reportCleared(listName, ReportPolicy.REPLACE_LOCAL);
+		handler().updated(this, name, value);
 	}
 
 	/**
 	 * Tells Skript that a list in this storage was deleted from outside this server.
-	 * Skript deletes the list's variables that this storage holds, including those in nested lists.
-	 * If this server has unsaved changes under the list, the policy decides what happens to them:
-	 * {@link ReportPolicy#REPLACE_LOCAL} drops them, and {@link ReportPolicy#KEEP_LOCAL} keeps them, and their values,
-	 * since they will be saved after the clear. With {@code KEEP_LOCAL}, the clear is ignored entirely if an unsaved
-	 * local clear covers the whole list, since that will be saved after it too.
+	 * Skript deletes the list's variables that this storage holds, including those in nested lists,
+	 * and drops any changes under it that this server hasn't saved yet.
 	 * A variable with the list's name minus the {@code ::*}, such as {@code a} for {@code a::*}, is not affected.
 	 * <p>
 	 * May be called from any thread, but only once loading has finished and the storage is running.
 	 * Ignored once the storage has stopped.
 	 *
 	 * @param listName the full name of the list, including the {@code ::*} ending, such as {@code a::*}
-	 * @param policy   what to do with unsaved local changes under the list
 	 * @throws IllegalStateException    if the storage isn't running yet
 	 * @throws IllegalArgumentException if {@code listName} doesn't end with {@code ::*}
 	 */
-	protected final void reportCleared(String listName, ReportPolicy policy) {
+	protected final void reportCleared(String listName) {
 		if (!listName.endsWith(Variable.LIST_SUFFIX))
 			throw new IllegalArgumentException("Not a list name: " + listName);
-		handler().cleared(this, listName, policy);
+		handler().cleared(this, listName);
 	}
 
 	/**
@@ -874,27 +834,6 @@ public abstract class VariableStorage implements Closeable {
 		public boolean isEmpty() {
 			return clears.isEmpty() && changes.isEmpty();
 		}
-
-	}
-
-	/**
-	 * What happens when a change that a storage reported meets a change to the same variable
-	 * that this server made but hasn't saved yet.
-	 */
-	public enum ReportPolicy {
-
-		/**
-		 * The reported change wins: the unsaved local change is dropped and the reported one applied.
-		 * For storages where the remote side decides, such as one with claims.
-		 */
-		REPLACE_LOCAL,
-
-		/**
-		 * The unsaved local change wins: the report is ignored if the variable has an unsaved change,
-		 * or an unsaved clear of a list covers it, since that change will be saved after the reported one.
-		 * For storages where the last save wins, such as SQL databases.
-		 */
-		KEEP_LOCAL
 
 	}
 
@@ -1009,10 +948,6 @@ public abstract class VariableStorage implements Closeable {
 	 */
 	private void saveLoop() {
 		while (saving) {
-			if (!mayDrain()) {
-				LockSupport.parkNanos(this, DRAIN_WAIT_NANOS);
-				continue;
-			}
 			long start = System.nanoTime();
 			long next = intervalNanos;
 			try {
@@ -1104,25 +1039,6 @@ public abstract class VariableStorage implements Closeable {
 		} finally {
 			saveLock.unlock();
 		}
-	}
-
-	/**
-	 * How long the save loop waits before asking {@link #mayDrain()} again, once it said no: about a tick.
-	 */
-	private static final long DRAIN_WAIT_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
-
-	/**
-	 * Whether the save loop may start its next cycle, which drains the queue. A storage that reports changes can say no
-	 * until the main thread has applied what it reported, so no local change is drained before a report that's older
-	 * than it is applied: while the change is still queued, a {@link ReportPolicy#KEEP_LOCAL} report skips it.
-	 * Asked by the save loop only, about once a tick while it says no; {@link #flush()} and the final saves of
-	 * {@link #stopSaving()} drain anyway, since they run when nothing is reported. Defaults to always true.
-	 * Must be cheap, and must not wait.
-	 *
-	 * @return whether the next save cycle may start now
-	 */
-	protected boolean mayDrain() {
-		return true;
 	}
 
 	/**
