@@ -221,7 +221,7 @@ public interface Documentation extends Documentable {
 	default <T extends Documentable> @Nullable T additionalData(Class<? extends T> clazz) {
 		// noinspection unchecked
 		return (T) additionalData().stream()
-			.filter(c -> c.getClass() == clazz)
+			.filter(c -> clazz.isAssignableFrom(c.getClass()))
 			.findFirst()
 			.orElse(null);
 	}
@@ -236,7 +236,9 @@ public interface Documentation extends Documentable {
 	@Override
 	default void write(DocumentationAdapter adapter) {
 		adapter.write("origin", origin());
-		adapter.write("id", id() == null ? adapter.currentScope() : id());
+		// we assume here that when writing documentation, the current scope is based on id()
+		// this may not always be true?
+		adapter.write("id", adapter.currentScope());
 		adapter.write("name", name());
 		adapter.write("description", description());
 		adapter.write("examples", examples());

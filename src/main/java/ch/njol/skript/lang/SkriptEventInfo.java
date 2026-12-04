@@ -255,11 +255,12 @@ public sealed class SkriptEventInfo<E extends SkriptEvent> extends StructureInfo
 
 		@Override
 		public BukkitSyntaxInfos.Event.Builder<? extends BukkitSyntaxInfos.Event.Builder<?, E>, E> toBuilder() {
-			// add asterisk to prevent prepending "on" again
-			return BukkitSyntaxInfos.Event.builder(type(), "*" + name())
+			return BukkitSyntaxInfos.Event.builder(type())
 				.addPatterns(patterns())
 				.priority(priority())
-				.documentation(documentation())
+				.documentation(documentation().toBuilder()
+					.name("*" + name()) // add asterisk to prevent prepending "on" again
+					.build())
 				.listeningBehavior(listeningBehavior())
 				.addEvents(events());
 		}

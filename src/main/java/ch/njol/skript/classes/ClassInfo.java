@@ -12,7 +12,6 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.Utils;
 import ch.njol.util.coll.iterator.ArrayIterator;
 import com.google.common.collect.ImmutableList;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.ApiStatus;
@@ -39,7 +38,6 @@ import java.util.regex.PatternSyntaxException;
  * @author Peter Güttinger
  * @param <T> The class this info is for
  */
-@SuppressFBWarnings("DM_STRING_VOID_CTOR")
 public class ClassInfo<T> implements DocumentationDocumentable, Debuggable {
 
 	private final Class<T> c;
@@ -466,7 +464,7 @@ public class ClassInfo<T> implements DocumentationDocumentable, Debuggable {
 
 	@Contract(value = "_ -> this", mutates = "this")
 	public ClassInfo<T> documentation(Documentation documentation) {
-		if (documentation.origin() == null) {
+		if (documentation.origin() == Origin.UNKNOWN) {
 			documentation = documentation.toBuilder()
 				.origin(this.documentation.origin())
 				.build();

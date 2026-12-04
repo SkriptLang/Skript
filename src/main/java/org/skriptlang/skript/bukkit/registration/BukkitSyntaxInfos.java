@@ -209,7 +209,8 @@ public final class BukkitSyntaxInfos {
 			String id = documentation().autoId();
 			if (id.startsWith("On")) {
 				id = id.substring(2);
-			} else if (id.isEmpty()) {
+			}
+			if (id.isEmpty()) {
 				id = type().getSimpleName(); // hope for the best
 			}
 			if (!id.startsWith("Evt")) {

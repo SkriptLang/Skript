@@ -26,7 +26,6 @@ import ch.njol.yggdrasil.Yggdrasil;
 import ch.njol.yggdrasil.YggdrasilInputStream;
 import ch.njol.yggdrasil.YggdrasilOutputStream;
 import com.google.common.base.Preconditions;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
@@ -117,7 +116,6 @@ public abstract class Classes {
 	/**
 	 * Sorts the class infos according to sub/superclasses and relations set with {@link ClassInfo#before(String...)} and {@link ClassInfo#after(String...)}.
 	 */
-	@SuppressFBWarnings("LI_LAZY_INIT_STATIC")
 	private static void sortClassInfos() {
 		assert classInfos == null;
 
@@ -891,7 +889,7 @@ public abstract class Classes {
 		// if it doesn't have a superclass, check interfaces
 		for (Class<?> clazzInterface : classInfo.getC().getInterfaces()) {
 			ClassInfo<? super T> interfaceClassInfo = getDocumentableClassInfo(Classes.getSuperClassInfo(clazzInterface));
-			if (classInfo.getC() != Object.class) {
+			if (interfaceClassInfo.getC() != Object.class) {
 				return interfaceClassInfo;
 			}
 		}

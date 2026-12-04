@@ -81,33 +81,35 @@ public class Events implements Documentable {
 
 		@Override
 		public Collection<BukkitSyntaxInfos.Event<?>> getRelatedInfos(SkriptAddon addon) {
-			List<BukkitSyntaxInfos.Event<?>> candidates = new ArrayList<>();
-			boolean found = false;
-			for (String eventName : eventNames) {
+			List<BukkitSyntaxInfos.Event<?>> relatedInfos = new ArrayList<>();
+			nameLoop: for (String eventName : eventNames) {
+				BukkitSyntaxInfos.Event<?> candidate = null;
 				for (BukkitSyntaxInfos.Event<?> info : addon.syntaxRegistry().syntaxes(BukkitSyntaxInfos.Event.KEY)) {
 					String infoName = info.documentation().name().toLowerCase(Locale.ENGLISH);
 					if (infoName.startsWith("on ")) {
 						infoName = infoName.substring(3);
 					}
 					if (infoName.equals(eventName.toLowerCase(Locale.ENGLISH).replace("_", " "))) {
-						found = true;
-						candidates.add(info);
+						if (candidate != null) {
+							Skript.warning("Multiple matching infos found for event annotation: " + eventName + ". Skipping...");
+							continue nameLoop;
+						}
+						candidate = info;
 						continue;
 					}
 					String id = info.documentation().id();
 					if (eventName.equals(id) || (id == null && eventName.equals(info.documentationAutoId()))) { // should be unique, this is an exact match
-						found = true;
-						candidates.clear();
-						candidates.add(info);
+						candidate = info;
 						break;
 					}
 				}
-				if (!found) {
+				if (candidate == null) {
 					Skript.warning("No matching info found for event annotation: " + eventName + ". Skipping...");
+				} else {
+					relatedInfos.add(candidate);
 				}
-				found = false;
 			}
-			return candidates;
+			return relatedInfos;
 		}
 	}
 
