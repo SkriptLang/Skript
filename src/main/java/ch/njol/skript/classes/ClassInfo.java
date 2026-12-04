@@ -466,7 +466,7 @@ public class ClassInfo<T> implements DocumentationDocumentable, Debuggable {
 
 	@Contract(value = "_ -> this", mutates = "this")
 	public ClassInfo<T> documentation(Documentation documentation) {
-		if (documentation.origin() == null) {
+		if (documentation.origin() == Origin.UNKNOWN) {
 			documentation = documentation.toBuilder()
 				.origin(this.documentation.origin())
 				.build();

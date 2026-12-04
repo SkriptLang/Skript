@@ -891,7 +891,7 @@ public abstract class Classes {
 		// if it doesn't have a superclass, check interfaces
 		for (Class<?> clazzInterface : classInfo.getC().getInterfaces()) {
 			ClassInfo<? super T> interfaceClassInfo = getDocumentableClassInfo(Classes.getSuperClassInfo(clazzInterface));
-			if (classInfo.getC() != Object.class) {
+			if (interfaceClassInfo.getC() != Object.class) {
 				return interfaceClassInfo;
 			}
 		}
