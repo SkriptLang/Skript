@@ -404,17 +404,10 @@ public abstract class VariableStorage implements Closeable {
 	 * Names that aren't stored are skipped without a message. Only called for storages that
 	 * support on-demand loading, and never at the same time as load(LoadListener) or another call to this.
 	 * May be called wile save runs on the save thread, and also called during startup during migration.
-	 *
-	 * @return the storage's version counter as of the read, or UNKNOWN_VERSION if it has none
 	 */
-	protected long load(LoadRequest request, LoadListener listener) throws IOException {
+	protected void load(LoadRequest request, LoadListener listener) throws IOException {
 		throw new UnsupportedOperationException("The storage '" + getName() + "' can't load on demand");
 	}
-
-	/**
-	 * Returned by load(LoadRequest, LoadListener) by a storage that has no version counter.
-	 */
-	public static final long UNKNOWN_VERSION = -1;
 
 	/**
 	 * Saves a batch of changes. Called on this storage's saving thread, one batch at a time, in order.
@@ -875,8 +868,8 @@ public abstract class VariableStorage implements Closeable {
 			return;
 		loader = new LoadThread(getName(), request -> {
 			List<SerializedVariable> values = new ArrayList<>();
-			long version = load(request, (name, value) -> values.add(new SerializedVariable(name, value)));
-			return new LoadResult(values, version);
+			load(request, (name, value) -> values.add(new SerializedVariable(name, value)));
+			return new LoadResult(values);
 		}, LOAD_TIMEOUT_MILLIS);
 		loader.start();
 	}

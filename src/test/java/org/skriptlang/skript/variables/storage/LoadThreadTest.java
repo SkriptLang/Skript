@@ -60,10 +60,17 @@ public class LoadThreadTest {
 				throw new IOException("failing on purpose");
 			if (name.startsWith("runtime"))
 				throw new IllegalStateException("failing on purpose");
-			return new LoadResult(List.of(), name.length());
+			return new LoadResult(List.of(new SerializedVariable(name, null)));
 		}, timeoutMillis);
 		loader.start();
 		return loader;
+	}
+
+	/**
+	 * @return the one name a test read returned, which is what it was asked to read
+	 */
+	private static String readName(LoadResult result) {
+		return result.values().getFirst().name;
 	}
 
 	private LoadThread loader() {
@@ -110,7 +117,7 @@ public class LoadThreadTest {
 	@Test
 	public void aLoadCompletesWithWhatWasRead() throws Exception {
 		loader();
-		assertEquals(4, get(submit("abcd")).version());
+		assertEquals("abcd", readName(get(submit("abcd"))));
 		assertEquals(List.of("abcd"), reads);
 	}
 
@@ -148,7 +155,7 @@ public class LoadThreadTest {
 			List<SerializedVariable> values = new ArrayList<>();
 			for (String name : List.of("a::1", "a::2", "b::1", "c"))
 				values.add(new SerializedVariable(name, null));
-			return new LoadResult(values, 7);
+			return new LoadResult(values);
 		}, TEST_TIMEOUT_MILLIS);
 		loader.start();
 		hold = new CountDownLatch(1);
@@ -161,7 +168,6 @@ public class LoadThreadTest {
 		get(running);
 		assertEquals(List.of("a::1", "a::2"), get(a).values().stream().map(value -> value.name).toList());
 		assertEquals(List.of("b::1", "c"), get(b).values().stream().map(value -> value.name).toList());
-		assertEquals(7, get(b).version());
 	}
 
 	@Test
@@ -211,7 +217,7 @@ public class LoadThreadTest {
 		CompletableFuture<LoadResult> slow = holdARead("slow");
 		assertTrue(failure(slow) instanceof TimeoutException);
 		hold.countDown(); // the read finishes after the timeout
-		assertEquals("the loader carries on", 4, get(submit("next")).version());
+		assertEquals("the loader carries on", "next", readName(get(submit("next"))));
 		assertTrue("the late result didn't replace the timeout", slow.isCompletedExceptionally());
 	}
 
@@ -234,14 +240,14 @@ public class LoadThreadTest {
 		loader();
 		assertTrue(failure(submit("io")) instanceof IOException);
 		assertTrue(failure(submit("runtime")) instanceof IllegalStateException);
-		assertEquals("one failing read doesn't stop the thread", 1, get(submit("a")).version());
+		assertEquals("one failing read doesn't stop the thread", "a", readName(get(submit("a"))));
 	}
 
 	// ---- starting and stopping ----
 
 	@Test
 	public void loadsBeforeStartingOrAfterStoppingFail() throws Exception {
-		loader = new LoadThread("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
+		loader = new LoadThread("test", request -> new LoadResult(List.of()), TEST_TIMEOUT_MILLIS);
 		assertTrue(failure(submit("before")) instanceof IllegalStateException);
 		loader.start();
 		assertTrue(loader.stop(TEST_TIMEOUT_MILLIS));
@@ -267,7 +273,7 @@ public class LoadThreadTest {
 
 	@Test
 	public void stoppingNeverStartedIsFine() {
-		loader = new LoadThread("test", request -> new LoadResult(List.of(), 0), TEST_TIMEOUT_MILLIS);
+		loader = new LoadThread("test", request -> new LoadResult(List.of()), TEST_TIMEOUT_MILLIS);
 		assertTrue(loader.stop(TEST_TIMEOUT_MILLIS));
 	}
 

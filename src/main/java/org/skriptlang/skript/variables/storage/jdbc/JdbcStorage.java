@@ -266,20 +266,11 @@ public abstract class JdbcStorage extends VariableStorage {
 	 * @throws SQLException If the row is not present.
 	 */
 	private long readVersion(Connection connection) throws SQLException {
-		return readVersion(connection, 0);
-	}
-
-	/**
-	 * @param queryTimeoutSeconds how long the query may take, or 0 for no limit
-	 */
-	private long readVersion(Connection connection, int queryTimeoutSeconds) throws SQLException {
-		try (Statement statement = connection.createStatement()) {
-			statement.setQueryTimeout(queryTimeoutSeconds);
-			try (ResultSet result = statement.executeQuery("SELECT version FROM " + metaTable + " WHERE id = 0")) {
-				if (!result.next())
-					throw new SQLException("The counter row of '" + metaTable + "' is missing");
-				return result.getLong(1);
-			}
+		try (Statement statement = connection.createStatement();
+		     ResultSet result = statement.executeQuery("SELECT version FROM " + metaTable + " WHERE id = 0")) {
+			if (!result.next())
+				throw new SQLException("The counter row of '" + metaTable + "' is missing");
+			return result.getLong(1);
 		}
 	}
 
@@ -311,13 +302,12 @@ public abstract class JdbcStorage extends VariableStorage {
 	}
 
 	@Override
-	protected final long load(LoadRequest request, LoadListener listener) throws IOException {
+	protected final void load(LoadRequest request, LoadListener listener) throws IOException {
 		int timeout = loads.queryTimeoutSeconds;
-		return readConnection(loads, (connection, problems) -> {
-			long version = readVersion(connection, timeout);
+		readConnection(loads, (connection, problems) -> {
 			readPrefixes(connection, request.prefixes(), listener, problems, timeout);
 			readExactNames(connection, request.names(), listener, problems, timeout);
-			return version;
+			return null;
 		});
 	}
 

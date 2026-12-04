@@ -616,10 +616,6 @@ public class MySQLStorageTest {
 		storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
 
 		assertEquals(expected, read(storage, LoadRequest.names(asked)));
-		assertEquals("the counter of the save", counter(), storage.load(LoadRequest.names(List.of()), new LoadListener() {
-			@Override
-			public void loaded(String name, SerializedVariable.Value value) {}
-		}));
 	}
 
 	// ---- limits ----
@@ -736,10 +732,10 @@ public class MySQLStorageTest {
 		JdbcStorage storage = storage(loadExpecting(VariableMap.concurrent(), true, database("default", "loading: on demand")));
 		read(storage, LoadRequest.names(List.of("a")));
 
-		// another session's write lock on the counter table blocks the load's first read until the query timeout
+		// another session's write lock on the table blocks the load's read until the query timeout
 		long start = System.nanoTime();
 		try (Connection locker = open(); Statement statement = locker.createStatement()) {
-			statement.execute("LOCK TABLES " + TABLE + "_meta WRITE");
+			statement.execute("LOCK TABLES " + TABLE + " WRITE");
 			assertThrows(IOException.class, () -> read(storage, LoadRequest.names(List.of("a"))));
 			statement.execute("UNLOCK TABLES");
 		}

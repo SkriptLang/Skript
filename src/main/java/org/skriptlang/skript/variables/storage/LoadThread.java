@@ -34,10 +34,9 @@ final class LoadThread {
 	/**
 	 * A response from an on-demand storage load
 	 *
-	 * @param values  The names/values of the variables read in the order the storage returned them
-	 * @param version The version counter as of the read, or {@link VariableStorage#UNKNOWN_VERSION} if none.
+	 * @param values The names/values of the variables read in the order the storage returned them
 	 */
-	record LoadResult(List<SerializedVariable> values, long version) {}
+	record LoadResult(List<SerializedVariable> values) {}
 
 	/**
 	 * A single loading job
@@ -217,7 +216,7 @@ final class LoadThread {
 					addTo(byPrefix.get(name.substring(0, i + Variable.SEPARATOR.length())), value, values);
 			}
 			for (LoadJob job : batch)
-				job.future().complete(new LoadResult(values.get(job), result.version()));
+				job.future().complete(new LoadResult(values.get(job)));
 		} catch (Throwable e) { // nothing may kill this thread, or every later load would hang until it times out
 			for (LoadJob job : batch)
 				job.future().completeExceptionally(e);
