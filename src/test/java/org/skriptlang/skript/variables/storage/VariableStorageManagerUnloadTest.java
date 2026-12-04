@@ -144,6 +144,40 @@ public class VariableStorageManagerUnloadTest {
 	// ---- unloading ----
 
 	@Test
+	public void aWholeListLeavesMemoryWithItsNestedListsButNotTheListsOwnVariable() {
+		store("a", "zero");
+		store("a::1", "one");
+		store("a::b", "nested own value");
+		store("a::b::c", "nested");
+		load(storage);
+		loaded("a", "a::*");
+		release("a::*");
+		tick();
+		saveAndTick();
+		assertUnloaded("a::");
+		assertNull(globals.getVariable("a::1"));
+		assertNull(globals.getVariable("a::b"));
+		assertNull(globals.getVariable("a::b::c"));
+		assertNull(globals.getVariable("a::*"));
+		assertEquals("{a} has its own ticket", "zero", globals.getVariable("a"));
+	}
+
+	@Test
+	public void aListWithAHeldVariableLeavesOnlyTheRest() {
+		store("a::1", "one");
+		store("a::b::c", "held");
+		load(storage);
+		loaded("a::*", "a::b::c");
+		release("a::*");
+		tick();
+		saveAndTick();
+		assertUnloaded("a::");
+		assertNull(globals.getVariable("a::1"));
+		assertEquals("held", globals.getVariable("a::b::c"));
+		assertTrue(manager.isAccessible("a::b::c"));
+	}
+
+	@Test
 	public void releasedValuesLeaveMemoryOnceSavedAndCanBeLoadedAgain() {
 		store("a::1", "one");
 		load(storage);

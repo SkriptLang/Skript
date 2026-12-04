@@ -70,6 +70,7 @@ final class LoadTickets {
 
 	private final Map<String, Ticket> lists = new HashMap<>();
 	private final Map<String, Ticket> names = new HashMap<>();
+	private int loading; // how many tickets are LOADING, so overlap checks can skip the scan when none are
 
 	/**
 	 * Holds a list and every variable under it, making a ticket for the list if it has none.
@@ -131,6 +132,7 @@ final class LoadTickets {
 					yield Next.NOTHING;
 				}
 				ticket.state = State.LOADING;
+				loading++;
 				ticket.whenLoaded = new CompletableFuture<>();
 				yield Next.LOAD;
 			}
@@ -214,6 +216,7 @@ final class LoadTickets {
 	Next markLoaded(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as loaded.");
+		loading--;
 		if (ticket.count > 0) {
 			ticket.state = State.LOADED;
 			return Next.NOTHING;
@@ -234,6 +237,7 @@ final class LoadTickets {
 	void markLoadFailed(Ticket ticket) {
 		if (ticket == null || ticket.state != State.LOADING)
 			throw new IllegalStateException("A ticket must be in the LOADING state to be marked as failed to load.");
+		loading--;
 		ticket.state = State.UNLOADED;
 		if (ticket.count == 0)
 			removeTicket(ticket);
@@ -332,6 +336,8 @@ final class LoadTickets {
 	 * @return Whether this ticket is covered by another loading ticket, or this one covers another loading ticket.
 	 */
 	boolean hasLoadingOverlap(Ticket ticket) {
+		if (loading == 0)
+			return false;
 		// check if this covers/is covered by another list
 		for (Ticket other : lists.values()) {
 			if (other != ticket && other.state == State.LOADING

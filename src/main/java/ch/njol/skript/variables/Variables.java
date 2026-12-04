@@ -34,6 +34,7 @@ import org.skriptlang.skript.variables.storage.jdbc.MySQLStorage;
 import org.skriptlang.skript.variables.storage.jdbc.SQLiteStorage;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 
@@ -642,6 +643,70 @@ public class Variables {
 		if (caseInsensitiveVariables)
 			name = name.toLowerCase(Locale.ENGLISH);
 		return STORAGE_MANAGER.isAccessible(name);
+	}
+
+	/**
+	 * Place a hold on a list of variable names, loading them from databases that load on demand.
+	 * Each hold must be matched by a {@link #release(Collection)}, or the variables are never unloaded.
+	 * Does nothing if no database loads on demand. Main thread only!
+	 *
+	 * @param roots The variable names to load: `a`, `b::*`. Lowercased here if variables are case-insensitive.
+	 * @return A future that completes on the main thread when all of the roots are loaded, or fails if any of them
+	 * couldn't be. Already complete if nothing had to be read.
+	 */
+	public static CompletableFuture<Void> hold(Collection<String> roots) {
+		if (!STORAGE_MANAGER.hasOnDemandStorages())
+			return CompletableFuture.completedFuture(null);
+		return STORAGE_MANAGER.hold(normalizeRoots(roots));
+	}
+
+	/**
+	 * Release one hold on each of a list of variable names. Once a name's last hold is released, its variables are
+	 * saved and taken out of memory. Releasing a name that isn't held does nothing.
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release: `a`, `b::*`.
+	 */
+	public static void release(Collection<String> roots) {
+		if (STORAGE_MANAGER.hasOnDemandStorages())
+			STORAGE_MANAGER.release(normalizeRoots(roots));
+	}
+
+	/**
+	 * Release every hold on each of a list of variable names, whoever placed them, so they're unloaded.
+	 * The holders aren't told; their own releases later find nothing to release.
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release: `a`, `b::*`.
+	 */
+	public static void forceRelease(Collection<String> roots) {
+		if (STORAGE_MANAGER.hasOnDemandStorages())
+			STORAGE_MANAGER.forceRelease(normalizeRoots(roots));
+	}
+
+	/**
+	 * Hold and forcibly load a list of variable names, blocking the main thread until they're loaded or the timeout
+	 * is reached. On a timeout, the holds are kept and the loads finish in the background.
+	 * Main thread only!
+	 *
+	 * @param roots        The variable names to load: `a`, `b::*`. Lowercased here if variables are case-insensitive.
+	 * @param timeoutNanos How long to block at most
+	 * @return Whether every root is loaded once this returns. Always true if no database loads on demand.
+	 */
+	public static boolean forceLoad(Collection<String> roots, long timeoutNanos) {
+		if (!STORAGE_MANAGER.hasOnDemandStorages())
+			return true;
+		return STORAGE_MANAGER.forceLoad(normalizeRoots(roots), timeoutNanos);
+	}
+
+	// helper to lowercase the roots when variables are case-insensitive, like every other variable name
+	private static Collection<String> normalizeRoots(Collection<String> roots) {
+		if (!caseInsensitiveVariables)
+			return roots;
+		List<String> normalized = new ArrayList<>(roots.size());
+		for (String root : roots)
+			normalized.add(root.toLowerCase(Locale.ENGLISH));
+		return normalized;
 	}
 
 	private static boolean hasUnsupportedKey(String[] keys) {

@@ -141,7 +141,9 @@ public class VariableStorageManagerForceLoadTest {
 		assertTrue("nothing is queued to finish it again", mainTasks.isEmpty());
 		runMainTasks();
 		assertEquals(1, listTicket("a::").count);
-		assertEquals(2, storage.requests.size());
+		// read once each, together or apart depending on whether the load thread batched them
+		assertEquals(List.of("a::"), storage.requests.stream().flatMap(request -> request.prefixes().stream()).toList());
+		assertEquals(List.of("coins"), storage.requests.stream().flatMap(request -> request.names().stream()).toList());
 	}
 
 	@Test
@@ -174,7 +176,8 @@ public class VariableStorageManagerForceLoadTest {
 		unblockRequests();
 		await(listTicket("y::").whenLoaded);
 		await(listTicket("z::").whenLoaded);
-		assertEquals(List.of("x::", "z::", "y::"), storage.requests.stream().map(request -> request.prefixes().get(0)).toList());
+		// the force load was queued first, and the queued y:: was read with it
+		assertEquals(List.of(List.of("x::"), List.of("y::", "z::")), storage.requests.stream().map(LoadRequest::prefixes).toList());
 	}
 
 	// ---- timeouts ----
@@ -214,16 +217,35 @@ public class VariableStorageManagerForceLoadTest {
 	// ---- loads already running ----
 
 	@Test
+	public void anAsyncReadThatsBackIsFinishedInsteadOfReadAgain() throws Exception {
+		store("a::1", "one");
+		load(storage);
+		CompletableFuture<Void> async = manager.hold(List.of("a::*"));
+		awaitMainTask(); // the read is back, and its finish is queued
+		assertTrue(forceLoad(FIVE_SECONDS, "a::*"));
+		assertEquals(1, storage.requests.size());
+		assertEquals("one", globals.getVariable("a::1"));
+		assertFalse(async.isDone());
+
+		runMainTasks();
+		assertTrue(async.isDone());
+		assertFalse(async.isCompletedExceptionally());
+		assertEquals(State.LOADED, listTicket("a::").state);
+		assertEquals(2, listTicket("a::").count);
+	}
+
+	@Test
 	public void forcingALoadThatsRunningAppliesItOnce() {
 		store("a::1", "one");
 		load(storage);
 		CompletableFuture<Void> async = manager.hold(List.of("a::*"));
 		assertTrue(forceLoad(FIVE_SECONDS, "a::*"));
-		assertTrue("the async hold is done too", async.isDone());
-		assertFalse(async.isCompletedExceptionally());
 		assertEquals("one", globals.getVariable("a::1"));
+		assertFalse("the async holder resumes later, not inside the force load", async.isDone());
 
 		runMainTasks();
+		assertTrue("the async hold is done too", async.isDone());
+		assertFalse(async.isCompletedExceptionally());
 		assertEquals(State.LOADED, listTicket("a::").state);
 		assertEquals(2, listTicket("a::").count);
 	}
