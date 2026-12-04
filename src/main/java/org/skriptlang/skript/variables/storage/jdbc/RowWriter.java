@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.function.IntFunction;
 
 /**
- * Writes one save's rows: upserts, deletions by name, and, if the table is monitored, its entries in the change log.
+ * Writes one save's rows: upserts and deletions by name.
  * Rows are collected and sent as statements of up to {@code maxRows} rows, sooner if the next row would make the
  * statement bigger than {@code maxBytes}. A row is always sent, even alone over the limit, so this can't get stuck.
  * A full statement is prepared once per save and reused; shorter ones, at the end or cut short by size, are prepared
@@ -21,15 +21,12 @@ import java.util.function.IntFunction;
  * parameters and escapes each string twice, about 3 KB of garbage per row, and without its rewriting sends each delete
  * on its own. SQLite is a little faster this way too.
  * <p>
- * Log entries are numbered in the order they're added, so add a save's clears before its changes: a server reading the
- * log applies them in that order. Each replaces its name's earlier entry, so the log keeps one per name.
  * It only sends what it's given. What can be saved is the storage's choice.
  */
 final class RowWriter implements AutoCloseable {
 
 	private final Upserts upserts;
 	private final Deletes deletes;
-	private final @Nullable LogEntries log;
 
 	/**
 	 * @param connection the connection, in the save's transaction
@@ -37,25 +34,10 @@ final class RowWriter implements AutoCloseable {
 	 * @param upsertSql  the upsert statement for a number of rows; see {@link JdbcStorage#upsertSql}
 	 * @param maxRows    the most rows one statement may cover
 	 * @param maxBytes   the most bytes one statement may take, as the driver sends it
-	 * @param logSql     the change log's upsert for a number of entries, each bound as name, version and seq, to note
-	 *                   each row and clear in, or null if the table isn't monitored
-	 * @param version    the save's version, which its log entries are filed under
 	 */
-	RowWriter(Connection connection, String table, IntFunction<String> upsertSql, int maxRows, long maxBytes,
-	          @Nullable IntFunction<String> logSql, long version) {
+	RowWriter(Connection connection, String table, IntFunction<String> upsertSql, int maxRows, long maxBytes) {
 		upserts = new Upserts(connection, maxRows, maxBytes, upsertSql);
 		deletes = new Deletes(connection, maxRows, maxBytes, table);
-		log = logSql == null ? null : new LogEntries(connection, maxRows, maxBytes, logSql, version);
-	}
-
-	/**
-	 * Logs that a list was cleared. The clear itself is a range delete, which the storage sends.
-	 *
-	 * @param listName the list's full name, such as {@code a::*}
-	 */
-	void cleared(String listName) throws SQLException {
-		if (log != null)
-			log.add(listName);
 	}
 
 	/**
@@ -63,8 +45,6 @@ final class RowWriter implements AutoCloseable {
 	 */
 	void upsert(String name, SerializedVariable.Value value) throws SQLException {
 		upserts.add(new Upsert(name, value));
-		if (log != null)
-			log.add(name);
 	}
 
 	/**
@@ -72,8 +52,6 @@ final class RowWriter implements AutoCloseable {
 	 */
 	void delete(String name) throws SQLException {
 		deletes.add(name);
-		if (log != null)
-			log.add(name);
 	}
 
 	/**
@@ -81,7 +59,7 @@ final class RowWriter implements AutoCloseable {
 	 */
 	@Override
 	public void close() throws SQLException {
-		try (log; deletes) {
+		try (deletes) {
 			upserts.close();
 		}
 	}
@@ -233,43 +211,6 @@ final class RowWriter implements AutoCloseable {
 		int bind(PreparedStatement statement, int offset, String name) throws SQLException {
 			statement.setString(offset + 1, name);
 			return 1;
-		}
-
-	}
-
-	/**
-	 * Notes names in the change log, each with the save's version and its number within the save, replacing the name's
-	 * earlier entry.
-	 */
-	private static final class LogEntries extends Sender<String> {
-
-		private final IntFunction<String> sql;
-		private final long version;
-		private int seq; // the next entry's number within the save
-
-		LogEntries(Connection connection, int maxRows, long maxBytes, IntFunction<String> sql, long version) {
-			super(connection, maxRows, maxBytes);
-			this.sql = sql;
-			this.version = version;
-		}
-
-		@Override
-		String sql(int rows) {
-			return sql.apply(rows);
-		}
-
-		@Override
-		long bytes(String name) {
-			return 6L * name.length() + 60; // as for a delete, plus two numbers
-		}
-
-		@Override
-		int bind(PreparedStatement statement, int offset, String name) throws SQLException {
-			// numbered as they're bound, which is the order they were added in, since rows are sent in order
-			statement.setString(offset + 1, name);
-			statement.setLong(offset + 2, version);
-			statement.setInt(offset + 3, seq++);
-			return 3;
 		}
 
 	}

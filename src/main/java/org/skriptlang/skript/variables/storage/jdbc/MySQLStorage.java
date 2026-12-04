@@ -6,7 +6,6 @@ import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.addon.SkriptAddon;
 
 import java.sql.*;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -18,10 +17,7 @@ import java.util.regex.Pattern;
 /**
  * Saves variables to a table on a MySQL or MariaDB server. The driver comes with Paper, so nothing has to be downloaded.
  * <p>
- * Several servers can share one table, so this storage supports monitoring. While it monitors changes, each save also
- * logs what it changed, so servers watching the table can see each other's changes, deletions and clears.
- * Without monitoring, the table is treated as this server's alone, which saves the database that extra row per change. Sharing a table only shows other servers' changes eventually; it doesn't make variables safe to
- * change from several servers at once.
+ * The table is this server's alone. Several servers can use one database, but each needs its own 'table'.
  * <p>
  * Names longer than {@value #MAX_NAME_LENGTH} characters can't be saved, since that's as long as an InnoDB key can be.
  * Such variables are reported and kept in memory until the server stops.
@@ -114,14 +110,6 @@ public class MySQLStorage extends JdbcStorage {
 		return (host + ":" + port + "/" + database + "." + table).toLowerCase(Locale.ROOT);
 	}
 
-	/**
-	 * @return True, since several servers can share one table
-	 */
-	@Override
-	protected boolean supportsMonitoring() {
-		return true;
-	}
-
 	@Override
 	protected Connection connect() throws SQLException {
 		Properties properties = new Properties();
@@ -207,8 +195,8 @@ public class MySQLStorage extends JdbcStorage {
 	}
 
 	@Override
-	protected List<String> schemaSql(String table, String metaTable, String logTable) {
-		List<String> statements = new ArrayList<>(List.of(
+	protected List<String> schemaSql(String table, String metaTable) {
+		return List.of(
 			// binary, no-pad collation: names compare exactly, so 'a' and 'a ' are different variables,
 			// and a list's names sort together, which the range query for clears relies on
 			"CREATE TABLE IF NOT EXISTS " + table + " ("
@@ -217,14 +205,8 @@ public class MySQLStorage extends JdbcStorage {
 				+ "value LONGBLOB NOT NULL"
 				+ ") ENGINE=InnoDB",
 			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INT NOT NULL PRIMARY KEY, version BIGINT NOT NULL) ENGINE=InnoDB",
-			// the version counter with id 0, and the version the change log is pruned below with id 1
-			"INSERT IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0), (1, 0)"));
-		// one entry per name; the index is read in order by polls and pruned from its oldest end
-		if (monitorsChanges())
-			statements.add("CREATE TABLE IF NOT EXISTS " + logTable + " ("
-				+ "name VARCHAR(" + MAX_NAME_LENGTH + ") CHARACTER SET utf8mb4 COLLATE " + collation + " NOT NULL PRIMARY KEY, "
-				+ "version BIGINT NOT NULL, seq INT NOT NULL, INDEX version_index (version, seq)) ENGINE=InnoDB");
-		return statements;
+			// the version counter
+			"INSERT IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
 	}
 
 	@Override

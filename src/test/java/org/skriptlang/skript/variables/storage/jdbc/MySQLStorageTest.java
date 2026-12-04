@@ -93,7 +93,7 @@ public class MySQLStorageTest {
 	}
 
 	private static void dropTables() throws SQLException {
-		sql("DROP TABLE IF EXISTS " + TABLE + ", " + TABLE + "_meta, " + TABLE + "_log");
+		sql("DROP TABLE IF EXISTS " + TABLE + ", " + TABLE + "_meta, " + TABLE + "_log"); // _log: left by older builds
 	}
 
 	private static void sql(String... statements) throws SQLException {
@@ -192,42 +192,6 @@ public class MySQLStorageTest {
 
 	private JdbcStorage loadedStorage() {
 		return storage(loadExpecting(VariableMap.concurrent(), true, database("default")));
-	}
-
-	/**
-	 * @return A storage that monitors changes, so it keeps a change log like a shared table, and only polls when told
-	 */
-	private JdbcStorage loadedSharedStorage() {
-		return storage(loadExpecting(VariableMap.concurrent(), true, SHARED));
-	}
-
-	private static final String SHARED_LINES = "monitor changes: true";
-	private static final String SHARED = database("default", SHARED_LINES);
-
-	/**
-	 * @return The columns of one of the change log's indexes, in order, joined by commas
-	 */
-	private static @Nullable Object indexColumns(String index) throws SQLException {
-		return query("SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS "
-			+ "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?", TABLE + "_log", index);
-	}
-
-	private static boolean hasChangeLog() throws SQLException {
-		return query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
-			TABLE + "_log") != null;
-	}
-
-	/**
-	 * @return The change log's entries, each as its version and name, such as {@code 3 a::*}, in the order they're read
-	 */
-	private static List<String> logEntries() throws SQLException {
-		List<String> entries = new ArrayList<>();
-		try (Connection connection = open(); Statement statement = connection.createStatement();
-			 ResultSet result = statement.executeQuery("SELECT version, name FROM " + TABLE + "_log ORDER BY version, seq")) {
-			while (result.next())
-				entries.add(result.getLong(1) + " " + result.getString(2));
-		}
-		return entries;
 	}
 
 	private static JdbcStorage storage(VariableStorageManager manager) {
@@ -408,41 +372,7 @@ public class MySQLStorageTest {
 	}
 
 	@Test
-	public void aMonitoredTableHasAChangeLogKeyedByNameAndIndexedByVersion() throws SQLException {
-		needsServer();
-		loadedSharedStorage();
-
-		assertEquals("name", indexColumns("PRIMARY"));
-		// polls and prunes read it in index order, so neither has to sort
-		assertEquals("version,seq", indexColumns("version_index"));
-		Object collation = query("SELECT COLLATION_NAME FROM information_schema.COLUMNS "
-			+ "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'name'", TABLE + "_log");
-		assertEquals("names join the main table's exactly", query("SELECT COLLATION_NAME FROM information_schema.COLUMNS "
-			+ "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'name'", TABLE), collation);
-	}
-
-	@Test
-	public void anUnmonitoredTableHasNoChangeLog() throws SQLException {
-		needsServer();
-		loadedStorage();
-
-		assertFalse(hasChangeLog());
-	}
-
-	@Test
-	public void turningMonitoringOnAddsTheChangeLogToAnExistingTable() throws Exception {
-		needsServer();
-		save(loadedStorage(), List.of(), change("a", "1"));
-		closeAll();
-		loadedSharedStorage();
-
-		assertTrue(hasChangeLog());
-		closeAll();
-		assertEquals(Map.of("a", "1"), loaded());
-	}
-
-	@Test
-	public void anUnmonitoredTableRemovesDeletedRows() throws Exception {
+	public void deletedRowsAndClearedListsAreRemoved() throws Exception {
 		needsServer();
 		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("a", "1"), change("list::1", "2"), change("kept", "3"));
@@ -454,7 +384,7 @@ public class MySQLStorageTest {
 	}
 
 	@Test
-	public void anotherServerSavingToAnUnmonitoredTableIsWarnedAbout() throws Exception {
+	public void anotherServerSavingToTheTableIsWarnedAbout() throws Exception {
 		needsServer();
 		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("a", "1"));
@@ -463,7 +393,7 @@ public class MySQLStorageTest {
 		try (RetainingLogHandler log = new RetainingLogHandler().start()) {
 			storage.save(new VariableStorage.Batch(List.of(), List.of(change("b", "2"))));
 			assertTrue(log.getLog().stream().anyMatch(entry -> entry.getLevel() == Level.WARNING
-				&& entry.getMessage().contains("'monitor changes'")));
+				&& entry.getMessage().contains("isn't supported")));
 		}
 	}
 
@@ -535,20 +465,9 @@ public class MySQLStorageTest {
 	}
 
 	@Test
-	public void aDeletionIsLoggedIfMonitored() throws Exception {
+	public void aClearOnlyRemovesItsList() throws Exception {
 		needsServer();
-		JdbcStorage storage = loadedSharedStorage();
-		save(storage, List.of(), change("a", "1"));
-		save(storage, List.of(), deletion("a"));
-
-		assertNull(row("a"));
-		assertEquals("a name keeps only its latest entry", List.of(counter() + " a"), logEntries());
-	}
-
-	@Test
-	public void aClearOnlyRemovesItsListAndIsLoggedOnce() throws Exception {
-		needsServer();
-		JdbcStorage storage = loadedSharedStorage();
+		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("a", "own value"), change("a::b", "1"), change("a::b::c", "2"),
 			change("ab::x", "3"), change("a:x", "4"), change("A::b", "5"), change("a::😀", "6"));
 		save(storage, List.of("a::"));
@@ -556,9 +475,6 @@ public class MySQLStorageTest {
 		assertNull(row("a::b"));
 		assertNull(row("a::b::c"));
 		assertNull(row("a::😀"));
-		List<String> entries = logEntries();
-		assertEquals(counter() + " a::*", entries.get(entries.size() - 1));
-		assertEquals(8, entries.size()); // seven for the first save, one for the clear
 		assertEquals("own value", row("a").text());
 		assertEquals("3", row("ab::x").text());
 		assertEquals("4", row("a:x").text());
@@ -568,7 +484,7 @@ public class MySQLStorageTest {
 	@Test
 	public void underscoresAndPercentsInAClearedListArentWildcards() throws Exception {
 		needsServer();
-		JdbcStorage storage = loadedSharedStorage();
+		JdbcStorage storage = loadedStorage();
 		save(storage, List.of(), change("my_list::1", "1"), change("myXlist::1", "2"), change("50%::1", "3"),
 			change("50x::1", "4"));
 		save(storage, List.of("my_list::", "50%::"));
@@ -676,38 +592,6 @@ public class MySQLStorageTest {
 				((Number) query("SELECT LENGTH(value) FROM " + TABLE + " WHERE name = '" + name + "'")).longValue());
 		}
 		assertEquals("1", row("small").text());
-	}
-
-	@Test
-	public void aPollReportsAnotherServersChanges() throws Exception {
-		needsServer();
-		VariableMap globals = VariableMap.concurrent();
-		JdbcStorage storage = storage(loadExpecting(globals, true, SHARED)); // monitors, but polls only when told
-		save(storage, List.of(), change("gone", "1"), change("cleared::1", "1"));
-		globals.setVariable("gone", "1"); // as if loaded
-		globals.setVariable("cleared::1", "1");
-
-		// as another server's save: a clear, 2500 changed rows and a deletion, under one new version
-		String version = "(SELECT version FROM " + TABLE + "_meta AS m WHERE m.id = 0)";
-		sql("SET SESSION cte_max_recursion_depth = 10000", "UPDATE " + TABLE + "_meta SET version = version + 1 WHERE id = 0",
-			"DELETE FROM " + TABLE + " WHERE name >= 'cleared::' AND name < 'cleared:;'",
-			"REPLACE INTO " + TABLE + "_log (version, seq, name) VALUES (" + version + ", 0, 'cleared::*')",
-			"INSERT INTO " + TABLE + " (name, type, value) "
-				+ "WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2499) "
-				+ "SELECT CONCAT('remote::', i), '" + TEXT + "', CAST(CONCAT('v', i) AS BINARY) FROM n",
-			"REPLACE INTO " + TABLE + "_log (version, seq, name) "
-				+ "WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2499) "
-				+ "SELECT " + version + ", i + 1, CONCAT('remote::', i) FROM n",
-			"DELETE FROM " + TABLE + " WHERE name = 'gone'",
-			"REPLACE INTO " + TABLE + "_log (version, seq, name) VALUES (" + version + ", 2501, 'gone')");
-		try (BlockingLogHandler ignored = new BlockingLogHandler().start()) {
-			storage.poll(); // streamed, since MySQL's fetch size makes it stream; the main thread here runs reports at once
-		}
-
-		assertEquals("v0", globals.getVariable("remote::0"));
-		assertEquals("v2499", globals.getVariable("remote::2499"));
-		assertNull(globals.getVariable("gone"));
-		assertNull(globals.getVariable("cleared::1"));
 	}
 
 	@Test
