@@ -5,8 +5,12 @@ import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.variables.SerializedVariable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 import org.skriptlang.skript.addon.SkriptAddon;
-import org.skriptlang.skript.variables.storage.*;
+import org.skriptlang.skript.variables.storage.CsvFormat;
+import org.skriptlang.skript.variables.storage.LoadListener;
+import org.skriptlang.skript.variables.storage.LoadReport;
+import org.skriptlang.skript.variables.storage.VariableStorage;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -23,7 +27,11 @@ import java.util.regex.Pattern;
  * <p>
  * Each variable is one row: its name, the codename of its type, and its serialized value. Next to it is a second table,
  * {@code <table>_meta}, with a single row holding a version counter. Every save is one transaction that bumps the
- * counter and stamps each row it writes with the new version. Deleting a variable or clearing a list removes its rows.
+ * counter, so each save has its own version. Deleting a variable or clearing a list removes its rows.
+ * <p>
+ * The table is only this server's. Several servers saving to one table isn't supported: they would overwrite each
+ * other's changes without seeing them. Each save checks the counter, so this is noticed and warned about; see
+ * {@link #noticeOtherWriters}.
  * <p>
  * We only keep one connection per storage, since only one thread uses it at a time.
  * It's refreshed after each error encountered.
@@ -43,7 +51,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	// 58 leaves room for "_meta" within MySQL's 64 limit
 	private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,57}");
 	private static final long IDLE_CHECK_NANOS = TimeUnit.SECONDS.toNanos(30);
-	private static final int BATCH_SIZE = 1000;
+	private static final int ROWS_PER_STATEMENT = 1000;
 
 	// the tables used by configured storages, as keys from tableKey, so two storages can't save to the same table
 	private static final Set<String> claimedTables = ConcurrentHashMap.newKeySet();
@@ -55,6 +63,10 @@ public abstract class JdbcStorage extends VariableStorage {
 	private final ReentrantLock connectionLock = new ReentrantLock();
 	private @Nullable Connection connection;
 	private long lastUsedNanos;
+
+	private long loadedVersion;    // the counter's value when loading
+	private long lastSavedVersion; // the version of this server's last save, or loadedVersion before it saves. Saving thread only
+	private boolean warnedOtherWriters;
 
 	/**
 	 * @param registeringAddon the addon that registered this storage's type
@@ -78,10 +90,12 @@ public abstract class JdbcStorage extends VariableStorage {
 		}
 		this.table = table;
 		this.metaTable = table + "_meta";
+
+		// configure connection with type-specific stuff
 		if (!configureConnection(node))
 			return false;
 
-		// only claim once we're sure everything else is valid.
+		// only claim once everything else is valid
 		String key = tableKey(table);
 		if (!claimedTables.add(key)) {
 			Skript.error("The table '" + table + "' of the database '" + getName() + "' is already used by another database. "
@@ -163,8 +177,9 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	/**
 	 * Generates the statements that create Skript's tables if they don't already exist.
-	 * This must create a main table named {@link #table} with a name, type, value and version column,
-	 * and a meta table with an id and a version column, if and only if they do not already exist.
+	 * This must create a main table named {@code table} with a name, type and value column,
+	 * and a meta table with an id and a version column, if and only if they do not already exist. The meta table needs
+	 * a row with id 0 holding the counter, starting at version 0.
 	 *
 	 * @param table     The name of the table to create for variables
 	 * @param metaTable The name of the table to create for metadata
@@ -173,24 +188,47 @@ public abstract class JdbcStorage extends VariableStorage {
 	protected abstract List<String> schemaSql(String table, String metaTable);
 
 	/**
-	 * Executes {@link #schemaSql(String, String)} statements and checks if the required main table columns exist.
+	 * Executes {@link #schemaSql} statements and checks if the required columns exist.
 	 *
 	 * @param connection The connection to use to send the statements.
 	 * @throws SQLException If anything goes wrong with the schema statements
-	 * @throws IOException  If the resulting table does not have the required columns, or otherwise has issues.
+	 * @throws IOException  If the resulting tables do not have the required columns, or otherwise have issues.
 	 */
 	private void createSchema(Connection connection) throws SQLException, IOException {
 		try (Statement statement = connection.createStatement()) {
 			for (String sql : schemaSql(table, metaTable))
 				statement.execute(sql);
-			try {
-				statement.executeQuery("SELECT name, type, value, version FROM " + table + " WHERE 1 = 0").close();
-			} catch (SQLException e) {
-				throw new IOException("The table '" + table + "' already exists but can't be read by this version of Skript. "
-					+ "Pick another 'table' for the database '" + getName() + "'", e);
-			}
+			checkColumns(statement, table, "name, type, value");
 		}
 		connection.commit();
+	}
+
+	/**
+	 * @throws IOException If the table can't be read with those columns
+	 */
+	private void checkColumns(Statement statement, String table, String columns) throws IOException {
+		try {
+			statement.executeQuery("SELECT " + columns + " FROM " + table + " WHERE 1 = 0").close();
+		} catch (SQLException e) {
+			throw new IOException("The table '" + table + "' already exists but can't be read by this version of Skript. "
+				+ "Pick another 'table' for the database '" + getName() + "'", e);
+		}
+	}
+
+	/**
+	 * Gets the current version of the table.
+	 *
+	 * @param connection The connection to use.
+	 * @return The version from the metadata for this storage.
+	 * @throws SQLException If the row is not present.
+	 */
+	private long readVersion(Connection connection) throws SQLException {
+		try (Statement statement = connection.createStatement();
+		     ResultSet result = statement.executeQuery("SELECT version FROM " + metaTable + " WHERE id = 0")) {
+			if (!result.next())
+				throw new SQLException("The counter row of '" + metaTable + "' is missing");
+			return result.getLong(1);
+		}
 	}
 
 	// ---------------- LOADING -------------------
@@ -201,6 +239,8 @@ public abstract class JdbcStorage extends VariableStorage {
 		try {
 			Connection connection = connection();
 			createSchema(connection);
+			loadedVersion = readVersion(connection);
+			lastSavedVersion = loadedVersion;
 			LoadReport problems = new LoadReport();
 			readRows(connection, listener, problems);
 			connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
@@ -250,15 +290,20 @@ public abstract class JdbcStorage extends VariableStorage {
 		connectionLock.lock();
 		try {
 			Connection connection = connection();
+			long version;
 			try {
-				// each save gets its own version, which every row it writes is stamped with
-				long version = nextVersion(connection);
-				// make the changes
-				clear(connection, batch.clears());
-				write(connection, batch.changes(), version);
+				// each save gets its own version, which also shows if another server saved in between
+				version = nextVersion(connection);
+				// make the changes, clears first
+				try (RowWriter rows = new RowWriter(connection, table, count -> upsertSql(table, VALUE_COLUMNS, count),
+					rowsPerStatement(), maxStatementBytes())) {
+					clear(connection, batch.clears());
+					write(rows, batch.changes());
+				}
 				// a whole batch is committed at once to prevent data fracturing.
 				// if it fails, we can just try it again next time.
 				connection.commit();
+				noticeOtherWriters(version);
 			} catch (SQLException | RuntimeException e) {
 				rollbackQuietly(connection);
 				throw e;
@@ -272,7 +317,24 @@ public abstract class JdbcStorage extends VariableStorage {
 	}
 
 	/**
-	 * Helper to increment and return the version value in the meta table.
+	 * Warns, once, if another server saved to this table since this server's last save. Each save bumps the counter by
+	 * one, so a jump means someone else saved in between. Sharing a table isn't supported: neither server sees the
+	 * other's changes, and they overwrite each other's.
+	 * Costs nothing: the version is read by every save anyway.
+	 */
+	private void noticeOtherWriters(long version) {
+		long previous = lastSavedVersion;
+		lastSavedVersion = version;
+		if (warnedOtherWriters || version == previous + 1)
+			return;
+		warnedOtherWriters = true;
+		Skript.warning("Another server is also saving variables to the table '" + table + "' of the database '" + getName()
+			+ "'. Sharing a table between servers isn't supported yet, and they will overwrite each other's changes. "
+			+ "Give each server its own 'table'");
+	}
+
+	/**
+	 * Bumps the counter in the meta table, which locks its row until this transaction ends.
 	 *
 	 * @param connection The connection to use
 	 * @return The incremented version value
@@ -312,106 +374,81 @@ public abstract class JdbcStorage extends VariableStorage {
 	}
 
 	/**
-	 * Write new variable changes to the database, stamping each written row with the save's version.
-	 * Deleted variables have their rows removed.
-	 * A batch has one change per name, so the deletions and the other changes can be sent as two separate batches.
+	 * Write new variable changes to the database. Deleted variables have their rows removed.
+	 * A batch has one change per name, so the deletions and the other changes can be sent separately.
 	 *
-	 * @param connection The connection to use.
-	 * @param changes    The variables to update.
-	 * @param version    The new version to use.
+	 * @param rows    Where to write the changes.
+	 * @param changes The variables to update.
 	 * @throws SQLException If any of the statements fail.
 	 */
-	private void write(Connection connection, Collection<SerializedVariable> changes, long version) throws SQLException {
-		if (changes.isEmpty())
-			return;
-		try (Batcher upserts = new Batcher(connection, upsertSql(table));
-		     Batcher deletes = new Batcher(connection, "DELETE FROM " + table + " WHERE name = ?")) {
-			for (SerializedVariable change : changes) {
-				// name check
-				if (change.name.length() > maxNameLength()) {
-					skipUnsavable(change.name);
-					continue;
-				}
-				if (change.value == null) {
-					PreparedStatement statement = deletes.statement();
-					statement.setString(1, change.name);
-					deletes.add();
-					continue;
-				}
-				PreparedStatement statement = upserts.statement();
-				statement.setString(1, change.name);
-				statement.setString(2, change.value.type);
-				statement.setBytes(3, change.value.data);
-				statement.setLong(4, version);
-				upserts.add();
+	private void write(RowWriter rows, Collection<SerializedVariable> changes) throws SQLException {
+		for (SerializedVariable change : changes) {
+			// name check
+			if (change.name.length() > maxNameLength()) {
+				skipUnsavable(change.name, "its name is longer than " + maxNameLength() + " characters");
+				continue;
+			}
+			// value length check
+			if (change.value != null && change.value.data.length > maxValueLength()) {
+				skipUnsavable(change.name, "its value is " + change.value.data.length + " bytes, and it only accepts up to "
+					+ maxValueLength());
+				continue;
+			}
+			if (change.value == null) {
+				rows.delete(change.name);
+			} else {
+				rows.upsert(change.name, change.value);
 			}
 		}
 	}
 
+	private static final List<String> VALUE_COLUMNS = List.of("name", "type", "value");
+
 	/**
-	 * A statement that's only prepared once it's first used, and sent in chunks of {@link #BATCH_SIZE},
-	 * so a huge batch isn't held all at once. Closing it sends what's left.
+	 * Makes the statement that saves rows to a table, such as the main table as {@code name, type, value}.
+	 * The first column is the key, {@code name}.
+	 *
+	 * @param table   The table to update
+	 * @param columns The columns, in the order each row binds them, the key first
+	 * @param rows    How many rows the statement inserts
+	 * @return An insert of that many rows that, for a name that already has a row, sets that row's other columns instead
 	 */
-	private static final class Batcher implements AutoCloseable {
+	protected abstract String upsertSql(String table, List<String> columns, int rows);
 
-		private final Connection connection;
-		private final String sql;
-		private @Nullable PreparedStatement statement;
-		private int pending;
-
-		Batcher(Connection connection, String sql) {
-			this.connection = connection;
-			this.sql = sql;
-		}
-
-		/**
-		 * @return The statement, to bind the next row's parameters to
-		 */
-		PreparedStatement statement() throws SQLException {
-			if (statement == null)
-				statement = connection.prepareStatement(sql);
-			return statement;
-		}
-
-		/**
-		 * Adds the bound row to the batch, and sends the batch if it's full.
-		 */
-		void add() throws SQLException {
-			assert statement != null;
-			statement.addBatch();
-			if (++pending == BATCH_SIZE) { // prevent statement from getting TOO long.
-				statement.executeBatch();
-				pending = 0;
-			}
-		}
-
-		/**
-		 * Sends what's left and closes the statement. If sending fails, the statement is still closed.
-		 */
-		@Override
-		public void close() throws SQLException {
-			if (statement == null)
-				return;
-			try (PreparedStatement statement = this.statement) {
-				if (pending > 0)
-					statement.executeBatch();
-			}
-		}
-
+	/**
+	 * @return {@code rows} groups of {@code columns} parameters, such as {@code (?, ?, ?), (?, ?, ?)}
+	 */
+	protected static String upsertValues(int columns, int rows) {
+		String group = "(" + "?, ".repeat(columns - 1) + "?)";
+		StringBuilder values = new StringBuilder(rows * (group.length() + 2));
+		for (int i = 0; i < rows; i++)
+			values.append(i == 0 ? "" : ", ").append(group);
+		return values.toString();
 	}
 
 	/**
-	 * @param table The table to update
-	 * @return A statement that updates or inserts a row in the table.
+	 * @return How many rows one upsert or delete by name may cover: {@value #ROWS_PER_STATEMENT}, which keeps
+	 * SQLite well under its parameter limit. Package-private, so tests can make statements split sooner
 	 */
-	protected abstract String upsertSql(String table);
+	@VisibleForTesting
+	int rowsPerStatement() {
+		return ROWS_PER_STATEMENT;
+	}
+
+	/**
+	 * @return The most bytes one statement of several rows may take, as the driver sends it. A row's size is estimated
+	 * generously, from its name, type and value. Defaults to no limit
+	 */
+	protected long maxStatementBytes() {
+		return Long.MAX_VALUE;
+	}
 
 	private final Set<String> reportedUnsavable = new HashSet<>();
 
-	private void skipUnsavable(String name) {
+	private void skipUnsavable(String name, String reason) {
 		if (reportedUnsavable.add(name))
-			Skript.error("The variable '" + name + "' can't be saved to the database '" + getName()
-				+ "', since its name is longer than " + maxNameLength() + " characters. It's kept until the server stops");
+			Skript.error("The variable '" + name + "' can't be saved to the database '" + getName() + "', since " + reason
+				+ ". It's kept until the server stops");
 	}
 
 	// ---------------- BACKUPS -------------------
@@ -515,6 +552,14 @@ public abstract class JdbcStorage extends VariableStorage {
 	// ---------------- MISC -----------------------
 
 	/**
+	 * @return The counter's value when loading started
+	 */
+	@VisibleForTesting
+	long loadedVersion() {
+		return loadedVersion;
+	}
+
+	/**
 	 * @return the table name
 	 */
 	protected final String table() {
@@ -526,6 +571,13 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	protected int maxNameLength() {
 		return Integer.MAX_VALUE;
+	}
+
+	/**
+	 * @return The longest value, in bytes, that can be saved in one row. Defaults to no limit.
+	 */
+	protected long maxValueLength() {
+		return Long.MAX_VALUE;
 	}
 
 }

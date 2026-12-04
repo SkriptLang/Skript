@@ -686,6 +686,12 @@ public abstract class VariableStorage implements Closeable {
 		 */
 		void cleared(VariableStorage source, String listName);
 
+		/**
+		 * Runs a task on the main thread after every change the storage reported before this call.
+		 * See {@link VariableStorage#runAfterReports(Runnable)}.
+		 */
+		void afterReports(VariableStorage source, Runnable task);
+
 	}
 
 	/**
@@ -699,6 +705,10 @@ public abstract class VariableStorage implements Closeable {
 		@Override
 		public void cleared(VariableStorage source, String listName) {
 		}
+
+		@Override
+		public void afterReports(VariableStorage source, Runnable task) {
+		}
 	};
 
 	/**
@@ -708,11 +718,10 @@ public abstract class VariableStorage implements Closeable {
 
 	/**
 	 * Tells Skript that a variable in this storage was changed from outside this server,
-	 * for example by another server writing to the same SQL database.
-	 * Skript updates the variable and drops any change to it that this server has not saved yet,
-	 * so the stored value is kept. The change is never passed back to any storage,
-	 * so the storage must already hold it.
+	 * for example by another server writing to the same database. Any change to it that this server
+	 * hasn't saved yet is dropped, so the stored value is kept.
 	 * <p>
+	 * The change is never passed back to any storage, so the storage must already hold it.
 	 * May be called from any thread, but only once loading has finished and the storage is running.
 	 * Ignored once the storage has stopped. Skript deserializes the value on the main thread.
 	 *
@@ -730,7 +739,7 @@ public abstract class VariableStorage implements Closeable {
 	/**
 	 * Tells Skript that a list in this storage was deleted from outside this server.
 	 * Skript deletes the list's variables that this storage holds, including those in nested lists,
-	 * and drops any changes to them that this server has not saved yet.
+	 * and drops any changes under it that this server hasn't saved yet.
 	 * A variable with the list's name minus the {@code ::*}, such as {@code a} for {@code a::*}, is not affected.
 	 * <p>
 	 * May be called from any thread, but only once loading has finished and the storage is running.
@@ -744,6 +753,16 @@ public abstract class VariableStorage implements Closeable {
 		if (!listName.endsWith(Variable.LIST_SUFFIX))
 			throw new IllegalArgumentException("Not a list name: " + listName);
 		handler().cleared(this, listName);
+	}
+
+	/**
+	 * Runs a task on the main thread once every change this storage reported before calling this has been applied.
+	 * Reports are applied in the order they were made, so the task simply runs after them. Reports only get the time
+	 * a tick has to spare, so after many reports at once, the task may wait several ticks.
+	 * Dropped once the storage has stopped. May be called from any thread, but only once the storage is running.
+	 */
+	protected final void runAfterReports(Runnable task) {
+		handler().afterReports(this, task);
 	}
 
 	/**
@@ -766,6 +785,23 @@ public abstract class VariableStorage implements Closeable {
 		if (changeHandler != null)
 			throw new IllegalStateException("The database '" + getName() + "' already receives changes");
 		changeHandler = handler;
+		receivingStarted();
+	}
+
+	/**
+	 * Called once the storage is running and may {@link #reportUpdated report changes}. For example, a storage that watches
+	 * for changes from outside this server starts watching here.
+	 * Not called if loading or starting to save failed. Runs on the thread that loads the storages.
+	 */
+	protected void receivingStarted() {}
+
+	/**
+	 * @return whether the storage is running and its reported changes are applied: true from when
+	 * {@link #receivingStarted()} is called until the storage stops saving or fails
+	 */
+	protected final boolean isReceiving() {
+		ChangeHandler handler = changeHandler;
+		return handler != null && handler != STOPPED;
 	}
 
 	/**
@@ -998,11 +1034,20 @@ public abstract class VariableStorage implements Closeable {
 				batchSaved();
 			}
 			failedBatch = null;
+			saveCycleEnded();
 			return intervalNanos;
 		} finally {
 			saveLock.unlock();
 		}
 	}
+
+	/**
+	 * Called at the end of each save cycle in which nothing was left unsaved: every change drained so far has been saved,
+	 * and the next is drained after this returns. Called whether or not there was anything to save, about every
+	 * {@link #saveIntervalMillis()} ms on the saving thread, and by {@link #flush()} on its caller's. The next cycle waits
+	 * for it, so the longer it takes, the later changes are saved. Not called while a failed batch waits for a retry.
+	 */
+	protected void saveCycleEnded() {}
 
 	/**
 	 * Notes that a batch was saved, so the next backup has something new in it. The caller must hold {@link #saveLock}.
