@@ -26,7 +26,7 @@ dependencies {
 	compileOnly("commons-lang:commons-lang:2.6")
 
 	// Bukkit dependencies
-	compileOnly("io.papermc.paper:paper-api:26.4-rc-1.build.+")
+	compileOnly("io.papermc.paper:paper-api:26.4-rc-2.build.+")
 	implementation("org.bstats:bstats-bukkit:3.2.1")
 	// bundled with Minecraft 1.19.4+ for display entity transforms
 	compileOnly("org.joml:joml:1.10.9")

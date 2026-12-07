@@ -35,15 +35,10 @@ import java.util.Objects;
 @Since("2.10")
 public class ExprBlockSound extends SimpleExpression<String> {
 
-	private static final boolean HAS_NULLABLE_SOUND_GROUPS = Skript.methodExists(SoundGroup.class, "breakSound");
-
 	public enum SoundType {
 		BREAK {
 			@Override
 			public Sound getSound(SoundGroup group) {
-				if (HAS_NULLABLE_SOUND_GROUPS) {
-					return group.breakSound();
-				}
 				return group.getBreakSound();
 			}
 		},
@@ -51,9 +46,6 @@ public class ExprBlockSound extends SimpleExpression<String> {
 		FALL {
 			@Override
 			public Sound getSound(SoundGroup group) {
-				if (HAS_NULLABLE_SOUND_GROUPS) {
-					return group.fallSound();
-				}
 				return group.getFallSound();
 			}
 		},
@@ -61,9 +53,6 @@ public class ExprBlockSound extends SimpleExpression<String> {
 		HIT {
 			@Override
 			public Sound getSound(SoundGroup group) {
-				if (HAS_NULLABLE_SOUND_GROUPS) {
-					return group.hitSound();
-				}
 				return group.getHitSound();
 			}
 		},
@@ -71,9 +60,6 @@ public class ExprBlockSound extends SimpleExpression<String> {
 		PLACE {
 			@Override
 			public Sound getSound(SoundGroup group) {
-				if (HAS_NULLABLE_SOUND_GROUPS) {
-					return group.placeSound();
-				}
 				return group.getPlaceSound();
 			}
 		},
@@ -81,9 +67,6 @@ public class ExprBlockSound extends SimpleExpression<String> {
 		STEP {
 			@Override
 			public Sound getSound(SoundGroup group) {
-				if (HAS_NULLABLE_SOUND_GROUPS) {
-					return group.stepSound();
-				}
 				return group.getStepSound();
 			}
 		};

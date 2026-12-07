@@ -21,11 +21,11 @@ test "block sounds (1.20+)":
 	assert step sound of {_wool::*} is "BLOCK.WOOL.STEP" with "step sound of stone wasn't BLOCK.WOOL.STEP"
 
 	if running minecraft "26.4":
-		assert break sound of (water, lava and bubble column) is not set with "break sound of water, lava, or bubble column was set"
-		assert fall sound of (water, lava and bubble column) is not set with "fall sound of water, lava, or bubble column was set"
-		assert hit sound of (water, lava and bubble column) is not set with "hit sound of water, lava, or bubble column was set"
-		assert place sound of (water, lava and bubble column) is not set with "place sound of water, lava, or bubble column was set"
-		assert step sound of (water, lava and bubble column) is not set with "step sound of water, lava, or bubble column was set"
+		assert break sound of (water, lava and bubble column) is "block.stone.break" with "break sound of water, lava, or bubble column was set"
+		assert fall sound of (water, lava and bubble column) is "block.stone.fall" with "fall sound of water, lava, or bubble column was set"
+		assert hit sound of (water, lava and bubble column) is "block.stone.hit" with "hit sound of water, lava, or bubble column was set"
+		assert place sound of (water, lava and bubble column) is "block.stone.place" with "place sound of water, lava, or bubble column was set"
+		assert step sound of (water, lava and bubble column) is "block.stone.step" with "step sound of water, lava, or bubble column was set"
 	else:
 		assert break sound of (water, lava and bubble column) is "INTENTIONALLY_EMPTY" with "break sound of water, lava, or bubble column wasn't INTENTIONALLY_EMPTY"
 		assert fall sound of (water, lava and bubble column) is "INTENTIONALLY_EMPTY" with "fall sound of water, lava, or bubble column wasn't INTENTIONALLY_EMPTY"
