@@ -51,8 +51,6 @@ public class ExprMaxDurability extends SimplePropertyExpression<Object, Integer>
 	@Override
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) {
 		int change = delta == null ? 0 : ((Number) delta[0]).intValue();
-		if (mode == ChangeMode.REMOVE)
-			change = -change;
 
 		for (Object object : getExpr().getArray(event)) {
 			ItemStack itemStack = ItemUtils.asItemStack(object);
@@ -60,17 +58,18 @@ public class ExprMaxDurability extends SimplePropertyExpression<Object, Integer>
 				continue;
 
 			int newValue = switch (mode) {
-				case ADD, REMOVE -> ItemUtils.getMaxDamage(itemStack) + change;
+				case ADD -> ItemUtils.getMaxDamage(itemStack) + change;
+				case REMOVE -> Math.max(1, ItemUtils.getMaxDamage(itemStack) - change);
 				case SET -> change;
-				case DELETE -> 0;
-				default -> itemStack.getType().getMaxDurability();
+				case RESET, DELETE -> 0;
+				default -> throw new IllegalStateException();
 			};
 
 			ItemUtils.setMaxDamage(itemStack, newValue);
 			if (object instanceof Slot slot)
 				slot.setItem(itemStack);
-			if (object instanceof ItemType itemData)
-				itemData.setItemMeta(itemStack.getItemMeta());
+			if (object instanceof ItemType itemType)
+				itemType.setItemMeta(itemStack.getItemMeta());
 		}
 	}
 
