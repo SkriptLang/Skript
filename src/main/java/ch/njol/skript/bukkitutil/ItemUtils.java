@@ -89,7 +89,7 @@ public class ItemUtils {
 		ItemMeta meta = itemStack.getItemMeta();
 		if (meta instanceof Damageable damageable) {
 			if (maxDamage < 1) {
-				damageable.resetDamage();
+				damageable.setMaxDamage(null);
 			} else {
 				damageable.setMaxDamage(maxDamage);
 			}
