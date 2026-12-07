@@ -1,0 +1,12 @@
+{
+	"name": "paper-26.4",
+	"resources": [
+		{"type": "file", "source": "server.properties.generic", "target": "server.properties"},
+		{"type": "paperJar", "version": "26.4-rc-1", "target": "paperclip.jar"}
+	],
+	"skriptTarget": "plugins/Skript.jar",
+	"commandLine": [
+		"-Dcom.mojang.eula.agree=true",
+		"-jar", "paperclip.jar", "--nogui"
+	]
+}
