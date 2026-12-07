@@ -38,7 +38,14 @@ public class ExprEquipCompEquipSound extends SimplePropertyExpression<Equippable
 
 	@Override
 	public @Nullable String convert(EquippableWrapper wrapper) {
-		return wrapper.getComponent().equipSound().toString();
+		Object equipSound = EquippableWrapper.getEquipSound(wrapper.getComponent());
+		Key key;
+		if (equipSound instanceof Sound sound) {
+			key = Registry.SOUND_EVENT.getKey(sound);
+		} else {
+			key = (Key) equipSound;
+		}
+		return key == null ? null : key.toString();
 	}
 
 	@Override
@@ -50,7 +57,7 @@ public class ExprEquipCompEquipSound extends SimplePropertyExpression<Equippable
 
 	@Override
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) {
-		Sound enumSound = null;
+		Sound enumSound;
 		if (delta != null) {
 			String soundString = (String) delta[0];
 			enumSound = SoundUtils.getSound(soundString);
@@ -58,15 +65,12 @@ public class ExprEquipCompEquipSound extends SimplePropertyExpression<Equippable
 				error("Could not find a sound with the id '" + soundString + "'.");
 				return;
 			}
-		}
-		Key key;
-		if (enumSound != null) {
-			key = Registry.SOUNDS.getKey(enumSound);
 		} else {
-			key = null;
+			enumSound = null;
 		}
-
-		getExpr().stream(event).forEach(wrapper -> wrapper.editBuilder(builder -> builder.equipSound(key)));
+		for (EquippableWrapper wrapper : getExpr().getArray(event)) {
+			wrapper.editBuilder(builder -> EquippableWrapper.setEquipSound(builder, enumSound));
+		}
 	}
 
 	@Override
