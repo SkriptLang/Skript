@@ -1,8 +1,10 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
-import ch.njol.skript.doc.*;
+import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Example;
+import ch.njol.skript.doc.Name;
+import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.util.Math2;
 import ch.njol.util.coll.CollectionUtils;
@@ -29,22 +31,15 @@ import java.util.function.Supplier;
 @Since("2.11")
 public class ExprSimulationDistance extends SimplePropertyExpression<Object, Integer> {
 
-	private static final boolean SUPPORTS_PLAYER = Skript.methodExists(Player.class, "getSimulationDistance");
-	private static final boolean SUPPORTS_SETTER = Skript.methodExists(World.class, "setSimulationDistance", int.class);
-	private static final boolean RUNNING_1_21 = Skript.isRunningMinecraft(1, 21, 0);
-
 	static {
-		String property = "worlds";
-		if (SUPPORTS_PLAYER)
-			property = "worlds/players";
-		register(ExprSimulationDistance.class, Integer.class, "simulation distance[s]", property);
+		register(ExprSimulationDistance.class, Integer.class, "simulation distance[s]", "worlds/players");
 	}
 
 	@Override
 	public @Nullable Integer convert(Object object) {
 		if (object instanceof World world) {
 			return world.getSimulationDistance();
-		} else if (SUPPORTS_PLAYER && object instanceof Player player) {
+		} else if (object instanceof Player player) {
 			return player.getSimulationDistance();
 		}
 		return null;
@@ -52,15 +47,10 @@ public class ExprSimulationDistance extends SimplePropertyExpression<Object, Int
 
 	@Override
 	public Class<?> @Nullable [] acceptChange(ChangeMode mode) {
-		if (SUPPORTS_SETTER) {
-			return switch (mode) {
-				case SET, DELETE, RESET, ADD, REMOVE -> CollectionUtils.array(Integer.class);
-				default -> null;
-			};
-		} else {
-			Skript.error("'simulation distance' requires a Paper server to change.");
-			return null;
-		}
+		return switch (mode) {
+			case SET, DELETE, RESET, ADD, REMOVE -> CollectionUtils.array(Integer.class);
+			default -> null;
+		};
 	}
 
 	@Override
@@ -76,7 +66,7 @@ public class ExprSimulationDistance extends SimplePropertyExpression<Object, Int
 		for (Object object : getExpr().getArray(event)) {
 			if (object instanceof Player player) {
 				changeSimulationDistance(mode, value, player::getSimulationDistance, player::setSimulationDistance);
-			} else if (RUNNING_1_21 && object instanceof World world) {
+			} else if (object instanceof World world) {
 				changeSimulationDistance(mode, value, world::getSimulationDistance, world::setSimulationDistance);
 			}
 		}

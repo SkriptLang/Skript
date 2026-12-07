@@ -29,13 +29,12 @@ import org.jetbrains.annotations.Nullable;
 public class CondChatVisibility extends Condition {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.ClientOption$ChatVisibility"))
-			Skript.registerCondition(CondChatVisibility.class,
-				"%player% can see all messages [in chat]",
-				"%player% can only see (commands|system messages) [in chat]",
-				"%player% can('t|[ ]not) see any (command[s]|message[s]) [in chat]",
-				"%player% can('t|[ ]not) see all messages [in chat]",
-				"%player% can('t|[ ]not) only see (commands|system messages) [in chat]");
+		Skript.registerCondition(CondChatVisibility.class,
+			"%player% can see all messages [in chat]",
+			"%player% can only see (commands|system messages) [in chat]",
+			"%player% can('t|[ ]not) see any (command[s]|message[s]) [in chat]",
+			"%player% can('t|[ ]not) see all messages [in chat]",
+			"%player% can('t|[ ]not) only see (commands|system messages) [in chat]");
 	}
 
 	private int pattern = 0;

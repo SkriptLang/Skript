@@ -7,16 +7,11 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Tag;
 import org.bukkit.TreeType;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.type.Fence;
-import org.bukkit.block.data.type.Gate;
-import org.bukkit.block.data.type.Wall;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -67,9 +62,9 @@ public class ItemUtils {
 	 * @return Damage.
 	 */
 	public static int getDamage(ItemMeta itemMeta) {
-		if (itemMeta instanceof Damageable)
-			return ((Damageable) itemMeta).getDamage();
-		return 0; // Non-damageable item
+		if (itemMeta instanceof Damageable damageable)
+			return damageable.getDamage();
+		return 0; // Non damageable item
 	}
 
 	/** Gets the max damage/durability of an item
@@ -110,8 +105,8 @@ public class ItemUtils {
 	 */
 	public static void setDamage(ItemStack itemStack, int damage) {
 		ItemMeta meta = itemStack.getItemMeta();
-		if (meta instanceof Damageable) {
-			((Damageable) meta).setDamage(Math.max(0, damage));
+		if (meta instanceof Damageable damageable) {
+			damageable.setDamage(Math.max(0, damage));
 			itemStack.setItemMeta(meta);
 		}
 	}
@@ -125,7 +120,7 @@ public class ItemUtils {
 		ItemMeta meta = itemType.getItemMeta();
 		if (meta instanceof Damageable damageable)
 			return damageable.getDamage();
-		return 0; // Non-damageable item
+		return 0; // Non damageable item
 	}
 
 	/** Gets the max damage/durability of an item
@@ -148,8 +143,8 @@ public class ItemUtils {
 	 */
 	public static void setDamage(ItemType itemType, int damage) {
 		ItemMeta meta = itemType.getItemMeta();
-		if (meta instanceof Damageable) {
-			((Damageable) meta).setDamage(damage);
+		if (meta instanceof Damageable damageable) {
+			damageable.setDamage(damage);
 			itemType.setItemMeta(meta);
 		}
 	}
@@ -168,7 +163,6 @@ public class ItemUtils {
 		if (!profile.hasTextures())
 			profile.complete(true); // BLOCKING MOJANG API CALL
 		skullMeta.setPlayerProfile(profile);
-
 		skull.setItemMeta(skullMeta);
 	}
 
@@ -237,13 +231,8 @@ public class ItemUtils {
 		return itemStack1.getItemMeta().equals(itemStack2.getItemMeta());
 	}
 
-	// Only 1.15 and versions after have Material#isAir method
-	private static final boolean IS_AIR_EXISTS = Skript.methodExists(Material.class, "isAir");
-
 	public static boolean isAir(Material type) {
-		if (IS_AIR_EXISTS)
-			return type.isAir();
-		return type == Material.AIR || type == Material.CAVE_AIR || type == Material.VOID_AIR;
+		return type.isAir();
 	}
 
 	// TreeType -> Sapling (Material) conversion for EvtGrow
@@ -279,34 +268,25 @@ public class ItemUtils {
 		TREE_TO_SAPLING_MAP.put(TreeType.CHORUS_PLANT, Material.CHORUS_FLOWER);
 
 		// nether
-		if (Skript.isRunningMinecraft(1, 16)) {
-			TREE_TO_SAPLING_MAP.put(TreeType.WARPED_FUNGUS, Material.WARPED_FUNGUS);
-			TREE_TO_SAPLING_MAP.put(TreeType.CRIMSON_FUNGUS, Material.CRIMSON_FUNGUS);
-		}
+		TREE_TO_SAPLING_MAP.put(TreeType.WARPED_FUNGUS, Material.WARPED_FUNGUS);
+		TREE_TO_SAPLING_MAP.put(TreeType.CRIMSON_FUNGUS, Material.CRIMSON_FUNGUS);
 
 		// azalea
-		if (Skript.isRunningMinecraft(1, 17))
-			TREE_TO_SAPLING_MAP.put(TreeType.AZALEA, Material.AZALEA);
+		TREE_TO_SAPLING_MAP.put(TreeType.AZALEA, Material.AZALEA);
 
 		// mangrove
-		if (Skript.isRunningMinecraft(1, 19)) {
-			TREE_TO_SAPLING_MAP.put(TreeType.MANGROVE, Material.MANGROVE_PROPAGULE);
-			TREE_TO_SAPLING_MAP.put(TreeType.TALL_MANGROVE, Material.MANGROVE_PROPAGULE);
-		}
+		TREE_TO_SAPLING_MAP.put(TreeType.MANGROVE, Material.MANGROVE_PROPAGULE);
+		TREE_TO_SAPLING_MAP.put(TreeType.TALL_MANGROVE, Material.MANGROVE_PROPAGULE);
 
 		// cherry
-		if (Skript.isRunningMinecraft(1, 19, 4))
-			TREE_TO_SAPLING_MAP.put(TreeType.CHERRY, Material.CHERRY_SAPLING);
+		TREE_TO_SAPLING_MAP.put(TreeType.CHERRY, Material.CHERRY_SAPLING);
 
 		// mega pine (2x2 spruce tree with minimal leaves at top)
-		if (Skript.isRunningMinecraft(1, 20, 5))
-			TREE_TO_SAPLING_MAP.put(TreeType.MEGA_PINE, Material.SPRUCE_SAPLING);
+		TREE_TO_SAPLING_MAP.put(TreeType.MEGA_PINE, Material.SPRUCE_SAPLING);
 
 		// pale oak
-		if (Skript.isRunningMinecraft(1, 21, 3)) {
-			TREE_TO_SAPLING_MAP.put(TreeType.PALE_OAK, Material.PALE_OAK_SAPLING);
-			TREE_TO_SAPLING_MAP.put(TreeType.PALE_OAK_CREAKING, Material.PALE_OAK_SAPLING);
-		}
+		TREE_TO_SAPLING_MAP.put(TreeType.PALE_OAK, Material.PALE_OAK_SAPLING);
+		TREE_TO_SAPLING_MAP.put(TreeType.PALE_OAK_CREAKING, Material.PALE_OAK_SAPLING);
 
 		// poplar
 		if (Skript.isRunningMinecraft(26, 3)) {
@@ -324,22 +304,12 @@ public class ItemUtils {
 		return TREE_TO_SAPLING_MAP.get(treeType);
 	}
 
-	private static final boolean HAS_FENCE_TAGS = !Skript.isRunningMinecraft(1, 14);
-
 	/**
 	 * Whether the block is a fence or a wall.
 	 * @param block the block to check.
 	 * @return whether the block is a fence/wall.
 	 */
 	public static boolean isFence(Block block) {
-		// TODO: 1.13 only, so remove in 2.10
-		if (!HAS_FENCE_TAGS) {
-			BlockData data = block.getBlockData();
-			return data instanceof Fence
-				|| data instanceof Wall
-				|| data instanceof Gate;
-		}
-
 		Material type = block.getType();
 		return Tag.FENCES.isTagged(type)
 			|| Tag.FENCE_GATES.isTagged(type)

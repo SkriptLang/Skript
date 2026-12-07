@@ -39,8 +39,6 @@ public class EffSendResourcePack extends Effect {
 				"send [the] resource pack [from [[the] URL]] %string% with hash %string% to %players%");
 	}
 
-	private static final boolean PAPER_METHOD_EXISTS = Skript.methodExists(Player.class, "setResourcePack", String.class, String.class);
-
 	@SuppressWarnings("null")
 	private Expression<String> url;
 
@@ -80,10 +78,7 @@ public class EffSendResourcePack extends Effect {
 				if (hash == null) {
 					p.setResourcePack(address);
 				} else {
-					if (PAPER_METHOD_EXISTS)
-						p.setResourcePack(address, hash);
-					else
-						p.setResourcePack(address, StringUtils.hexStringToByteArray(hash));
+					p.setResourcePack(address, hash);
 				}
 			} catch (Exception ignored) {}
 		}

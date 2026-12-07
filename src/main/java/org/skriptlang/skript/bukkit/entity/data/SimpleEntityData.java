@@ -290,12 +290,11 @@ public class SimpleEntityData extends EntityData<Entity> implements EntityItemTy
 			.build();
 		//</editor-fold>
 
-		if (Skript.classExists("org.bukkit.entity.HappyGhast")) { // 1.21.6
-			simpleEntity(HappyGhast.class, "happy ghast:s @a", "<age> happy ghast[plural:s]",
-				"baby:[happy] ghastling[plural:s]")
-				.itemTypeComparator(Material.DRIED_GHAST)
-				.build();
-		}
+		// 1.21.6
+		simpleEntity(HappyGhast.class, "happy ghast:s @a", "<age> happy ghast[plural:s]",
+			"baby:[happy] ghastling[plural:s]")
+			.itemTypeComparator(Material.DRIED_GHAST)
+			.build();
 
 		if (Skript.isRunningMinecraft(1, 21, 9)) {
 			simpleEntity(CopperGolem.class, "copper golem:s @a", "copper golem[plural:s]")

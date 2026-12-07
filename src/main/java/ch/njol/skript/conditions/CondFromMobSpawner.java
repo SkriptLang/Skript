@@ -15,12 +15,11 @@ import org.bukkit.entity.Entity;
 public class CondFromMobSpawner extends PropertyCondition<Entity> {
 
 	static {
-		if (Skript.methodExists(Entity.class, "fromMobSpawner"))
-			Skript.registerCondition(CondFromMobSpawner.class,
-				"%entities% (is|are) from a [mob] spawner",
-				"%entities% (isn't|aren't|is not|are not) from a [mob] spawner",
-				"%entities% (was|were) spawned (from|by) a [mob] spawner",
-				"%entities% (wasn't|weren't|was not|were not) spawned (from|by) a [mob] spawner");
+		Skript.registerCondition(CondFromMobSpawner.class,
+			"%entities% (is|are) from a [mob] spawner",
+			"%entities% (isn't|aren't|is not|are not) from a [mob] spawner",
+			"%entities% (was|were) spawned (from|by) a [mob] spawner",
+			"%entities% (wasn't|weren't|was not|were not) spawned (from|by) a [mob] spawner");
 	}
 
 	@Override

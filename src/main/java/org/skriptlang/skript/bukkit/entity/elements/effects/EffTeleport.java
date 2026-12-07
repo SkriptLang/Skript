@@ -7,7 +7,6 @@ import ch.njol.skript.effects.Delay;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.sections.EffSecSpawn.SpawnEvent;
-import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.util.Direction;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
@@ -146,19 +145,9 @@ public class EffTeleport extends Effect {
 				Variables.setLocalVariables(event, localVars);
 			
 			// Continue the rest of the trigger if there is one
-			Object timing = null;
-			if (next != null) {
-				if (SkriptTimings.enabled()) {
-					Trigger trigger = getTrigger();
-					if (trigger != null) {
-						timing = SkriptTimings.start(trigger.getDebugLabel());
-					}
-				}
-
+			if (next != null)
 				TriggerItem.walk(next, event);
-			}
 			Variables.removeLocals(event); // Clean up local vars, we may be exiting now
-			SkriptTimings.stop(timing);
 		});
 
 		return null;

@@ -29,8 +29,6 @@ import java.util.function.Supplier;
 @Since("2.5, 2.11 (ghasts)")
 public class ExprExplosiveYield extends SimplePropertyExpression<Entity, Number> {
 
-	private static final boolean SUPPORTS_GHASTS = Skript.methodExists(Ghast.class, "getExplosionPower");
-
 	static {
 		register(ExprExplosiveYield.class, Number.class, "explosive (yield|radius|size|power)", "entities");
 	}
@@ -41,7 +39,7 @@ public class ExprExplosiveYield extends SimplePropertyExpression<Entity, Number>
 			return explosive.getYield();
 		} else if (entity instanceof Creeper creeper) {
 			return creeper.getExplosionRadius();
-		} else if (SUPPORTS_GHASTS && entity instanceof Ghast ghast) {
+		} else if (entity instanceof Ghast ghast) {
 			return ghast.getExplosionPower();
 		}
 		return null;
@@ -66,7 +64,7 @@ public class ExprExplosiveYield extends SimplePropertyExpression<Entity, Number>
 				changeExplosion(mode, floatValue, explosive::getYield, explosive::setYield, Float.MAX_VALUE);
 			} else if (entity instanceof Creeper creeper) {
 				changeExplosion(mode, intValue, creeper::getExplosionRadius, creeper::setExplosionRadius, Integer.MAX_VALUE);
-			} else if (SUPPORTS_GHASTS && entity instanceof Ghast ghast) {
+			} else if (entity instanceof Ghast ghast) {
 				changeExplosion(mode, intValue, ghast::getExplosionPower, ghast::setExplosionPower, 127);
 			}
 		}

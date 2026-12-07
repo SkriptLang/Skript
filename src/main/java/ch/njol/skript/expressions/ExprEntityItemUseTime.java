@@ -29,8 +29,7 @@ import org.bukkit.entity.LivingEntity;
 public class ExprEntityItemUseTime extends SimplePropertyExpression<LivingEntity, Timespan> {
 
 	static {
-		if (Skript.methodExists(LivingEntity.class, "getItemUseRemainingTime"))
-			register(ExprEntityItemUseTime.class, Timespan.class, "[elapsed|:remaining] (item|tool) us[ag]e time", "livingentities");
+		register(ExprEntityItemUseTime.class, Timespan.class, "[elapsed|:remaining] (item|tool) us[ag]e time", "livingentities");
 	}
 
 	private boolean remaining;

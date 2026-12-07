@@ -21,10 +21,8 @@ import ch.njol.util.coll.CollectionUtils;
 public class ExprArrowsStuck extends SimplePropertyExpression<LivingEntity, Long> {
 
     static {
-    	if (Skript.methodExists(LivingEntity.class, "getArrowsStuck")) {
-    		Skript.registerExpression(ExprArrowsStuck.class, Long.class, ExpressionType.PROPERTY,
-    				"[number of] arrow[s] stuck in %livingentities%");
-    	}
+    	Skript.registerExpression(ExprArrowsStuck.class, Long.class, ExpressionType.PROPERTY,
+    			"[number of] arrow[s] stuck in %livingentities%");
     }
 
     @Override

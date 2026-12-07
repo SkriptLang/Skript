@@ -32,7 +32,6 @@ import org.skriptlang.skript.log.runtime.SyntaxRuntimeErrorProducer;
 	make player damage last spawned zombie by 2
 	""")
 @Since("2.5.1, 2.13 (multiple, amount)")
-@RequiredPlugins("Minecraft 1.15.2+")
 public class EffForceAttack extends Effect implements SyntaxRuntimeErrorProducer {
 	
 	static {

@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.itemcomponents.equippable;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
@@ -27,11 +26,6 @@ public class EquippableModule extends HierarchicalAddonModule {
 	}
 
 	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("io.papermc.paper.datacomponent.item.Equippable");
-	}
-
-	@Override
 	protected void initSelf(SkriptAddon addon) {
 		Classes.registerClass(new ClassInfo<>(EquippableWrapper.class, "equippablecomponent")
 			.user("equippable ?components?")
@@ -40,7 +34,6 @@ public class EquippableModule extends HierarchicalAddonModule {
 				Represents an equippable component used for items.
 				NOTE: Equippable component elements are experimental. Thus, they are subject to change and may not work as intended.
 				""")
-			.requiredPlugins("Minecraft 1.21.2+")
 			.since("2.13")
 			.defaultExpression(new EventValueExpression<>(EquippableWrapper.class))
 			.parser(new Parser<>() {

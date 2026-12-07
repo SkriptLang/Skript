@@ -6,7 +6,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.skript.util.slot.Slot;
@@ -16,15 +15,14 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 @Name("Max Durability")
-@Description({"The maximum durability of an item. Changing requires Minecraft 1.20.5+",
-	"Note: 'delete' will remove the max durability from the item (making it a non-damageable item). Delete requires Paper 1.21+"})
+@Description({"The maximum durability of an item.",
+	"Note: 'delete' will remove the max durability from the item (making it a non-damageable item)."})
 @Example("maximum durability of diamond sword")
 @Example("if max durability of player's tool is not 0: # Item is damageable")
 @Example("set max durability of player's tool to 5000")
 @Example("add 5 to max durability of player's tool")
 @Example("reset max durability of player's tool")
 @Example("delete max durability of player's tool")
-@RequiredPlugins("Minecraft 1.20.5+ (custom amount)")
 @Since("2.5, 2.9.0 (change)")
 public class ExprMaxDurability extends SimplePropertyExpression<Object, Integer> {
 
@@ -43,19 +41,15 @@ public class ExprMaxDurability extends SimplePropertyExpression<Object, Integer>
 
 	@Override
 	public @Nullable Class<?>[] acceptChange(ChangeMode mode) {
-		switch (mode) {
-			case SET, ADD, REMOVE, RESET -> {
-				return CollectionUtils.array(Number.class);
-			}
-			case DELETE -> {
-				return CollectionUtils.array();
-			}
-		}
-		return null;
+		return switch (mode) {
+			case SET, ADD, REMOVE, RESET -> CollectionUtils.array(Number.class);
+			case DELETE -> CollectionUtils.array();
+			case REMOVE_ALL -> null;
+		};
 	}
 
 	@Override
-	public void change(Event event, @Nullable Object[] delta, ChangeMode mode) {
+	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) {
 		int change = delta == null ? 0 : ((Number) delta[0]).intValue();
 
 		for (Object object : getExpr().getArray(event)) {

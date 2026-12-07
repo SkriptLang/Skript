@@ -25,17 +25,15 @@ import java.util.function.Consumer;
 	loop 10 times:
 		make all endermen teleport towards player
 	""")
-@RequiredPlugins("Minecraft 1.20.1+")
 @Since("2.11")
 public class EffEndermanTeleport extends Effect {
 
 	static {
-		if (Skript.isRunningMinecraft(1, 20, 1))
-			Skript.registerEffect(EffEndermanTeleport.class,
-				"make %livingentities% (randomly teleport|teleport randomly)",
-				"force %livingentities% to (randomly teleport|teleport randomly)",
-				"make %livingentities% teleport [randomly] towards %entity%",
-				"force %livingentities% to teleport [randomly] towards %entity%");
+		Skript.registerEffect(EffEndermanTeleport.class,
+			"make %livingentities% (randomly teleport|teleport randomly)",
+			"force %livingentities% to (randomly teleport|teleport randomly)",
+			"make %livingentities% teleport [randomly] towards %entity%",
+			"force %livingentities% to teleport [randomly] towards %entity%");
 	}
 
 	private Expression<LivingEntity> entities;

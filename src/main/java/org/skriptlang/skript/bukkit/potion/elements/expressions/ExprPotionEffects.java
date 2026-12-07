@@ -5,7 +5,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.PropertyExpression;
 import ch.njol.skript.lang.Expression;
@@ -39,7 +38,6 @@ import java.util.List;
 @Example("add the potion effects of the player to the potion effects of the player's tool")
 @Example("reset the potion effects of the player's tool")
 @Example("remove speed and night vision from the potion effects of the player")
-@RequiredPlugins("Paper 1.20.4+ for hidden effects")
 @Since("2.5.2, 2.14 (active/hidden support, more change modes)")
 public class ExprPotionEffects extends PropertyExpression<Object, SkriptPotionEffect> {
 

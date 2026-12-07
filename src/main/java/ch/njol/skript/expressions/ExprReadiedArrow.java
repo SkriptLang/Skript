@@ -29,8 +29,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprReadiedArrow extends SimpleExpression<ItemStack> {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerReadyArrowEvent"))
-			Skript.registerExpression(ExprReadiedArrow.class, ItemStack.class, ExpressionType.SIMPLE, "[the] (readied|selected|drawn) (:arrow|bow)");
+		Skript.registerExpression(ExprReadiedArrow.class, ItemStack.class, ExpressionType.SIMPLE, "[the] (readied|selected|drawn) (:arrow|bow)");
 	}
 
 	private boolean isArrow;

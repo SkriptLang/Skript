@@ -24,7 +24,6 @@ import ch.njol.skript.test.runner.SkriptAsyncJUnitTest;
 import ch.njol.skript.test.runner.SkriptJUnitTest;
 import ch.njol.skript.test.runner.TestMode;
 import ch.njol.skript.test.runner.TestTracker;
-import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.update.ReleaseManifest;
 import ch.njol.skript.update.ReleaseStatus;
 import ch.njol.skript.update.UpdateManifest;
@@ -193,7 +192,6 @@ public final class Skript extends JavaPlugin implements Listener {
 	}
 
 	private static Version minecraftVersion = new Version(666), UNKNOWN_VERSION = new Version(666);
-	private static ServerPlatform serverPlatform = ServerPlatform.BUKKIT_UNKNOWN; // Start with unknown... onLoad changes this
 
 	/**
 	 * Check minecraft version and assign it to minecraftVersion field
@@ -237,19 +235,12 @@ public final class Skript extends JavaPlugin implements Listener {
 		return RESTART_MESSAGE.getValueOrDefault("Please consider restarting the server instead.");
 	}
 
+	/**
+	 * @deprecated Skript requires Paper, so the platform is always Paper.
+	 */
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static ServerPlatform getServerPlatform() {
-		if (classExists("net.glowstone.GlowServer")) {
-			return ServerPlatform.BUKKIT_GLOWSTONE; // Glowstone has timings too, so must check for it first
-		} else if (classExists("co.aikar.timings.Timings")) {
-			return ServerPlatform.BUKKIT_PAPER; // Could be Sponge, but it doesn't work at all at the moment
-		} else if (classExists("org.spigotmc.SpigotConfig")) {
-			return ServerPlatform.BUKKIT_SPIGOT;
-		} else if (classExists("org.bukkit.craftbukkit.CraftServer") || classExists("org.bukkit.craftbukkit.Main")) {
-			// At some point, CraftServer got removed or moved
-			return ServerPlatform.BUKKIT_CRAFTBUKKIT;
-		} else { // Probably some ancient Bukkit implementation
-			return ServerPlatform.BUKKIT_UNKNOWN;
-		}
+		return ServerPlatform.BUKKIT_PAPER;
 	}
 
 	/**
@@ -270,32 +261,10 @@ public final class Skript extends JavaPlugin implements Listener {
 		Skript.debug("Loading for Minecraft " + minecraftVersion);
 
 		// Check that MC version is supported
-		if (!isRunningMinecraft(1, 9)) {
-			// Prevent loading when not running at least Minecraft 1.9
-			Skript.error("This version of Skript does not work with Minecraft " + minecraftVersion + " and requires Minecraft 1.9.4+");
-			Skript.error("You probably want Skript 2.2 or 2.1 (Google to find where to get them)");
-			Skript.error("Note that those versions are, of course, completely unsupported!");
+		if (!isRunningMinecraft(1, 21, 7)) {
+			// Prevent loading when not running at least Minecraft 1.21.7
+			Skript.error("This version of Skript does not work with Minecraft " + minecraftVersion + " and requires Minecraft 1.21.7+");
 			return false;
-		}
-
-		// Check that current server platform is somewhat supported
-		serverPlatform = getServerPlatform();
-		Skript.debug("Server platform: " + serverPlatform);
-		if (!serverPlatform.works) {
-			Skript.error("It seems that this server platform (" + serverPlatform.name + ") does not work with Skript.");
-			if (SkriptConfig.allowUnsafePlatforms.value()) {
-				Skript.error("However, you have chosen to ignore this. Skript will probably still not work.");
-			} else {
-				Skript.error("To prevent potentially unsafe behaviour, Skript has been disabled.");
-				Skript.error("You may re-enable it by adding a configuration option 'allow unsafe platforms: true'");
-				Skript.error("Note that it is unlikely that Skript works correctly even if you do so.");
-				Skript.error("A better idea would be to install Paper or Spigot in place of your current server.");
-				return false;
-			}
-		} else if (!serverPlatform.supported) {
-			Skript.warning("This server platform (" + serverPlatform.name + ") is not supported by Skript.");
-			Skript.warning("It will still probably work, but if it does not, you are on your own.");
-			Skript.warning("Skript officially supports Paper and Spigot.");
 		}
 
 		// If nothing got triggered, everything is probably ok
@@ -373,6 +342,13 @@ public final class Skript extends JavaPlugin implements Listener {
 
 	@Override
 	public void onEnable() {
+		if (!classExists("io.papermc.paper.ServerBuildInfo")) {
+			Skript.error("This version of Skript requires Paper 1.21.7 or newer. " +
+				"Skript does not work on Spigot or CraftBukkit; please switch to Paper: https://papermc.io/downloads/paper");
+			disabled = true;
+			setEnabled(false);
+			return;
+		}
 		Bukkit.getPluginManager().registerEvents(this, this);
 		if (disabled) {
 			Skript.error(m_invalid_reload.toString());
@@ -510,13 +486,11 @@ public final class Skript extends JavaPlugin implements Listener {
 		}
 
 		// Warn about pausing
-		if (Skript.methodExists(Server.class, "getPauseWhenEmptyTime")) {
-			int pauseThreshold = getServer().getPauseWhenEmptyTime();
-			if (pauseThreshold > -1) {
-				Skript.warning("Minecraft server pausing is enabled!");
-				Skript.warning("Scripts that interact with the world or entities may not work as intended when the server is paused and may crash your server.");
-				Skript.warning("Consider setting 'pause-when-empty-seconds' to -1 in server.properties to make sure you don't encounter any issues.");
-			}
+		int pauseThreshold = getServer().getPauseWhenEmptyTime();
+		if (pauseThreshold > -1) {
+			Skript.warning("Minecraft server pausing is enabled!");
+			Skript.warning("Scripts that interact with the world or entities may not work as intended when the server is paused and may crash your server.");
+			Skript.warning("Consider setting 'pause-when-empty-seconds' to -1 in server.properties to make sure you don't encounter any issues.");
 		}
 
 		// Register the runtime error refresh after loading, so we can do the first instantiation manually.
@@ -768,9 +742,6 @@ public final class Skript extends JavaPlugin implements Listener {
 
 		// Send a warning to console when the plugin is reloaded
 		Bukkit.getPluginManager().registerEvents(new ServerReloadListener(), this);
-
-		// Tell Timings that we are here!
-		SkriptTimings.setSkript(this);
 	}
 
 	private static class ServerReloadListener implements Listener {
@@ -1082,10 +1053,12 @@ public final class Skript extends JavaPlugin implements Listener {
 	}
 
 	/**
-	 * @return Whether this server is running CraftBukkit
+	 * @return false, as Skript only runs on Paper.
+	 * @deprecated Skript requires Paper, so this is always false.
 	 */
+	@Deprecated(since = "INSERT VERSION", forRemoval = true)
 	public static boolean isRunningCraftBukkit() {
-		return serverPlatform == ServerPlatform.BUKKIT_CRAFTBUKKIT;
+		return false;
 	}
 
 	/**
@@ -1222,63 +1195,10 @@ public final class Skript extends JavaPlugin implements Listener {
 		}
 	}
 
-	private static final boolean IS_STOPPING_EXISTS;
-	@Nullable
-	private static Method IS_RUNNING;
-	@Nullable
-	private static Object MC_SERVER;
-
-	static {
-		IS_STOPPING_EXISTS = methodExists(Server.class, "isStopping");
-
-		if (!IS_STOPPING_EXISTS) {
-			Server server = Bukkit.getServer();
-			Class<?> clazz = server.getClass();
-
-			Method serverMethod;
-			try {
-				serverMethod = clazz.getMethod("getServer");
-			} catch (NoSuchMethodException e) {
-				throw new RuntimeException(e);
-			}
-
-			try {
-				MC_SERVER = serverMethod.invoke(server);
-			} catch (IllegalAccessException | InvocationTargetException e) {
-				throw new RuntimeException(e);
-			}
-
-			try {
-				// Spigot removed the mapping for this method in 1.18, so its back to obfuscated method
-				// 1.19 mapping is u and 1.18 is v
-				String isRunningMethod = "isRunning";
-
-				if (Skript.isRunningMinecraft(1, 20, 5)) {
-					isRunningMethod = "x";
-				} else if (Skript.isRunningMinecraft(1, 20)) {
-					isRunningMethod = "v";
-				} else if (Skript.isRunningMinecraft(1, 19)) {
-					isRunningMethod = "u";
-				} else if (Skript.isRunningMinecraft(1, 18)) {
-					isRunningMethod = "v";
-				}
-				IS_RUNNING = MC_SERVER.getClass().getMethod(isRunningMethod);
-			} catch (NoSuchMethodException e) {
-				throw new RuntimeException(e);
-			}
-		}
-	}
 
 	@SuppressWarnings("ConstantConditions")
 	private boolean isServerRunning() {
-		if (IS_STOPPING_EXISTS)
-			return !Bukkit.getServer().isStopping();
-
-		try {
-			return (boolean) IS_RUNNING.invoke(MC_SERVER);
-		} catch (IllegalAccessException | InvocationTargetException e) {
-			throw new RuntimeException(e);
-		}
+		return !Bukkit.getServer().isStopping();
 	}
 
 	private void beforeDisable() {
@@ -2096,22 +2016,12 @@ public final class Skript extends JavaPlugin implements Listener {
 		} else if (getInstance().getDescription().getVersion().contains("nightly")) {
 			logEx("You're running a (buggy) nightly version of Skript. If this is not a test server, switch to a stable release.");
 			logEx("Please report this bug to: " + issuesUrl);
-		} else if (!serverPlatform.supported) {
-			String supportedPlatforms = getSupportedPlatforms();
-			logEx("Your server platform appears to be unsupported by Skript. Consider switching to one of the supported platforms (" + supportedPlatforms + ") for better compatibility.");
 		} else if (updater != null && updater.getReleaseStatus() == ReleaseStatus.OUTDATED) {
 			logEx("You're running an outdated version of Skript! Update to the latest version here: " + downloadUrl);
 		} else {
 			logEx("An unexpected error occurred with Skript. This issue is likely not your fault.");
 			logExAddonInfo(issuesUrl, stackPlugins);
 		}
-	}
-
-	private static String getSupportedPlatforms() {
-		return Arrays.stream(ServerPlatform.values())
-			.filter(platform -> platform.supported)
-			.map(ServerPlatform::name)
-			.collect(Collectors.joining(", "));
 	}
 
 	private static void logExAddonInfo(String issuesUrl, Set<PluginDescriptionFile> stackPlugins) {
@@ -2167,7 +2077,7 @@ public final class Skript extends JavaPlugin implements Listener {
 		logEx("Java: " + System.getProperty("java.version") + " (" + System.getProperty("java.vm.name") + " " + System.getProperty("java.vm.version") + ")");
 		logEx("OS: " + System.getProperty("os.name") + " " + System.getProperty("os.arch") + " " + System.getProperty("os.version"));
 		logEx();
-		logEx("Server platform: " + serverPlatform.name + (serverPlatform.supported ? "" : " (unsupported)"));
+		logEx("Server platform: " + Bukkit.getName() + " " + Bukkit.getVersion());
 	}
 
 	private static void logCurrentState(@Nullable Thread thread, @Nullable TriggerItem item) {

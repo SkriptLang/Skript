@@ -30,7 +30,7 @@ import java.util.List;
  */
 @Name("Passenger")
 @Description({"The passenger of a vehicle, or the rider of a mob.",
-		"For 1.11.2 and above, it returns a list of passengers and you can use all changers in it.",
+		"It returns a list of passengers and you can use all changers in it.",
 		"See also: <a href='#ExprVehicle'>vehicle</a>"})
 @Example("""
 	passengers of the minecart contains a creeper or a cow
@@ -157,8 +157,7 @@ public class ExprPassenger extends SimpleExpression<Entity> { // REMIND create '
 	
 	@Override
 	public boolean isSingle() {
-		// In case it doesn't have multiple passenger support, it's up to the source expression to determine if it's single, otherwise is always false
-		return !PassengerUtils.hasMultiplePassenger() ? vehicle.isSingle() : false;
+		return false;
 	}
 	
 	@SuppressWarnings("unchecked")

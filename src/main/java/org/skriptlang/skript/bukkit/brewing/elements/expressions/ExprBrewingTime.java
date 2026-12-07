@@ -36,8 +36,6 @@ import java.util.function.Supplier;
 @Since("2.13")
 public class ExprBrewingTime extends PropertyExpression<Block, Timespan> {
 
-	private static final boolean BREWING_START_EVENT_1_21 = Skript.methodExists(BrewingStartEvent.class, "setBrewingTime", int.class);
-
 	public static void register(SyntaxRegistry registry) {
 		registry.register(
 			SyntaxRegistry.EXPRESSION,
@@ -72,11 +70,7 @@ public class ExprBrewingTime extends PropertyExpression<Block, Timespan> {
 			Block eventBlock = brewingStartEvent.getBlock();
 			if (blocks.remove(eventBlock)) {
 				if (!Delay.isDelayed(event)) {
-					if (BREWING_START_EVENT_1_21) {
-						timespans.add(new Timespan(TimePeriod.TICK, brewingStartEvent.getBrewingTime()));
-					} else {
-						timespans.add(new Timespan(TimePeriod.TICK, brewingStartEvent.getTotalBrewTime()));
-					}
+					timespans.add(new Timespan(TimePeriod.TICK, brewingStartEvent.getBrewingTime()));
 				} else {
 					BrewingStand brewingStand = (BrewingStand) eventBlock.getState();
 					timespans.add(new Timespan(TimePeriod.TICK, brewingStand.getBrewingTime()));
@@ -109,13 +103,8 @@ public class ExprBrewingTime extends PropertyExpression<Block, Timespan> {
 		if (event instanceof BrewingStartEvent brewingStartEvent) {
 			Block eventBlock = brewingStartEvent.getBlock();
 			if (blocks.remove(eventBlock)) {
-				if (BREWING_START_EVENT_1_21) {
-					//noinspection UnstableApiUsage
-					changeBrewingTime(providedValue, mode, brewingStartEvent::getBrewingTime, brewingStartEvent::setBrewingTime);
-				} else {
-					//noinspection removal,UnstableApiUsage
-					changeBrewingTime(providedValue, mode, brewingStartEvent::getTotalBrewTime, brewingStartEvent::setTotalBrewTime);
-				}
+				//noinspection UnstableApiUsage
+				changeBrewingTime(providedValue, mode, brewingStartEvent::getBrewingTime, brewingStartEvent::setBrewingTime);
 			}
 		}
 

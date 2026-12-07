@@ -24,7 +24,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	set {_component} to the equippable component of {_item}
 	set the equip sound of {_component} to "block.note_block.pling"
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class ExprEquipCompEquipSound extends SimplePropertyExpression<EquippableWrapper, String> implements EquippableExperimentSyntax {
 

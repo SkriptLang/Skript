@@ -27,13 +27,11 @@ import org.skriptlang.skript.bukkit.entity.EntityData;
 		clear entity
 	spawn {_snapshot} at location(0, 0, 0)
 	""")
-@RequiredPlugins("Minecraft 1.20.2+")
 @Since("2.10")
 public class ExprEntitySnapshot extends SimplePropertyExpression<Object, EntitySnapshot> {
 
 	static {
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot"))
-			register(ExprEntitySnapshot.class, EntitySnapshot.class, "entity snapshot", "entities/entitydatas");
+		register(ExprEntitySnapshot.class, EntitySnapshot.class, "entity snapshot", "entities/entitydatas");
 	}
 
 	@Override

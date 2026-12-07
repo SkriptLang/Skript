@@ -12,22 +12,21 @@ import org.jetbrains.annotations.Nullable;
 public class EvtBeaconEffect extends SkriptEvent {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.block.BeaconEffectEvent"))
-			Skript.registerEvent("Beacon Effect", EvtBeaconEffect.class, BeaconEffectEvent.class,
-					"[:primary|:secondary] beacon effect [of %-potioneffecttypes%]",
-					"application of [:primary|:secondary] beacon effect [of %-potioneffecttypes%]",
-					"[:primary|:secondary] beacon effect apply [of %-potioneffecttypes%]")
-				.description("Called when a player gets an effect from a beacon.")
-				.examples(
-					"on beacon effect:",
-						"\tbroadcast applied effect",
-						"\tbroadcast event-player",
-						"\tbroadcast event-block",
-					"on primary beacon effect apply of haste:",
-					"on application of secondary beacon effect:",
-					"on beacon effect of speed:"
-				)
-				.since("2.10");
+		Skript.registerEvent("Beacon Effect", EvtBeaconEffect.class, BeaconEffectEvent.class,
+				"[:primary|:secondary] beacon effect [of %-potioneffecttypes%]",
+				"application of [:primary|:secondary] beacon effect [of %-potioneffecttypes%]",
+				"[:primary|:secondary] beacon effect apply [of %-potioneffecttypes%]")
+			.description("Called when a player gets an effect from a beacon.")
+			.examples(
+				"on beacon effect:",
+					"\tbroadcast applied effect",
+					"\tbroadcast event-player",
+					"\tbroadcast event-block",
+				"on primary beacon effect apply of haste:",
+				"on application of secondary beacon effect:",
+				"on beacon effect of speed:"
+			)
+			.since("2.10");
 
 	}
 

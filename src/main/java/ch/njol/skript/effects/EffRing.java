@@ -30,11 +30,10 @@ import org.jetbrains.annotations.Nullable;
 public class EffRing extends Effect {
 
 	static {
-		if (Skript.classExists("org.bukkit.block.Bell") && Skript.methodExists(Bell.class, "ring", Entity.class, BlockFace.class))
-			Skript.registerEffect(EffRing.class,
-					"ring %blocks% [from [the]] [%-direction%]",
-					"(make|let) %entity% ring %blocks% [from [the]] [%-direction%]"
-			);
+		Skript.registerEffect(EffRing.class,
+				"ring %blocks% [from [the]] [%-direction%]",
+				"(make|let) %entity% ring %blocks% [from [the]] [%-direction%]"
+		);
 	}
 
 	@Nullable

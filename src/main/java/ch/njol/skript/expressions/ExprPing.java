@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
@@ -14,8 +13,7 @@ import org.bukkit.entity.Player;
 
 @Name("Ping")
 @Description("Pings of players, as Minecraft server knows them. Note that they will almost certainly"
-		+ " be different from the ones you'd get from using ICMP echo requests."
-		+ " This expression is only supported on some server software (PaperSpigot).")
+		+ " be different from the ones you'd get from using ICMP echo requests.")
 @Example("""
 	command /ping <player=%player%>:
 		trigger:
@@ -24,8 +22,6 @@ import org.bukkit.entity.Player;
 @Since("2.2-dev36")
 public class ExprPing extends SimplePropertyExpression<Player, Long> {
 
-	private static final boolean SUPPORTED = Skript.methodExists(Player.Spigot.class, "getPing");
-
 	static {
 		PropertyExpression.register(ExprPing.class, Long.class, "ping", "players");
 	}
@@ -33,10 +29,6 @@ public class ExprPing extends SimplePropertyExpression<Player, Long> {
 	@Override
 	@SuppressWarnings({"unchecked", "null"})
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, SkriptParser.ParseResult parseResult) {
-		if (!SUPPORTED) {
-			Skript.error("The ping expression is not supported on this server software.");
-			return false;
-		}
 		setExpr((Expression<Player>) exprs[0]);
 		return true;
 	}

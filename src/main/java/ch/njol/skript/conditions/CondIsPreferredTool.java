@@ -5,7 +5,6 @@ import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Condition;
 import ch.njol.skript.lang.Expression;
@@ -31,20 +30,14 @@ import org.jetbrains.annotations.Nullable;
 			cancel event
 	""")
 @Since("2.7")
-@RequiredPlugins("1.16.5+, Paper 1.19.2+ (blockdata)")
 public class CondIsPreferredTool extends Condition {
 
 	static {
-		// TODO - remove this when Spigot support is dropped
-		String types = "blocks";
-		if (Skript.methodExists(BlockData.class, "isPreferredTool", ItemStack.class))
-			types += "/blockdatas";
-
 		Skript.registerCondition(CondIsPreferredTool.class,
-				"%itemtypes% (is|are) %" + types + "%'s preferred tool[s]",
-				"%itemtypes% (is|are) [the|a] preferred tool[s] (for|of) %" + types + "%",
-				"%itemtypes% (is|are)(n't| not) %" + types + "%'s preferred tool[s]",
-				"%itemtypes% (is|are)(n't| not) [the|a] preferred tool[s] (for|of) %" + types + "%"
+				"%itemtypes% (is|are) %blocks/blockdatas%'s preferred tool[s]",
+				"%itemtypes% (is|are) [the|a] preferred tool[s] (for|of) %blocks/blockdatas%",
+				"%itemtypes% (is|are)(n't| not) %blocks/blockdatas%'s preferred tool[s]",
+				"%itemtypes% (is|are)(n't| not) [the|a] preferred tool[s] (for|of) %blocks/blockdatas%"
 		);
 	}
 

@@ -27,7 +27,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	set {_component} to the equippable component of {_item}
 	set the equipped model id of {_component} to "custom_model"
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class ExprEquipCompModel extends SimplePropertyExpression<EquippableWrapper, String> implements EquippableExperimentSyntax {
 

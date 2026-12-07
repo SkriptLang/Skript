@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.itemcomponents.equippable;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.util.ItemSource;
 import io.papermc.paper.datacomponent.DataComponentType.Valued;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -13,11 +12,9 @@ import org.bukkit.Registry;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.bukkit.itemcomponents.ComponentUtils;
 import org.skriptlang.skript.bukkit.itemcomponents.ComponentWrapper;
 
-import java.lang.reflect.Method;
 import java.util.Collection;
 
 /**
@@ -25,28 +22,6 @@ import java.util.Collection;
  */
 @SuppressWarnings("UnstableApiUsage")
 public class EquippableWrapper extends ComponentWrapper<Equippable, Builder> {
-
-	private static final boolean HAS_MODEL_METHOD = Skript.methodExists(Equippable.class, "model");
-	private static final @Nullable Method COMPONENT_MODEL_METHOD;
-	private static final @Nullable Method BUILDER_MODEL_METHOD;
-
-	public static final boolean HAS_EQUIP_ON_INTERACT = Skript.methodExists(Equippable.class, "equipOnInteract");
-	public static final boolean HAS_CAN_BE_SHEARED = Skript.methodExists(Equippable.class, "canBeSheared");
-	public static final boolean HAS_SHEAR_SOUND = Skript.methodExists(Equippable.class, "shearSound");
-
-	static {
-		// Paper changed '#model' to '#assetId' in 1.21.4
-		Method componentModelMethod = null;
-		Method builderModelMethod = null;
-		if (HAS_MODEL_METHOD) {
-			try {
-				componentModelMethod = Equippable.class.getDeclaredMethod("model");
-				builderModelMethod = Equippable.Builder.class.getDeclaredMethod("model", Key.class);
-			} catch (NoSuchMethodException ignored) {}
-		}
-		COMPONENT_MODEL_METHOD = componentModelMethod;
-		BUILDER_MODEL_METHOD = builderModelMethod;
-	}
 
 	public EquippableWrapper(ItemStack itemStack) {
 		super(itemStack);
@@ -114,17 +89,11 @@ public class EquippableWrapper extends ComponentWrapper<Equippable, Builder> {
 			.damageOnHurt(base.damageOnHurt())
 			.dispensable(base.dispensable())
 			.equipSound(base.equipSound())
-			.swappable(base.swappable());
+			.swappable(base.swappable())
+			.equipOnInteract(base.equipOnInteract())
+			.canBeSheared(base.canBeSheared())
+			.shearSound(base.shearSound());
 		setAssetId(builder, getAssetId());
-		if (HAS_EQUIP_ON_INTERACT) {
-			builder.equipOnInteract(base.equipOnInteract());
-		}
-		if (HAS_CAN_BE_SHEARED) {
-			builder.canBeSheared(base.canBeSheared());
-		}
-		if (HAS_SHEAR_SOUND) {
-			builder.shearSound(base.shearSound());
-		}
 		return builder.build();
 	}
 
@@ -161,7 +130,7 @@ public class EquippableWrapper extends ComponentWrapper<Equippable, Builder> {
 	}
 
 	/**
-	 * Returns the model/assetId {@link Key} of this {@link EquippableWrapper}.
+	 * Returns the assetId {@link Key} of this {@link EquippableWrapper}.
 	 */
 	public Key getAssetId() {
 		return getAssetId(getComponent());
@@ -177,43 +146,22 @@ public class EquippableWrapper extends ComponentWrapper<Equippable, Builder> {
 	}
 
 	/**
-	 * Returns the model/assetId {@link Key} of {@code component}.
-	 * <p>
-	 *     Paper 1.21.2 to 1.21.3 uses #model
-	 *     Paper 1.21.4+ uses #assetId
-	 * </p>
+	 * Returns the assetId {@link Key} of {@code component}.
 	 * @param component The {@link Equippable} component to retrieve.
 	 * @return The {@link Key}.
 	 */
 	public static Key getAssetId(Equippable component) {
-		if (HAS_MODEL_METHOD) {
-			assert COMPONENT_MODEL_METHOD != null;
-			try {
-				return (Key) COMPONENT_MODEL_METHOD.invoke(component);
-			} catch (Exception ignored) {}
-		}
 		return component.assetId();
 	}
 
 	/**
-	 * Updates the model/assetId of {@code builder} with {@code key}.
-	 * <p>
-	 *     Paper 1.21.2 to 1.21.3 uses #model
-	 *     Paper 1.21.4+ uses #assetId
-	 * </p>
+	 * Updates the assetId of {@code builder} with {@code key}.
 	 * @param builder The {@link Builder} to update.
 	 * @param key The {@link Key} to set to.
 	 * @return {@code builder}.
 	 */
 	public static Builder setAssetId(Builder builder, Key key) {
-		if (HAS_MODEL_METHOD) {
-			assert BUILDER_MODEL_METHOD != null;
-			try {
-				BUILDER_MODEL_METHOD.invoke(builder, key);
-			} catch (Exception ignored) {}
-		} else {
-			builder.assetId(key);
-		}
+		builder.assetId(key);
 		return builder;
 	}
 

@@ -36,14 +36,12 @@ import java.util.stream.Stream;
 		set item cooldown of stone and grass for all players to 20 seconds
 		reset item cooldown of cobblestone and dirt for all players
 	""")
-@RequiredPlugins("MC 1.21.2 (cooldown group)")
 @Since({"2.8.0", "2.12 (cooldown group)"})
 public class ExprItemCooldown extends SimpleExpression<Timespan> {
 
 	// Cooldown groups were added in 1.21.2, to add cooldowns to a "group" of items
 	// a link to the data component can be found here https://minecraft.wiki/w/Data_component_format#use_cooldown
 	// The cooldown is applied to the material if no cooldown group is defined on the provided itemstack.
-	private static final boolean SUPPORTS_COOLDOWN_GROUP = Skript.methodExists(HumanEntity.class, "getCooldown", ItemStack.class);
 
 	static {
 		Skript.registerExpression(ExprItemCooldown.class, Timespan.class, ExpressionType.COMBINED, 
@@ -71,11 +69,7 @@ public class ExprItemCooldown extends SimpleExpression<Timespan> {
 		List<Timespan> timespans = new ArrayList<>();
 		for (Player player : players) {
 			for (ItemStack item : itemStacks) {
-				if (SUPPORTS_COOLDOWN_GROUP) {
-					timespans.add(new Timespan(Timespan.TimePeriod.TICK, player.getCooldown(item)));
-					continue;
-				}
-				timespans.add(new Timespan(Timespan.TimePeriod.TICK, player.getCooldown(item.getType())));
+				timespans.add(new Timespan(Timespan.TimePeriod.TICK, player.getCooldown(item)));
 			}
 		}
 		return timespans.toArray(Timespan[]::new);
@@ -100,22 +94,9 @@ public class ExprItemCooldown extends SimpleExpression<Timespan> {
 
 		for (Player player : players) {
 			for (ItemStack itemStack : itemStacks) {
-				Material material = itemStack.getType();
 				switch (mode) {
-					case RESET, DELETE, SET -> {
-						if (SUPPORTS_COOLDOWN_GROUP) {
-							player.setCooldown(itemStack, ticks);
-							break;
-						}
-						player.setCooldown(material, ticks);
-					}
-					case ADD, REMOVE -> {
-						if (SUPPORTS_COOLDOWN_GROUP) {
-							player.setCooldown(itemStack, Math.max(player.getCooldown(itemStack) + ticks, 0));
-							break;
-						}
-						player.setCooldown(material, Math.max(player.getCooldown(material) + ticks, 0));
-					}
+					case RESET, DELETE, SET -> player.setCooldown(itemStack, ticks);
+					case ADD, REMOVE -> player.setCooldown(itemStack, Math.max(player.getCooldown(itemStack) + ticks, 0));
 				}
 			}
 		}

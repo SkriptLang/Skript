@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.tags;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
@@ -32,19 +31,11 @@ import org.skriptlang.skript.lang.comparator.Relation;
 
 public class TagModule extends HierarchicalAddonModule {
 
-	// paper tags
-	public static final boolean PAPER_TAGS_EXIST = Skript.classExists("com.destroystokyo.paper.MaterialTags");
-
 	// tag object
 	public static TagRegistry tagRegistry;
 
 	public TagModule(AddonModule parentModule) {
 		super(parentModule);
-	}
-
-	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("org.bukkit.Tag");
 	}
 
 	@Override

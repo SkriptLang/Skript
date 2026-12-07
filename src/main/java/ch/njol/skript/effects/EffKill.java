@@ -27,8 +27,6 @@ import org.jetbrains.annotations.Nullable;
 @Since("1.0, 2.10 (ignoring totem of undying)")
 public class EffKill extends Effect {
 
-	private static final boolean SUPPORTS_DAMAGE_SOURCE = Skript.classExists("org.bukkit.damage.DamageSource");
-
 	static {
 		Skript.registerEffect(EffKill.class, "kill %entities%");
 	}
@@ -50,13 +48,8 @@ public class EffKill extends Effect {
 				entity = part.getParent();
 
 			if (entity instanceof Damageable damageable) {
-				if (SUPPORTS_DAMAGE_SOURCE) {
-					EntityDamageEvent.DamageCause cause = EntityDamageEvent.DamageCause.KILL;
-					HealthUtils.damage(damageable, Double.POSITIVE_INFINITY, DamageUtils.getDamageSourceFromCause(cause));
-				} else {
-					HealthUtils.setHealth(damageable, 0);
-					HealthUtils.damage(damageable, 1);
-				}
+				EntityDamageEvent.DamageCause cause = EntityDamageEvent.DamageCause.KILL;
+				HealthUtils.damage(damageable, Double.POSITIVE_INFINITY, DamageUtils.getDamageSourceFromCause(cause));
 			}
 
 			// if everything done so far has failed to kill this thing

@@ -24,7 +24,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} will lose durability when injured:
 		make {_component} lose durability on injury
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class EffEquipCompDamageable extends Effect implements EquippableExperimentSyntax {
 

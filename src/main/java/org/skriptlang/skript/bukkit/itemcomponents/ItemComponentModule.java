@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.itemcomponents;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
 import ch.njol.skript.lang.ParseContext;
@@ -20,11 +19,6 @@ public class ItemComponentModule extends HierarchicalAddonModule {
 	}
 
 	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("io.papermc.paper.datacomponent.BuildableDataComponent");
-	}
-
-	@Override
 	public Iterable<AddonModule> children() {
 		return List.of(new EquippableModule(this));
 	}
@@ -36,7 +30,6 @@ public class ItemComponentModule extends HierarchicalAddonModule {
 			.name("Item Component")
 			.description("Represents an item component for items. i.e. equippable components.")
 			.since("2.13")
-			.requiredPlugins("Minecraft 1.21.2+")
 			.parser(new Parser<ComponentWrapper<?, ?>>() {
 				@Override
 				public boolean canParse(ParseContext context) {

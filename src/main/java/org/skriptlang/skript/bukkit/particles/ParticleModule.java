@@ -32,7 +32,6 @@ import org.skriptlang.skript.lang.properties.handlers.base.ExpressionPropertyHan
 
 import java.io.NotSerializableException;
 import java.io.StreamCorruptedException;
-import java.lang.reflect.InvocationTargetException;
 import java.util.Arrays;
 
 /**
@@ -429,76 +428,31 @@ public class ParticleModule extends HierarchicalAddonModule {
 			});
 		}
 
-		if (Skript.isRunningMinecraft(1, 21, 4)) {
-			Variables.yggdrasil.registerClassResolver(new NonInstantiableClassSerializer<>(Particle.Trail.class, "particle.trail") {
-				@Override
-				public Fields serialize(Particle.Trail object) {
-					Fields fields = new Fields();
-					fields.putObject("target", object.getTarget());
-					fields.putObject("color", object.getColor());
-					fields.putPrimitive("duration", object.getDuration());
-					return fields;
-				}
-
-				@Override
-				protected Particle.Trail deserialize(Fields fields) throws StreamCorruptedException, NotSerializableException {
-					Location target = fields.getAndRemoveObject("target", Location.class);
-					Color color = fields.getAndRemoveObject("color", Color.class);
-					int duration = 20;
-					// allow deserializing old versions without duration
-					if (fields.hasField("duration"))
-						duration = fields.getAndRemovePrimitive("duration", Integer.class);
-					if (target == null)
-						throw new NotSerializableException("Target cannot be null for Trail");
-					if (color == null)
-						throw new NotSerializableException("Color cannot be null for Trail");
-					return new Particle.Trail(target, color, duration);
-				}
-			});
-		} else if (Skript.isRunningMinecraft(1, 21, 2)) {
-			//<editor-fold desc="Particle.TargetColor serializer for 1.21.2 and 1.21.3" defaultstate="collapsed">
-			var targetColorClass = Arrays.stream(Particle.class.getClasses()).filter(c -> c.getSimpleName().equals("TargetColor")).findFirst().orElse(null);
-			if (targetColorClass == null)
-				throw new RuntimeException("Could not find Particle.TargetColor class for serializer");
-			try {
-				var constructor = targetColorClass.getDeclaredConstructor(Location.class, Color.class);
-				var getTargetMethod = targetColorClass.getDeclaredMethod("getTarget");
-				var getColorMethod = targetColorClass.getDeclaredMethod("getColor");
-				//noinspection unchecked
-				Variables.yggdrasil.registerClassResolver(new NonInstantiableClassSerializer<>((Class<Object>) targetColorClass, "particle.targetcolor") {
-					@Override
-					public Fields serialize(Object object) {
-						Fields fields = new Fields();
-						try {
-							fields.putObject("target", getTargetMethod.invoke(object));
-							fields.putObject("color", getColorMethod.invoke(object));
-						} catch (IllegalAccessException | InvocationTargetException e) {
-							throw new RuntimeException(e);
-						}
-						return fields;
-					}
-
-					@Override
-					protected Object deserialize(Fields fields) throws StreamCorruptedException, NotSerializableException {
-						Location target = fields.getAndRemoveObject("target", Location.class);
-						Color color = fields.getAndRemoveObject("color", Color.class);
-						if (target == null)
-							throw new NotSerializableException("Target cannot be null for Trail");
-						if (color == null)
-							throw new NotSerializableException("Color cannot be null for Trail");
-						try {
-							return constructor.newInstance(target, color);
-						} catch (InstantiationException | IllegalAccessException | InvocationTargetException e) {
-							throw new RuntimeException(e);
-						}
-					}
-				});
-
-			} catch (NoSuchMethodException e) {
-				throw new RuntimeException(e);
+		Variables.yggdrasil.registerClassResolver(new NonInstantiableClassSerializer<>(Particle.Trail.class, "particle.trail") {
+			@Override
+			public Fields serialize(Particle.Trail object) {
+				Fields fields = new Fields();
+				fields.putObject("target", object.getTarget());
+				fields.putObject("color", object.getColor());
+				fields.putPrimitive("duration", object.getDuration());
+				return fields;
 			}
-			//</editor-fold>
-		}
+
+			@Override
+			protected Particle.Trail deserialize(Fields fields) throws StreamCorruptedException, NotSerializableException {
+				Location target = fields.getAndRemoveObject("target", Location.class);
+				Color color = fields.getAndRemoveObject("color", Color.class);
+				int duration = 20;
+				// allow deserializing old versions without duration
+				if (fields.hasField("duration"))
+					duration = fields.getAndRemovePrimitive("duration", Integer.class);
+				if (target == null)
+					throw new NotSerializableException("Target cannot be null for Trail");
+				if (color == null)
+					throw new NotSerializableException("Color cannot be null for Trail");
+				return new Particle.Trail(target, color, duration);
+			}
+		});
 	}
 
 	/**

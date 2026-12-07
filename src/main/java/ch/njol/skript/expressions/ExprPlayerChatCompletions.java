@@ -15,7 +15,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.util.coll.CollectionUtils;
@@ -28,13 +27,11 @@ import ch.njol.util.coll.CollectionUtils;
 @Example("add \"Skript\" and \"Njol\" to chat completions of all players")
 @Example("remove \"text\" from {_p}'s chat completions")
 @Example("clear player's chat completions")
-@RequiredPlugins("Spigot 1.19+")
 @Since("2.10")
 public class ExprPlayerChatCompletions extends SimplePropertyExpression<Player, String> {
 
 	static {
-		if (Skript.methodExists(Player.class, "addCustomChatCompletions", Collection.class))
-			register(ExprPlayerChatCompletions.class, String.class, "[custom] chat completion[s]", "players");
+		register(ExprPlayerChatCompletions.class, String.class, "[custom] chat completion[s]", "players");
 	}
 
 	@Override

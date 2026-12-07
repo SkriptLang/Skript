@@ -17,14 +17,13 @@ import ch.njol.util.coll.CollectionUtils;
 public class EvtSpectate extends SkriptEvent {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.event.player.PlayerStartSpectatingEntityEvent"))
-			Skript.registerEvent("Spectate", EvtSpectate.class, CollectionUtils.array(PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class),
-						"[player] stop spectating [(of|from) %-*entitydatas%]",
-						"[player] (swap|switch) spectating [(of|from) %-*entitydatas%]",
-						"[player] start spectating [of %-*entitydatas%]")
-					.description("Called with a player starts, stops or swaps spectating an entity.")
-					.examples("on player start spectating of a zombie:")
-					.since("2.7");
+		Skript.registerEvent("Spectate", EvtSpectate.class, CollectionUtils.array(PlayerStartSpectatingEntityEvent.class, PlayerStopSpectatingEntityEvent.class),
+					"[player] stop spectating [(of|from) %-*entitydatas%]",
+					"[player] (swap|switch) spectating [(of|from) %-*entitydatas%]",
+					"[player] start spectating [of %-*entitydatas%]")
+				.description("Called with a player starts, stops or swaps spectating an entity.")
+				.examples("on player start spectating of a zombie:")
+				.since("2.7");
 	}
 
 	private Literal<EntityData<?>> datas;

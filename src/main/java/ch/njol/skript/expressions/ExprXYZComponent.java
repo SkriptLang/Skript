@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.Changer.ChangerUtils;
@@ -12,6 +11,7 @@ import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
 import org.bukkit.event.Event;
@@ -19,7 +19,6 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.joml.Quaternionf;
-import ch.njol.skript.lang.simplification.SimplifiedLiteral;
 
 import java.util.Locale;
 
@@ -43,14 +42,9 @@ import java.util.Locale;
 @Since("2.2-dev28, 2.10 (quaternions)")
 public class ExprXYZComponent extends SimplePropertyExpression<Object, Number> {
 
-	private static final boolean IS_RUNNING_1194 = Skript.isRunningMinecraft(1, 19, 4);
-
 	static {
-		String types = "vectors";
-		if (IS_RUNNING_1194)
-			types += "/quaternions";
 		if (!SkriptConfig.useTypeProperties.value())
-			register(ExprXYZComponent.class, Number.class, "[vector|quaternion] (:w|:x|:y|:z) [component[s]]", types);
+			register(ExprXYZComponent.class, Number.class, "[vector|quaternion] (:w|:x|:y|:z) [component[s]]", "vectors/quaternions");
 	}
 
 	private enum Axis {
@@ -92,11 +86,7 @@ public class ExprXYZComponent extends SimplePropertyExpression<Object, Number> {
 	public Class<?> @Nullable [] acceptChange(ChangeMode mode) {
 		if ((mode == ChangeMode.ADD || mode == ChangeMode.REMOVE || mode == ChangeMode.SET)) {
 			boolean acceptsChange;
-			if (IS_RUNNING_1194) {
-				acceptsChange = ChangerUtils.acceptsChange(getExpr(), ChangeMode.SET, Vector.class, Quaternionf.class);
-			} else {
-				acceptsChange = ChangerUtils.acceptsChange(getExpr(), ChangeMode.SET, Vector.class);
-			}
+			acceptsChange = ChangerUtils.acceptsChange(getExpr(), ChangeMode.SET, Vector.class, Quaternionf.class);
 			if (acceptsChange)
 				return CollectionUtils.array(Number.class);
 		}

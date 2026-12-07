@@ -1,6 +1,5 @@
 package ch.njol.skript.expressions;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.doc.*;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import org.bukkit.entity.Player;
@@ -17,9 +16,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprPlayerProtocolVersion extends SimplePropertyExpression<Player, Integer> {
 
 	static {
-		if (Skript.classExists("com.destroystokyo.paper.network.NetworkClient")) {
-			register(ExprPlayerProtocolVersion.class, Integer.class, "protocol version", "players");
-		}
+		register(ExprPlayerProtocolVersion.class, Integer.class, "protocol version", "players");
 	}
 
 	@Override

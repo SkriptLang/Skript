@@ -48,7 +48,6 @@ import java.util.function.Consumer;
 	spawn a block display of a ladder[waterlogged=true] at location above player:
 		set billboard of event-display to center # allows the display to rotate around the center axis
 	""")
-@RequiredPlugins("Minecraft 1.20.2+ (entity snapshots)")
 @Since("1.0, 2.6.1 (with section), 2.8.6 (dropped items), 2.10 (entity snapshots)")
 public class EffSecSpawn extends EffectSection {
 
@@ -72,12 +71,9 @@ public class EffSecSpawn extends EffectSection {
 	}
 
 	static {
-		String acceptedTypes = "%entitytypes%";
-		if (Skript.classExists("org.bukkit.entity.EntitySnapshot"))
-			acceptedTypes = "%entitytypes/entitysnapshots%";
 		Skript.registerSection(EffSecSpawn.class,
-				"(spawn|summon) " + acceptedTypes + " [%directions% %locations%]",
-				"(spawn|summon) %number% of " + acceptedTypes + " [%directions% %locations%]"
+				"(spawn|summon) %entitytypes/entitysnapshots% [%directions% %locations%]",
+				"(spawn|summon) %number% of %entitytypes/entitysnapshots% [%directions% %locations%]"
 		);
 		EventValues.registerEventValue(SpawnEvent.class, Entity.class, SpawnEvent::getEntity);
 	}

@@ -24,7 +24,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	if {_component} won't lose durability on injury:
 		make {_component} lose durability when injured
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class CondEquipCompDamage extends PropertyCondition<EquippableWrapper> implements EquippableExperimentSyntax {
 

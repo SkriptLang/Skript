@@ -32,7 +32,6 @@ public class CowData extends EntityData<Cow> {
 			.description("Represents the variant of a cow entity.",
 				"NOTE: Minecraft namespaces are supported, ex: 'minecraft:warm'.")
 			.since("2.12")
-			.requiredPlugins("Minecraft 1.21.5+")
 			.documentationId("CowVariant")
 		);
 

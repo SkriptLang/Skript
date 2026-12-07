@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.input;
 
-import ch.njol.skript.Skript;
 import ch.njol.skript.classes.EnumClassInfo;
 import ch.njol.skript.registrations.Classes;
 import org.skriptlang.skript.addon.AddonModule;
@@ -17,18 +16,12 @@ public class InputModule extends HierarchicalAddonModule {
 	}
 
 	@Override
-	protected boolean canLoadSelf(SkriptAddon addon) {
-		return Skript.classExists("org.bukkit.Input");
-	}
-
-	@Override
 	protected void initSelf(SkriptAddon addon) {
 		Classes.registerClass(new EnumClassInfo<>(InputKey.class, "inputkey", "input keys")
 			.user("input ?keys?")
 			.name("Input Key")
 			.description("Represents a movement input key that is pressed by a player.")
-			.since("2.10")
-			.requiredPlugins("Minecraft 1.21.3+"));
+			.since("2.10"));
 	}
 
 	@Override

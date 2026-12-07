@@ -41,7 +41,6 @@ import java.lang.reflect.Array;
 @Events({"damage", "death", "projectile hit", "attempt attack"})
 public class ExprAttacked extends SimpleExpression<Entity> implements EventRestrictedSyntax {
 
-	private static final boolean SUPPORT_PROJECTILE_HIT = Skript.methodExists(ProjectileHitEvent.class, "getHitEntity");
 
 	static {
 		Skript.registerExpression(ExprAttacked.class, Entity.class, ExpressionType.SIMPLE, "[the] (attacked|damaged|victim) [<(.+)>]");
@@ -79,7 +78,7 @@ public class ExprAttacked extends SimpleExpression<Entity> implements EventRestr
 		Entity entity;
 
 		if (event instanceof EntityEvent entityEvent) {
-			if (SUPPORT_PROJECTILE_HIT && event instanceof ProjectileHitEvent projectileHitEvent) {
+			if (event instanceof ProjectileHitEvent projectileHitEvent) {
 				entity = projectileHitEvent.getHitEntity();
 			} else {
 				entity = entityEvent.getEntity();

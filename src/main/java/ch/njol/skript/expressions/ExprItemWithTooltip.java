@@ -21,16 +21,13 @@ import org.jetbrains.annotations.Nullable;
 })
 @Example("set {_item with additional tooltip} to diamond with additional tooltip")
 @Example("set {_item without entire tooltip} to diamond without entire tooltip")
-@RequiredPlugins("Minecraft 1.20.5+")
 @Since("2.11")
 public class ExprItemWithTooltip extends PropertyExpression<ItemType, ItemType> {
 
 	static {
-		if (Skript.methodExists(ItemMeta.class, "isHideTooltip")) {// this method was added in the same version as the additional tooltip item flag
-			Skript.registerExpression(ExprItemWithTooltip.class, ItemType.class, ExpressionType.PROPERTY,
-				"%itemtypes% with[:out] [entire|:additional] tool[ ]tip[s]"
-			);
-		}
+		Skript.registerExpression(ExprItemWithTooltip.class, ItemType.class, ExpressionType.PROPERTY,
+			"%itemtypes% with[:out] [entire|:additional] tool[ ]tip[s]"
+		);
 	}
 
 	private boolean without, entire;

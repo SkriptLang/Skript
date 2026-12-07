@@ -28,7 +28,6 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 	set {_component} to the equippable component of {_item}
 	set the camera overlay of {_component} to "custom_overlay"
 	""")
-@RequiredPlugins("Minecraft 1.21.2+")
 @Since("2.13")
 public class ExprEquipCompCameraOverlay extends SimplePropertyExpression<EquippableWrapper, String> implements EquippableExperimentSyntax {
 

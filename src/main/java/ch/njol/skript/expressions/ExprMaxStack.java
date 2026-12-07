@@ -14,7 +14,6 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
-import ch.njol.skript.doc.RequiredPlugins;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.expressions.base.SimplePropertyExpression;
 import ch.njol.util.Math2;
@@ -30,14 +29,11 @@ import ch.njol.util.coll.CollectionUtils;
 @Example("add 8 to the maximum stack size of player's tool")
 @Example("reset the maximum stack size of {_gui}")
 @Since("2.1, 2.10 (changeable, inventories)")
-@RequiredPlugins("Spigot 1.20.5+ (changeable)")
 public class ExprMaxStack extends SimplePropertyExpression<Object, Integer> {
 
 	static {
 		register(ExprMaxStack.class, Integer.class, "max[imum] stack[[ ]size]", "itemtypes/inventories");
 	}
-
-	private static final boolean CHANGEABLE_ITEM_STACK_SIZE = Skript.methodExists(ItemMeta.class, "setMaxStackSize", Integer.class);
 
 	@Override
 	public @Nullable Integer convert(Object from) {
@@ -51,13 +47,7 @@ public class ExprMaxStack extends SimplePropertyExpression<Object, Integer> {
 	@Override
 	public @Nullable Class<?>[] acceptChange(ChangeMode mode) {
         return switch (mode) {
-            case ADD, REMOVE, RESET, SET -> {
-                if (!CHANGEABLE_ITEM_STACK_SIZE && ItemType.class.isAssignableFrom(getExpr().getReturnType())) {
-                    Skript.error("Changing the maximum stack size of items requires Minecraft 1.20.5 or newer!");
-                    yield null;
-                }
-                yield CollectionUtils.array(Integer.class);
-            }
+            case ADD, REMOVE, RESET, SET -> CollectionUtils.array(Integer.class);
             default -> null;
         };
 	}
@@ -67,8 +57,6 @@ public class ExprMaxStack extends SimplePropertyExpression<Object, Integer> {
 		int change = delta == null ? 0 : ((Number) delta[0]).intValue();
 		for (Object source : getExpr().getArray(event)) {
 			if (source instanceof ItemType itemType) {
-				if (!CHANGEABLE_ITEM_STACK_SIZE)
-					continue;
 				int size = getMaxStackSize(itemType);
                 switch (mode) {
                     case ADD -> size += change;

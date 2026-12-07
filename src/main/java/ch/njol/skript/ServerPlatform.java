@@ -3,7 +3,9 @@ package ch.njol.skript;
 /**
  * Represents all server platforms that Skript runs on. Only some of the
  * platforms are "officially" supported, though.
+ * @deprecated Skript only runs on Paper.
  */
+@Deprecated(since = "INSERT VERSION", forRemoval = true)
 public enum ServerPlatform {
 	
 	/**

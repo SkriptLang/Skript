@@ -1,6 +1,5 @@
 package ch.njol.skript.test.runner;
 
-import ch.njol.skript.Skript;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import org.bukkit.*;
@@ -26,11 +25,9 @@ public abstract class SkriptJUnitTest {
 		world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
 		world.setGameRule(GameRule.MOB_GRIEFING, false);
 
-		if (Skript.isRunningMinecraft(1, 15)) {
-			world.setGameRule(GameRule.DO_PATROL_SPAWNING, false);
-			world.setGameRule(GameRule.DO_TRADER_SPAWNING, false);
-			world.setGameRule(GameRule.DISABLE_RAIDS, false);
-		}
+		world.setGameRule(GameRule.DO_PATROL_SPAWNING, false);
+		world.setGameRule(GameRule.DO_TRADER_SPAWNING, false);
+		world.setGameRule(GameRule.DISABLE_RAIDS, false);
 	}
 
 	public static final Multimap<String, String> requirements = HashMultimap.create();

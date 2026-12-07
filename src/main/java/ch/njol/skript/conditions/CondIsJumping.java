@@ -25,8 +25,7 @@ import org.bukkit.entity.LivingEntity;
 public class CondIsJumping extends PropertyCondition<LivingEntity> {
 	
 	static {
-		if (Skript.methodExists(LivingEntity.class, "isJumping"))
-			register(CondIsJumping.class, "jumping", "livingentities");
+		register(CondIsJumping.class, "jumping", "livingentities");
 	}
 
 	@Override

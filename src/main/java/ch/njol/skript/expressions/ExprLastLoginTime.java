@@ -25,8 +25,6 @@ import ch.njol.util.Kleenean;
 @Since("2.5")
 public class ExprLastLoginTime extends SimplePropertyExpression<OfflinePlayer, Date> {
 	
-	private static boolean LAST_LOGIN = Skript.methodExists(OfflinePlayer.class, "getLastLogin");
-	
 	static {
 		register(ExprLastLoginTime.class, Date.class, "(1¦last|2¦first) login", "offlineplayers");
 	}
@@ -42,7 +40,7 @@ public class ExprLastLoginTime extends SimplePropertyExpression<OfflinePlayer, D
 	@Nullable
 	@Override
 	public Date convert(OfflinePlayer player) {
-		return new Date(first ? player.getFirstPlayed() : (LAST_LOGIN ? player.getLastLogin() : player.getLastPlayed()));
+		return new Date(first ? player.getFirstPlayed() : player.getLastLogin());
 	}
 	
 	@Override

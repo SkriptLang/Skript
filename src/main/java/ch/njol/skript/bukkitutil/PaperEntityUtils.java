@@ -21,9 +21,6 @@ import io.papermc.paper.entity.LookAnchor;
 
 public class PaperEntityUtils {
 
-	private static final boolean LOOK_ANCHORS = Skript.classExists("io.papermc.paper.entity.LookAnchor");
-	private static final boolean LOOK_AT = Skript.methodExists(Mob.class, "lookAt", Entity.class);
-
 	/**
 	 * Utility method for usage only from this class.
 	 */
@@ -59,24 +56,12 @@ public class PaperEntityUtils {
 	 * @param entities The living entities to make look at something.
 	 */
 	public static void lookAt(Object target, @Nullable Float headRotationSpeed, @Nullable Float maxHeadPitch, LivingEntity... entities) {
-		if (target == null || !LOOK_AT)
-			return;
-		// Use support for players if using Paper 1.19.1+
-		if (LOOK_ANCHORS) {
-			lookAt(LookAnchor.EYES, headRotationSpeed, maxHeadPitch, entities);
-			return;
-		}
-		for (LivingEntity entity : entities) {
-			if (!(entity instanceof Mob))
-				continue;
-			mobLookAt(target, headRotationSpeed, maxHeadPitch, (Mob) entity);
-		}
+		lookAt(LookAnchor.EYES, target, headRotationSpeed, maxHeadPitch, entities);
 	}
 
 	/**
 	 * Instruct a Mob (1.17+) or Players (1.19.1+) to look at a specific vector/location/entity.
 	 * Object can be a {@link org.bukkit.util.Vector}, {@link org.bukkit.Location} or {@link org.bukkit.entity.Entity}
-	 * THIS METHOD IS FOR 1.19.1+ ONLY. Use {@link lookAt(Object, Float, Float, LivingEntity...)} otherwise.
 	 * 
 	 * @param entityAnchor What part of the entity the player should face assuming the LivingEntity argument contains a player. Only for players.
 	 * @param target The vector/location/entity to make the livingentity or player look at.
@@ -85,7 +70,7 @@ public class PaperEntityUtils {
 	 * @param entities The living entities to make look at something. Players can be involved in 1.19.1+
 	 */
 	public static void lookAt(LookAnchor entityAnchor, Object target, @Nullable Float headRotationSpeed, @Nullable Float maxHeadPitch, LivingEntity... entities) {
-		if (target == null || !LOOK_AT || !LOOK_ANCHORS)
+		if (target == null)
 			return;
 		for (LivingEntity entity : entities) {
 			if (target instanceof Location && !((Location) target).isWorldLoaded()) {

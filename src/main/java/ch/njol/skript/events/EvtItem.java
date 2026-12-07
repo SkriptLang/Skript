@@ -32,9 +32,6 @@ import ch.njol.util.coll.CollectionUtils;
 @SuppressWarnings("deprecation")
 public class EvtItem extends SkriptEvent {
 
-	// TODO - remove this when Spigot support is dropped
-	private final static boolean HAS_PLAYER_STONECUTTER_RECIPE_SELECT_EVENT = Skript.classExists("io.papermc.paper.event.player.PlayerStonecutterRecipeSelectEvent");
-
 	static {
 		Skript.registerEvent("Dispense", EvtItem.class, BlockDispenseEvent.class, "dispens(e|ing) [[of] %-itemtypes%]")
 				.description("Called when a dispenser dispenses an item.")
@@ -109,18 +106,16 @@ public class EvtItem extends SkriptEvent {
 							"\tbroadcast \"%holder of past event-inventory% is transporting %event-item% to %holder of event-inventory%!\""
 				)
 				.since("2.8.0");
-		if (HAS_PLAYER_STONECUTTER_RECIPE_SELECT_EVENT) {
-			Skript.registerEvent("Stonecutter Recipe Select", EvtItem.class, PlayerStonecutterRecipeSelectEvent.class, "stonecutting [[of] %-itemtypes%]")
-					.description("Called when a player selects a recipe in a stonecutter.")
-					.examples(
-							"on stonecutting stone slabs",
-								"\tcancel the event",
-							"",
-							"on stonecutting:",
-								"\tbroadcast \"%player% is using stonecutter to craft %event-item%!\""
-					)
-					.since("2.8.0");
-		}
+		Skript.registerEvent("Stonecutter Recipe Select", EvtItem.class, PlayerStonecutterRecipeSelectEvent.class, "stonecutting [[of] %-itemtypes%]")
+				.description("Called when a player selects a recipe in a stonecutter.")
+				.examples(
+						"on stonecutting stone slabs",
+							"\tcancel the event",
+						"",
+						"on stonecutting:",
+							"\tbroadcast \"%player% is using stonecutter to craft %event-item%!\""
+				)
+				.since("2.8.0");
 	}
 	
 	@Nullable
@@ -169,8 +164,7 @@ public class EvtItem extends SkriptEvent {
 			} else {
 				return false;
 			}
-		} else if (HAS_PLAYER_STONECUTTER_RECIPE_SELECT_EVENT
-			&& event instanceof PlayerStonecutterRecipeSelectEvent stonecutterRecipeSelectEvent) {
+		} else if (event instanceof PlayerStonecutterRecipeSelectEvent stonecutterRecipeSelectEvent) {
 			itemStack = stonecutterRecipeSelectEvent.getStonecuttingRecipe().getResult();
 		} else if (event instanceof EntityPickupItemEvent entityPickupItemEvent) {
 			itemStack = entityPickupItemEvent.getItem().getItemStack();

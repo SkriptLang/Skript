@@ -21,10 +21,9 @@ import org.jetbrains.annotations.Nullable;
 public class EffGoatRam extends Effect {
 
 	static {
-		if (Skript.methodExists(Goat.class, "ram", LivingEntity.class))
-			Skript.registerEffect(EffGoatRam.class,
-				"make %livingentities% ram %livingentity%",
-				"force %livingentities% to ram %livingentity%");
+		Skript.registerEffect(EffGoatRam.class,
+			"make %livingentities% ram %livingentity%",
+			"force %livingentities% to ram %livingentity%");
 	}
 
 	private Expression<LivingEntity> entities;

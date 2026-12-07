@@ -21,8 +21,7 @@ import org.jetbrains.annotations.Nullable;
 public class ExprMaxItemUseTime extends SimplePropertyExpression<ItemStack, Timespan> {
 
 	static {
-		if (Skript.methodExists(ItemStack.class, "getMaxItemUseDuration"))
-			register(ExprMaxItemUseTime.class, Timespan.class, "max[imum] [item] us(e|age) (time|duration)", "itemstacks");
+		register(ExprMaxItemUseTime.class, Timespan.class, "max[imum] [item] us(e|age) (time|duration)", "itemstacks");
 	}
 
 	@Override

@@ -6,7 +6,6 @@ import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
-import org.skriptlang.skript.bukkit.entity.EntityData;
 import ch.njol.skript.lang.EffectSection;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -18,7 +17,6 @@ import ch.njol.skript.util.Direction;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Fireball;
 import org.bukkit.entity.LivingEntity;
@@ -28,8 +26,8 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -70,12 +68,6 @@ public class EffSecShoot extends EffectSection {
 				return projectile;
 			}
 		},
-		PROJECTILE_NO_WORLD_TRIGGER_BUKKIT {
-			@Override
-			public @Nullable Entity shootHandler(EntityData<?> entityData, LivingEntity shooter, Location location, Class<? extends Entity> type, Vector vector, Consumer<?> consumer) {
-				return null;
-			}
-		},
 		PROJECTILE_NO_WORLD_TRIGGER {
 			@Override
 			public @Nullable Entity shootHandler(EntityData<?> entityData, LivingEntity shooter, Location location, Class<? extends Entity> type, Vector vector, Consumer<?> consumer) {
@@ -90,12 +82,6 @@ public class EffSecShoot extends EffectSection {
 				Projectile projectile = (Projectile) shooter.getWorld().spawn(location, type);
 				projectile.setShooter(shooter);
 				return projectile;
-			}
-		},
-		PROJECTILE_WORLD_TRIGGER_BUKKIT {
-			@Override
-			public @Nullable Entity shootHandler(EntityData<?> entityData, LivingEntity shooter, Location location, Class<? extends Entity> type, Vector vector, Consumer<?> consumer) {
-				return null;
 			}
 		},
 		PROJECTILE_WORLD_TRIGGER {
@@ -144,12 +130,6 @@ public class EffSecShoot extends EffectSection {
 		}
 	}
 
-	private static final boolean RUNNING_PAPER;
-
-	// TODO: Remove 'Method's after 1.20.2+ is the minimum version supported
-	private static Method launchWithBukkitConsumer;
-	private static Method worldSpawnWithBukkitConsumer;
-
 	static {
 		Skript.registerSection(EffSecShoot.class,
 			"shoot %entitydatas% [from %livingentities/locations%] [(at|with) (speed|velocity) %-number%] [%-direction%]",
@@ -158,17 +138,6 @@ public class EffSecShoot extends EffectSection {
 		EventValues.registerEventValue(ShootEvent.class, Entity.class, ShootEvent::getProjectile);
 		EventValues.registerEventValue(ShootEvent.class, Projectile.class,
 			shootEvent -> shootEvent.getProjectile() instanceof Projectile projectile ? projectile : null);
-
-		if (!Skript.isRunningMinecraft(1, 20, 2)) {
-			try {
-				launchWithBukkitConsumer = LivingEntity.class.getMethod("launchProjectile", Class.class, Vector.class, org.bukkit.util.Consumer.class);
-			} catch (NoSuchMethodException ignored) {}
-			try {
-				worldSpawnWithBukkitConsumer = World.class.getMethod("spawn", Location.class, Class.class, org.bukkit.util.Consumer.class);
-			} catch (NoSuchMethodException ignored) {}
-		}
-		boolean launchHasJavaConsumer = Skript.methodExists(LivingEntity.class, "launchProjectile", Class.class, Vector.class, Consumer.class);
-		RUNNING_PAPER = launchWithBukkitConsumer != null || launchHasJavaConsumer;
 	}
 
 	private final static Double DEFAULT_SPEED = 5.;
@@ -225,25 +194,10 @@ public class EffSecShoot extends EffectSection {
 						useWorldSpawn = true;
 					} else if (Projectile.class.isAssignableFrom(type)) {
 						isProjectile = true;
-						if (trigger != null && !RUNNING_PAPER) {
-							useWorldSpawn = true;
-						}
 					}
 
 					CaseUsage caseUsage = getCaseUsage(isProjectile, useWorldSpawn, trigger != null);
-					if (caseUsage == CaseUsage.PROJECTILE_NO_WORLD_TRIGGER_BUKKIT) {
-						try {
-							//noinspection removal
-							launchWithBukkitConsumer.invoke(livingShooter, type, vector, (org.bukkit.util.Consumer<? extends Entity>) afterSpawn::accept);
-						} catch (Exception ignored) {}
-					} else if (caseUsage == CaseUsage.PROJECTILE_WORLD_TRIGGER_BUKKIT) {
-						try {
-							//noinspection removal
-							worldSpawnWithBukkitConsumer.invoke(livingShooter.getWorld(), type, (org.bukkit.util.Consumer<? extends Entity>) afterSpawn::accept);
-						} catch (Exception ignored) {}
-					} else {
-						finalProjectile = caseUsage.shootHandler(entityData, livingShooter, shooterLoc, type, vector, afterSpawn);
-					}
+					finalProjectile = caseUsage.shootHandler(entityData, livingShooter, shooterLoc, type, vector, afterSpawn);
 				} else {
 					vector = finalDirection.getDirection((Location) shooter).multiply(finalVelocity.doubleValue());
 					if (trigger != null) {
@@ -284,14 +238,10 @@ public class EffSecShoot extends EffectSection {
 		if (!useWorldSpawn) {
 			if (!hasTrigger)
 				return CaseUsage.PROJECTILE_NO_WORLD_NO_TRIGGER;
-			if (launchWithBukkitConsumer != null)
-				return CaseUsage.PROJECTILE_NO_WORLD_TRIGGER_BUKKIT;
 			return CaseUsage.PROJECTILE_NO_WORLD_TRIGGER;
 		}
 		if (!hasTrigger)
 			return CaseUsage.PROJECTILE_WORLD_NO_TRIGGER;
-		if (worldSpawnWithBukkitConsumer != null)
-			return CaseUsage.PROJECTILE_WORLD_TRIGGER_BUKKIT;
 		return CaseUsage.PROJECTILE_WORLD_TRIGGER;
 	}
 
