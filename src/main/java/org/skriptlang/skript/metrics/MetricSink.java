@@ -5,6 +5,7 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * Sends metrics to one statistics service, such as bStats.
  * This is what's in charge of the service-specific implementations.
+ * @see org.skriptlang.skript.bukkit.metrics.BStatsSink
  */
 @ApiStatus.Internal
 public interface MetricSink {
