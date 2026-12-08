@@ -4,9 +4,6 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.util.slot.Slot;
 import com.destroystokyo.paper.profile.PlayerProfile;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -45,9 +42,9 @@ public class ItemUtils {
 		// use the same one as the stack to be safe (likely needed for obtaining correct item meta)
 		data = itemStack.getType().getKey() + data;
 		try {
-			ItemStack parsed = ArgumentTypes.itemStack().parse(new StringReader(data));
+			ItemStack parsed = Bukkit.getItemFactory().createItemStack(data);
 			itemStack.setItemMeta(parsed.getItemMeta());
-		} catch (CommandSyntaxException e) {
+		} catch (IllegalArgumentException e) {
 			throw Skript.exception(e, "Failed to apply component data to ItemStack");
 		}
 	}
