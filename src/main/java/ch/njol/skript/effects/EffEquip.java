@@ -1,6 +1,7 @@
 package ch.njol.skript.effects;
 
 import ch.njol.skript.Skript;
+import ch.njol.skript.aliases.ItemData;
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.bukkitutil.PlayerUtils;
 import ch.njol.skript.doc.Description;
@@ -11,6 +12,8 @@ import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.Equippable;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.entity.AbstractHorse;
@@ -165,16 +168,14 @@ public class EffEquip extends Effect {
 				if (equipment == null)
 					continue;
 				for (ItemType itemType : itemTypes) {
-					for (ItemStack item : itemType.getAll()) {
-						if (CHESTPLATE.isOfType(item)) {
-							equipment.setChestplate(equip ? item : null);
-						} else if (LEGGINGS.isOfType(item)) {
-							equipment.setLeggings(equip ? item : null);
-						} else if (BOOTS.isOfType(item)) {
-							equipment.setBoots(equip ? item : null);
+					for (ItemData itemData : itemType) {
+						ItemStack stack = itemData.getStack();
+						if (stack != null && stack.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableComponent) {
+							EquipmentSlot slot = equippableComponent.slot();
+							equipment.setItem(slot, equip ? stack.clone() : null);
 						} else {
 							// Apply all other items to head, as all items will appear on a player's head
-							equipment.setHelmet(equip ? item : null);
+							equipment.setHelmet(equip ? stack : null);
 						}
 					}
 					if (unequipHelmet) { // Since players can wear any helmet, itemTypes won't have the item in the array every time
