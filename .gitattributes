@@ -1,3 +1,7 @@
+# There are multiple languages using the .sk extension
+# .sk files in this repository should always be classified as Skript without checking the contents
+*.sk linguist-language=Skript
+
 # Handle line endings automatically for files detected as text
 # and leave all files detected as binary untouched.
 * text eol=lf
