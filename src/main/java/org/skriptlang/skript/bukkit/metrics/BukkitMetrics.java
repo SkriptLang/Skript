@@ -1,5 +1,6 @@
 package org.skriptlang.skript.bukkit.metrics;
 
+import ch.njol.skript.SkriptConfig;
 import org.bstats.bukkit.Metrics;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
@@ -14,24 +15,40 @@ import java.util.Map;
 public final class BukkitMetrics {
 
 	/**
-	 * bStats chart ids for metrics whose existing chart id isn't the camelCase form of the metric's id.
+	 * bStats chart ids for the charts Skript sent before its metrics used snake_case ids.
 	 * <p>
-	 * New metrics should use their id converted to camelCase for the chart name.
-	 * If that differs, or when renaming a metric, add an entry to keep its existing chart.
+	 * New metrics don't need an entry since their chart id is the metric's id.
+	 * When renaming one of these metrics, change its key here so that it keeps its chart.
 	 */
 	static final Map<String, String> CHART_IDS = Map.ofEntries(
 		// versions
 		Map.entry("skript_version", "drilldownPluginVersion"),
 		Map.entry("minecraft_version", "drilldownMinecraftVersion"),
+		Map.entry("build_flavor", "buildFlavor"),
 		// config
 		Map.entry("language", "drilldownPluginLanguage"),
 		Map.entry("update_checker", "drilldownUpdateChecker"),
+		Map.entry("release_channel", "releaseChannel"),
 		Map.entry("effect_commands", "drilldownEffectCommands"),
+		Map.entry("effect_commands_ops", "effectCommandsOps"),
+		Map.entry("log_effect_commands", "logEffectCommands"),
+		Map.entry("load_default_aliases", "loadDefaultAliases"),
+		Map.entry("player_variable_fix", "playerVariableFix"),
+		Map.entry("uuids_with_players", "uuidsWithPlayers"),
 		Map.entry("date_format", "drilldownDateFormat"),
 		Map.entry("log_verbosity", "drilldownLogVerbosity"),
 		Map.entry("event_priority", "drilldownPluginPriority"),
+		Map.entry("cancelled_by_default", "cancelledByDefault"),
 		Map.entry("number_accuracy", "drilldownNumberAccuracy"),
 		Map.entry("max_target_distance", "drilldownMaxTargetDistance"),
+		Map.entry("case_sensitive_functions", "caseSensitiveFunctions"),
+		Map.entry("case_sensitive_variables", "caseSensitiveVariables"),
+		Map.entry("disable_save_warnings", "disableSaveWarnings"),
+		Map.entry("disable_and_or_warnings", "disableAndOrWarnings"),
+		Map.entry("disable_starts_with_warnings", "disableStartsWithWarnings"),
+		Map.entry("soft_api_exceptions", "softApiExceptions"),
+		Map.entry("parse_links", "parseLinks"),
+		Map.entry("color_reset_codes", "colorResetCodes"),
 		Map.entry("parse_time_warning_threshold", "drilldownParsetimeWarningThreshold")
 	);
 
@@ -50,26 +67,35 @@ public final class BukkitMetrics {
 		MetricsHub hub = new MetricsHub(BukkitMetrics::isEnabled);
 		hub.addSource(new VersionMetrics());
 		hub.addSource(new ConfigMetrics());
-		// TODO add ScriptUsageMetrics and AddonMetrics here once written
+		hub.addSource(new ScriptUsageMetrics());
+		hub.addSource(new AddonMetrics());
 		hub.addSink(new BStatsSink(bstats::addCustomChart, CHART_IDS));
 		BukkitMetrics.hub = hub;
 		return hub;
 	}
 
 	/**
-	 * @return the hub, or @code null} before {@link #setup(Metrics)}
+	 * @return the hub, or {@code null} before {@link #setup(Metrics)}
 	 */
 	public static @Nullable MetricsHub hub() {
 		return hub;
 	}
 
 	/**
-	 * @param category a source's category, or {@code null} for metrics that are always sent
+	 * @param category a source's category, or {{@code null} for metrics that are always sent
 	 * @return whether metrics of that category are sent
 	 */
 	private static boolean isEnabled(@Nullable String category) {
-		// TODO read the metrics.* config options (step 6); everything is on until they exist
-		return true;
+		if (!SkriptConfig.metricsEnabled.value())
+			return false;
+		if (category == null)
+			return true;
+		return switch (category) {
+			case "config" -> SkriptConfig.metricsConfig.value();
+			case "scripts" -> SkriptConfig.metricsScripts.value();
+			case "addons" -> SkriptConfig.metricsAddons.value();
+			default -> false;
+		};
 	}
 
 }

@@ -299,6 +299,30 @@ runtime errors:
 	warning timeout length: 10
 
 
+# ==== Metrics ====
+
+metrics:
+	# Skript sends anonymous usage statistics to bStats (https://bstats.org/plugin/bukkit/Skript/722),
+	# which help us see how Skript is used and what to work on.
+	# To turn off bStats entirely, including the basic server information it sends for every plugin,
+	# set 'enabled' to false in plugins/bStats/config.yml.
+
+	enabled: true
+	# Whether Skript sends any statistics of its own. If false, none of the statistics below are sent.
+	# While this is true, the Skript and Minecraft versions are always sent.
+
+	config: true
+	# The values of the options in this file, such as the language and the verbosity.
+
+	scripts: true
+	# How many scripts are loaded, their size in lines and structures, and which experiments they use.
+	# We never send their names or contents.
+
+	addons: true
+	# The addons installed and their versions. Addons must opt in to be included in the list, otherwise
+	# they are counted as unknown addons.
+
+
 # ==== Variables ====
 
 databases:

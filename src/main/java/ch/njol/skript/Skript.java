@@ -64,10 +64,10 @@ import org.junit.runner.Result;
 import org.junit.runner.notification.Failure;
 import org.skriptlang.skript.addon.AddonModule;
 import org.skriptlang.skript.bukkit.BukkitModule;
-import org.skriptlang.skript.bukkit.SkriptMetrics;
 import org.skriptlang.skript.bukkit.command.elements.effects.EffCommand;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
 import org.skriptlang.skript.bukkit.log.runtime.BukkitRuntimeErrorConsumer;
+import org.skriptlang.skript.bukkit.metrics.BukkitMetrics;
 import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
 import org.skriptlang.skript.bukkit.text.TextComponentParser;
 import org.skriptlang.skript.common.CommonModule;
@@ -705,8 +705,8 @@ public final class Skript extends JavaPlugin implements Listener {
 					}
 				}
 
-				Skript.metrics = new Metrics(Skript.getInstance(), 722); // 722 is our bStats plugin ID
-				SkriptMetrics.setupMetrics(Skript.metrics);
+				// 722 is our bStats plugin ID
+				BukkitMetrics.setup(new Metrics(Skript.getInstance(), 722));
 
 				/*
 				 * Start loading scripts
@@ -1184,14 +1184,6 @@ public final class Skript extends JavaPlugin implements Listener {
 		} catch (final SecurityException e) {
 			return false;
 		}
-	}
-
-	@Nullable
-	static Metrics metrics;
-
-	@Nullable
-	public static Metrics getMetrics() {
-		return metrics;
 	}
 
 	@SuppressWarnings({"null", "removal"})

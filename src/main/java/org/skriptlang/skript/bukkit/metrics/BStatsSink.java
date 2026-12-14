@@ -23,8 +23,7 @@ import java.util.function.LongFunction;
 /**
  * Sends metrics to bStats, as one custom chart per metric.
  * <p>
- * A metric's chart id is its id in camelCase ({@code experiments_used} becomes {@code experimentsUsed}),
- * unless the id table given to the constructor names another one.
+ * A metric's chart id is its id, unless the id table given to the constructor names another one.
  */
 @ApiStatus.Internal
 public final class BStatsSink implements MetricSink {
@@ -35,7 +34,7 @@ public final class BStatsSink implements MetricSink {
 
 	/**
 	 * @param addChart adds a chart to bStats, normally {@code metrics::addCustomChart}
-	 * @param chartIds bStats chart ids for neutral ids that don't follow the camelCase rule
+	 * @param chartIds bStats chart ids for metrics whose chart id isn't their own id
 	 */
 	public BStatsSink(Consumer<CustomChart> addChart, Map<String, String> chartIds) {
 		this.addChart = Preconditions.checkNotNull(addChart, "addChart cannot be null");
@@ -47,12 +46,13 @@ public final class BStatsSink implements MetricSink {
 	 */
 	@Override
 	public void register(Metric<?> metric) {
-		String chartId = chartIds.getOrDefault(metric.id(), camelCase(metric.id()));
+		String chartId = chartIds.getOrDefault(metric.id(), metric.id());
 		if (!usedChartIds.add(chartId))
 			throw new IllegalArgumentException("Duplicate bStats chart id '" + chartId + "' for metric '" + metric.id() + "'");
 		addChart.accept(switch (metric) {
 			case Metric.Choice m -> new SimplePie(chartId, () -> m.value().get());
 			case Metric.GroupedChoice m -> new DrilldownPie(chartId, () -> groupedChoice(m.value().get()));
+			case Metric.NamedChoices m -> new DrilldownPie(chartId, () -> namedChoices(m.value().get()));
 			case Metric.Flag m -> new SimplePie(chartId, () -> flag(m.value().get()));
 			case Metric.NameSet m -> new AdvancedPie(chartId, () -> nameSet(m.value().get()));
 			case Metric.NamedCounts m -> new AdvancedPie(chartId, () -> counts(m.value().get()));
@@ -62,28 +62,24 @@ public final class BStatsSink implements MetricSink {
 		});
 	}
 
-	/**
-	 * @return {@code id} in camelCase: {@code experiments_used} becomes {@code experimentsUsed}
-	 */
-	static String camelCase(String id) {
-		StringBuilder builder = new StringBuilder(id.length());
-		boolean upper = false;
-		for (int i = 0; i < id.length(); i++) {
-			char c = id.charAt(i);
-			if (c == '_') {
-				upper = true;
-			} else {
-				builder.append(upper ? Character.toUpperCase(c) : c);
-				upper = false;
-			}
-		}
-		return builder.toString();
-	}
-
 	static @Nullable Map<String, Map<String, Integer>> groupedChoice(Metric.GroupedChoice.@Nullable Value value) {
 		if (value == null)
 			return null;
 		return Map.of(value.group(), Map.of(value.value(), 1));
+	}
+
+	/**
+	 * @return each name with its value as a group of its own, skipping {@code null} names and values
+	 */
+	static @Nullable Map<String, Map<String, Integer>> namedChoices(@Nullable Map<String, String> choices) {
+		if (choices == null)
+			return null;
+		Map<String, Map<String, Integer>> result = new HashMap<>();
+		for (Map.Entry<String, String> entry : choices.entrySet()) {
+			if (entry.getKey() != null && entry.getValue() != null)
+				result.put(entry.getKey(), Map.of(entry.getValue(), 1));
+		}
+		return result;
 	}
 
 	static @Nullable String flag(@Nullable Boolean value) {

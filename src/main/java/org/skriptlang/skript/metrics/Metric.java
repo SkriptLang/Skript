@@ -24,8 +24,8 @@ import java.util.regex.Pattern;
  * @param <T> the type of the value
  */
 @ApiStatus.Internal
-public sealed interface Metric<T> permits Metric.Choice, Metric.GroupedChoice, Metric.Flag, Metric.NameSet,
-	Metric.NamedCounts, Metric.ValueOverTime, Metric.ValuesOverTime, Metric.Distribution {
+public sealed interface Metric<T> permits Metric.Choice, Metric.GroupedChoice, Metric.NamedChoices, Metric.Flag,
+	Metric.NameSet, Metric.NamedCounts, Metric.ValueOverTime, Metric.ValuesOverTime, Metric.Distribution {
 
 	/**
 	 * @return the id of this metric in lowercase snake case
@@ -100,6 +100,24 @@ public sealed interface Metric<T> permits Metric.Choice, Metric.GroupedChoice, M
 		@Contract("_ -> new")
 		public GroupedChoice withValue(Supplier<@Nullable Value> valueSupplier) {
 			return new GroupedChoice(id, valueSupplier);
+		}
+	}
+
+	/**
+	 * A value for each name, such as the version of each addon installed.
+	 * Each server counts once for each name it reports, and the values show how servers split within each name.
+	 */
+	record NamedChoices(String id, Supplier<@Nullable Map<String, String>> value) implements Metric<Map<String, String>> {
+
+		public NamedChoices {
+			Metric.checkId(id);
+			Preconditions.checkNotNull(value, "value cannot be null");
+		}
+
+		@Override
+		@Contract("_ -> new")
+		public NamedChoices withValue(Supplier<@Nullable Map<String, String>> valueSupplier) {
+			return new NamedChoices(id, valueSupplier);
 		}
 	}
 

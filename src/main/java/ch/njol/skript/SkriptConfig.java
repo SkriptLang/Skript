@@ -382,6 +382,11 @@ public class SkriptConfig {
 	public static final Option<Timespan> longParseTimeWarningThreshold = new Option<>("long parse time warning threshold", new Timespan(0));
 
 
+	public static final Option<Boolean> metricsEnabled = new Option<>("metrics.enabled", true);
+	public static final Option<Boolean> metricsConfig = new Option<>("metrics.config", true);
+	public static final Option<Boolean> metricsScripts = new Option<>("metrics.scripts", true);
+	public static final Option<Boolean> metricsAddons = new Option<>("metrics.addons", true);
+
 	public static final Option<Timespan> runtimeErrorFrameDuration = new Option<>("runtime errors.frame duration", new Timespan(Timespan.TimePeriod.SECOND, 1));
 
 	public static final Option<Integer> runtimeErrorLimitTotal = new Option<>("runtime errors.total errors per frame", 8);
