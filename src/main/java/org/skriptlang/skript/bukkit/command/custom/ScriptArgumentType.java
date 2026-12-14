@@ -257,9 +257,16 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 	}
 
 	/**
+	 * Internal marker for argument classes that explicitly override
+	 *  {@link CustomArgumentType#listSuggestions(CommandContext, SuggestionsBuilder)}.
+	 */
+	@ApiStatus.Internal
+	public interface SuggestionsProviderMarker { }
+
+	/**
 	 * A {@link ScriptArgumentType} that also provides custom suggestions using a {@link ClassInfo}'s {@link ClassInfo#getSupplier()}.
 	 */
-	public static class Suggesting<T> extends ScriptArgumentType<T> {
+	public static class Suggesting<T> extends ScriptArgumentType<T> implements SuggestionsProviderMarker {
 
 		public Suggesting(@NotNull ArgumentData<T> argument, @NotNull ArgumentType<String> stringType) {
 			super(argument, stringType);
@@ -403,7 +410,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 		}
 
-		private static final class Plural extends OfflinePlayerArgument {
+		private static final class Plural extends OfflinePlayerArgument implements SuggestionsProviderMarker {
 
 			Plural(ArgumentType<String> stringType) {
 				super(stringType);

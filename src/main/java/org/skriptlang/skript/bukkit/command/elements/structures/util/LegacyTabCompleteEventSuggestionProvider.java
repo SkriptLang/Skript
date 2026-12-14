@@ -99,7 +99,7 @@ final class LegacyTabCompleteEventSuggestionProvider {
 		if (tabCompleteEvent.callEvent()) {
 			if (tabCompleteEvent.getCompletions().isEmpty()) {
 				if (argument instanceof CustomArgumentType<?, ?> customArgument &&
-					!(argument instanceof ScriptArgumentType.Suggesting<?>)) {
+					!(argument instanceof ScriptArgumentType.SuggestionsProviderMarker)) {
 					// for custom arguments that aren't our suggesting arguments, fallback to the native type
 					return customArgument.getNativeType().listSuggestions(context, builder);
 				}
