@@ -283,6 +283,9 @@ public final class ScriptCommandRegistrar {
 	}
 
 	private static void syncClientCommands() {
+		if (!Skript.getInstance().isEnabled()) {
+			return;
+		}
 		// we delay to the next tick to prevent updating from happening given there may be further modification this tick
 		// i.e., in the case of a script reload
 		Bukkit.getScheduler().runTask(plugin, () -> {
