@@ -5,6 +5,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.ItemStack;
 import org.easymock.EasyMock;
 import org.junit.Test;
 
@@ -20,6 +21,7 @@ public class ExprLootContextLooterTest extends SkriptJUnitTest {
 		Location location = new Location(Bukkit.getWorld("world"), 0, 0, 0);
 
 		EasyMock.expect(player.getLocation()).andReturn(location);
+		EasyMock.expect(player.getActiveItem()).andReturn(ItemStack.empty());
 		EasyMock.replay(player);
 
 		Bukkit.getPluginManager().callEvent(new PlayerJoinEvent(player, "ok"));
