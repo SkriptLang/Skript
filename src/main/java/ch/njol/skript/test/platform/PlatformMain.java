@@ -1,6 +1,7 @@
 package ch.njol.skript.test.platform;
 
 import ch.njol.skript.test.utils.TestResults;
+import com.google.common.collect.Sets;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
@@ -42,7 +43,7 @@ public class PlatformMain {
 		long timeout = Long.parseLong(args[9]);
 		if (timeout < 0)
 			timeout = 0;
-		Set<String> jvmArgs = new HashSet<>(Arrays.asList(args).subList(10, args.length));
+		Set<String> jvmArgs = Sets.newHashSet(Arrays.copyOfRange(args, 10, args.length));
 		if (jvmArgs.stream().noneMatch(arg -> arg.contains("-Xmx")))
 			jvmArgs.add("-Xmx5G");
 
