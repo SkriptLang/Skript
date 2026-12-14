@@ -1,5 +1,6 @@
 package org.skriptlang.skript.bukkit.command.custom;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.registry.RegistryClassInfo;
 import ch.njol.skript.lang.Literal;
@@ -47,6 +48,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -200,8 +202,13 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 	@Override
 	public @NotNull Object parse(@NotNull StringReader reader) throws CommandSyntaxException {
+		throw new UnsupportedOperationException("This should will never be called.");
+	}
+
+	@Override
+	public <S> @NotNull Object parse(@NotNull StringReader reader, @NotNull S source) throws CommandSyntaxException {
 		int prevCursor = reader.getCursor();
-		String input = parseWithStringType(reader);
+		String input = parseWithStringType(reader, source);
 		assert argument.type().getParser() != null;
 
 		Literal<T> result;
@@ -247,8 +254,8 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 		return argument.isSingle() ? result.getSingle() : result.getArray();
 	}
 
-	protected String parseWithStringType(StringReader reader) throws CommandSyntaxException {
-		return stringType.parse(reader);
+	protected <S> String parseWithStringType(StringReader reader, @NotNull S source) throws CommandSyntaxException {
+		return stringType.parse(reader, source);
 	}
 
 	@Override
@@ -273,8 +280,9 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 		}
 
 		@Override
-		protected String parseWithStringType(StringReader reader) throws CommandSyntaxException {
-			return super.parseWithStringType(reader).replace('_', ' ');
+		protected <S> String parseWithStringType(StringReader reader, @NotNull S source) throws CommandSyntaxException {
+			return super.parseWithStringType(reader, source)
+				.replace('_', ' ');
 		}
 
 		@Override
@@ -299,24 +307,95 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 	/**
 	 * An alternative to {@link StringArgumentType#string()} that accepts all characters until reaching a whitespace character.
-	 * It is extremely important to note that, for this argument to be recognized by the client,
+	 * It also accepts quoted string arguments using the same behavior.
+	 * @apiNote For versions OLDER than {@code 26.4}, it is extremely important to note that, for this argument to be recognized by the client,
 	 *  it must be treated as a {@link StringArgumentType#greedyString()}.
 	 * Unfortunately, this comes at the cost of disabling real-time command validation for all subsequent arguments.
 	 */
-	public static class ScriptStringArgument implements CustomArgumentType<String, String> {
+	public static abstract sealed class ScriptStringArgument implements CustomArgumentType<String, String>
+		permits ScriptStringArgument.Pattern, ScriptStringArgument.Legacy {
 
-		@Override
-		public @NotNull String parse(@NotNull StringReader reader) throws CommandSyntaxException {
-			final int start = reader.getCursor();
-			while (reader.canRead() && !Character.isWhitespace(reader.peek())) {
-				reader.skip();
+		public static final boolean HAS_PATTERN_ARGUMENT = Skript.isRunningMinecraft(26, 4);
+
+		public static ScriptStringArgument string() {
+			if (HAS_PATTERN_ARGUMENT) {
+				return new ScriptStringArgument.Pattern();
 			}
-			return reader.getString().substring(start, reader.getCursor());
+			return new ScriptStringArgument.Legacy();
 		}
 
-		@Override
-		public @NotNull ArgumentType<String> getNativeType() {
-			return StringArgumentType.greedyString();
+		private static final class Pattern extends ScriptStringArgument {
+
+			private static final java.util.regex.Pattern ARGUMENT_PATTERN =
+				java.util.regex.Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\S+");
+
+			@Override
+			public @NotNull String parse(@NotNull StringReader reader) {
+				throw new UnsupportedOperationException("This should will never be called.");
+			}
+
+			@Override
+			public <S> @NotNull String parse(@NotNull StringReader reader, @NotNull S source) throws CommandSyntaxException {
+				String parsed = getNativeType().parse(reader, source);
+				if (parsed.charAt(0) == '"' && parsed.charAt(parsed.length() - 1) == '"') {
+					return parsed.substring(1, parsed.length() - 1)
+						.replace("\\\"", "\"");
+				}
+				if (parsed.charAt(0) == '\'' && parsed.charAt(parsed.length() - 1) == '\'') {
+					return parsed.substring(1, parsed.length() - 1)
+						.replace("\\'", "'");
+				}
+				return parsed;
+			}
+
+			@Override
+			public @NotNull ArgumentType<String> getNativeType() {
+				try {
+					Class<?> patternArgumentClass = Class.forName("net.minecraft.commands.arguments.PatternStringArgument");
+					Object nmsPatternArgument = patternArgumentClass.getConstructor(java.util.regex.Pattern.class, Optional.class)
+						.newInstance(ARGUMENT_PATTERN, Optional.empty());
+					//noinspection unchecked
+					ArgumentType<?> nativeType = (ArgumentType<String>) patternArgumentClass.getMethod("toBrigadier")
+						.invoke(nmsPatternArgument);
+					var apMethod = Class.forName("io.papermc.paper.command.brigadier.argument.VanillaArgumentProvider")
+						.getMethod("provider");
+					apMethod.setAccessible(true);
+					Object ap = apMethod.invoke(null);
+					var wrapMethod = ap.getClass().getDeclaredMethod("wrap", ArgumentType.class);
+					wrapMethod.setAccessible(true);
+					//noinspection unchecked
+					return (ArgumentType<String>) wrapMethod.invoke(ap, nativeType);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			}
+
+		}
+
+		private static final class Legacy extends ScriptStringArgument {
+
+			@Override
+			public @NotNull String parse(@NotNull StringReader reader) throws CommandSyntaxException {
+				if (!reader.canRead()) {
+					return "";
+				}
+				final char next = reader.peek();
+				if (StringReader.isQuotedStringStart(next)) {
+					reader.skip();
+					return reader.readStringUntil(next);
+				}
+				final int start = reader.getCursor();
+				while (reader.canRead() && !Character.isWhitespace(reader.peek())) {
+					reader.skip();
+				}
+				return reader.getString().substring(start, reader.getCursor());
+			}
+
+			@Override
+			public @NotNull ArgumentType<String> getNativeType() {
+				return StringArgumentType.greedyString();
+			}
+
 		}
 
 	}
@@ -363,7 +442,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 		@Override
 		public @NotNull Object parse(@NotNull StringReader reader) throws CommandSyntaxException {
-			throw new UnsupportedOperationException("This method will never be called.");
+			throw new UnsupportedOperationException("This should will never be called.");
 		}
 
 		@Override
