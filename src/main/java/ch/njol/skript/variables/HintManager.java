@@ -4,11 +4,10 @@ import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.lang.Variable;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.log.SkriptLogger;
-import ch.njol.skript.registrations.Feature;
-import com.google.common.collect.ImmutableSet;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -129,7 +128,7 @@ public class HintManager {
 	 */
 	public boolean isActive() {
 		ParserInstance parser = ParserInstance.get();
-		return isActive && parser.isActive() && parser.hasExperiment(Feature.TYPE_HINTS);
+		return isActive && parser.isActive();
 	}
 
 	/**
@@ -280,7 +279,7 @@ public class HintManager {
 
 		delete_i(variableName);
 		if (hints.length != 0) {
-			add_i(variableName, Set.of(hints));
+			add_i(variableName, hints);
 		}
 	}
 
@@ -342,17 +341,19 @@ public class HintManager {
 			return;
 		}
 
-		add_i(variableName, Set.of(hints));
+		add_i(variableName, hints);
 	}
 
-	private void add_i(String variableName, Set<Class<?>> hintSet) {
+	private void add_i(String variableName, Class<?>[] hintArray) {
 		if (SkriptConfig.caseInsensitiveVariables.value()) {
 			variableName = variableName.toLowerCase(Locale.ENGLISH);
 		}
 
+		Set<Class<?>> hintSet = Set.copyOf(Arrays.asList(hintArray));
 		// Edge case: see Expression#beforeChange
 		if (hintSet.contains(ch.njol.skript.util.slot.Slot.class)) {
 			hintSet = new HashSet<>(hintSet);
+			hintSet.remove(ch.njol.skript.util.slot.Slot.class);
 			hintSet.add(org.bukkit.inventory.ItemStack.class);
 		}
 
@@ -424,7 +425,7 @@ public class HintManager {
 	 */
 	public @Unmodifiable Set<Class<?>> get(String variableName) {
 		if (areHintsUnavailable()) {
-			return ImmutableSet.of();
+			return Set.of();
 		}
 
 		if (SkriptConfig.caseInsensitiveVariables.value()) {
@@ -433,9 +434,9 @@ public class HintManager {
 		Set<Class<?>> hintSet = typeHints.getFirst().hintMap().get(variableName);
 
 		if (hintSet != null) {
-			return ImmutableSet.copyOf(hintSet);
+			return Set.copyOf(hintSet);
 		}
-		return ImmutableSet.of();
+		return Set.of();
 	}
 
 	/**

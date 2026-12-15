@@ -166,14 +166,15 @@ test "vector - vector operations":
 	# --Non-Vectors--
 	set {_v1} to vector(1, 2, 3)
 	set {_v2} to "test"
-	assert ({_v1} + {_v2}) is not set with "vector plus string is set"
-	assert ({_v1} - {_v2}) is not set with "vector minus string is set"
-	assert ({_v1} * {_v2}) is not set with "vector multiplied by string is set"
-	assert ({_v1} / {_v2}) is not set with "vector divided by string is set"
-	assert ({_v2} + {_v1}) is not set with "string plus vector is set"
-	assert ({_v2} - {_v1}) is not set with "string minus vector is set"
-	assert ({_v2} * {_v1}) is not set with "string multiplied by vector is set"
-	assert ({_v2} / {_v1}) is not set with "string divided by vector is set"
+	suppress type hints:
+		assert ({_v1} + {_v2}) is not set with "vector plus string is set"
+		assert ({_v1} - {_v2}) is not set with "vector minus string is set"
+		assert ({_v1} * {_v2}) is not set with "vector multiplied by string is set"
+		assert ({_v1} / {_v2}) is not set with "vector divided by string is set"
+		assert ({_v2} + {_v1}) is not set with "string plus vector is set"
+		assert ({_v2} - {_v1}) is not set with "string minus vector is set"
+		assert ({_v2} * {_v1}) is not set with "string multiplied by vector is set"
+		assert ({_v2} / {_v1}) is not set with "string divided by vector is set"
 
 	# --Edge Cases--
 	set {_v1} to vector(1, infinity value, 3)
@@ -201,11 +202,13 @@ test "vector - vector operations":
 test "number - vector operations":
 	set {_v1} to vector(1, 2, 3)
 	set {_v2} to 2
-	assert ({_v1} + 2) is not set with "vector plus number is set"
-	assert ({_v1} - 2) is not set with "vector minus number is set"
+	suppress type hints:
+		assert ({_v1} + 2) is not set with "vector plus number is set"
+		assert ({_v1} - 2) is not set with "vector minus number is set"
 	assert ({_v1} * 2) is (vector(2, 4, 6)) with "vector(1,2,3) * 2 is not vector(2, 4, 6)"
 	assert ({_v1} / 2) is (vector(0.5, 1, 1.5)) with "vector(1,2,3) / 2 is not vector(0.5, 1, 1.5)"
-	assert ({_v1} ^ 2) is not set with "vector to the power of a number is set"
+	suppress type hints:
+		assert ({_v1} ^ 2) is not set with "vector to the power of a number is set"
 	assert ({_v1} * 0) is (vector(0, 0, 0)) with "vector(1,2,3) * 0 is not vector(0, 0, 0)"
 	assert vector_equals(({_v1} / 0), infinity value, infinity value, infinity value) is true with "vector(1,2,3) / 0 is not vector(infinity, infinity, infinity)"
 	assert vector_equals(({_v1} * -infinity value), -infinity value, -infinity value, -infinity value) is true with "vector(1,2,3) * -infinity is not vector(-infinity, -infinity, -infinity)"
@@ -222,9 +225,11 @@ test "timespan arithmetic":
 	assert ({_t1} / 2) is (0.5 seconds) with "1 second / 2 is not 0.5 seconds"
 
 	assert (2 * {_t1}) is (2 seconds) with "2 * 1 second is not 2 seconds"
-	assert (2 / {_t1}) is not set with "number divided by timespan is set"
+	suppress type hints:
+		assert (2 / {_t1}) is not set with "number divided by timespan is set"
 
-	assert ({_t1} + 2) is not set with "timespan plus number is set"
+	suppress type hints:
+		assert ({_t1} + 2) is not set with "timespan plus number is set"
 
 	assert {_t1} / {_t2} is 0.5 with "timespan / timespan failed"
 	assert {_t1} / 1 tick is 20 with "timespan / timespan of different units failed"
@@ -235,13 +240,15 @@ test "timespan arithmetic":
 test "date arithmetic":
 	set {_d1} to now
 	set {_d2} to 1 day before {_d1}
-	assert ({_d1} + {_d2}) is not set with ""
+	suppress type hints:
+		assert ({_d1} + {_d2}) is not set with ""
 
 	assert ({_d1} + 1 day) is (1 day after {_d1}) with "now + 1 day is not 1 day from now"
 	assert ({_d1} - 1 day) is (1 day before {_d1}) with "now - 1 day is not 1 day ago"
 	assert ({_d1} + 1 week) is (1 week after {_d1}) with "now + 1 week is not 1 week from now"
 	assert ({_d1} - 1 week) is (1 week before {_d1}) with "now - 1 week is not 1 week ago"
-	assert ({_d1} + 1) is not set with ""
+	suppress type hints:
+		assert ({_d1} + 1) is not set with ""
 
 local function vector_equals(vec: vector, x: number, y: number, z: number) :: boolean:
 	return false if component_equals((x of {_vec}), {_x}) is false

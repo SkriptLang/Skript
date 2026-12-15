@@ -224,8 +224,18 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				// Determine what types are applicable based on our known hints
 				for (Class<? extends T> type : types) {
 					// Check whether we could resolve to 'type' at runtime
-					if (hints.stream().anyMatch(hint -> type.isAssignableFrom(hint) || Converters.converterExists(hint, type))) {
-						potentialTypes.add(type);
+					for (Class<?> hint : hints) {
+						if (type.isAssignableFrom(hint)) {
+							// in this case, we prefer the more specific hint type
+							//noinspection unchecked
+							potentialTypes.add((Class<? extends T>) type);
+							break;
+						} else if (hint.isAssignableFrom(type) || Converters.converterExists(hint, type)) {
+							// first case: at runtime, the types may match, so we allow it through
+							// second case: at runtime, we can potentially convert, so we allow it through
+							potentialTypes.add(type);
+							break;
+						}
 					}
 				}
 				if (!potentialTypes.isEmpty()) { // Hint matches, use variable with exactly correct type

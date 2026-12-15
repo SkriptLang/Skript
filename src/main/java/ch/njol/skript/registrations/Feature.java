@@ -137,7 +137,7 @@ public enum Feature implements Experiment, Documentable {
 		{_var::%player's name%} # can't use type hints
 		```
 		""",
-		LifeCycle.EXPERIMENTAL,
+		LifeCycle.MAINSTREAM,
 		"[local variable] type hints"),
 	DAMAGE_SOURCE("damage source",
 		"Damage Sources",

@@ -132,7 +132,7 @@ public class SecFor extends SecLoop {
 			hintManager.add((Variable<?>) keyStore, hints);
 		}
 		if (valueStore != null && HintManager.canUseHints((Variable<?>) valueStore)) {
-			hintManager.add((Variable<?>) valueStore, expression.possibleReturnTypes());
+			hintManager.add((Variable<?>) valueStore, iterableSingle ? new Class[]{Object.class} : expression.possibleReturnTypes());
 		}
 		//</editor-fold>
 
