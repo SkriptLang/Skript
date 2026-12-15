@@ -60,9 +60,6 @@ public class EffEquip extends Effect {
 			"unequip %itemtypes% [from %livingentities%]",
 			"unequip %livingentities%'[s] (armo[u]r|equipment)");
 	}
-	private interface Func {
-		boolean bool();
-	}
 
 	private Expression<LivingEntity> entities;
 	private @UnknownNullability Expression<ItemType> itemTypes;
@@ -88,8 +85,9 @@ public class EffEquip extends Effect {
 
 	@Override
 	protected void execute(Event event) {
+		LivingEntity[] entities = this.entities.getArray(event);
 		if (this.itemTypes == null) {
-			for (LivingEntity entity : entities.getArray(event)) {
+			for (LivingEntity entity : entities) {
 				if (entity.getEquipment() instanceof EntityEquipment equipment) {
 					for (EquipmentSlot wearableSlot : WEARABLE_EQUIPMENT_SLOTS) {
 						equipment.setItem(wearableSlot, null);
@@ -103,9 +101,6 @@ public class EffEquip extends Effect {
 				.distinct()
 				.flatMap(type -> type.getTypes().stream())
 				.toList(); // Purely decoupled to reduce indentation
-
-		LivingEntity[] entities = this.entities.getArray(event);
-
 		for (ItemData data : dataList) {
 			if (!(data.getStack() instanceof ItemStack item))
 				continue;
