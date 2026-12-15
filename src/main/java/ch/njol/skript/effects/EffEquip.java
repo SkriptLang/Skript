@@ -100,7 +100,7 @@ public class EffEquip extends Effect {
 			return;
 		}
 
-		List<ItemData> dataList = Arrays.stream(this.itemTypes.getArray(event))
+		List<ItemData> dataList = this.itemTypes.stream(event)
 				.distinct()
 				.flatMap(type -> type.getTypes().stream())
 				.toList(); // Purely decoupled to reduce indentation
