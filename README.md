@@ -176,7 +176,8 @@ Running the tests is easy:
 ```
 
 `quickTest` runs the test suite on newest supported server version.\
-`skriptTestJava21` (1.21.4+) runs the tests on Java 21 supported versions.\
+`skriptTestJava21` (1.21.5+) runs the tests on Java 21 supported versions.\
+`skriptTestJava25` (26.1+) runs the tests on Java 25 supported versions.\
 `skriptTest` runs the tests on all versions (currently identical to the Java 21 test).
 
 By running the tests, you agree to [Mojang's End User License Agreement](https://www.minecraft.net/en-us/eula).
