@@ -31,7 +31,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-
 @Name("Equip")
 @Description({
 	"Equips or unequips an entity with the given itemtypes (usually armor).",
