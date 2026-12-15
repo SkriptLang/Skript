@@ -37,8 +37,3 @@ test "equip effect with mob-specific equipment":
 	assert {_entity}'s saddle slot is saddle named "custom name" with "Equip effect did not maintain saddle item data when equipping to pig"
 	kill {_entity}
 
-
-
-
-
-
