@@ -117,26 +117,24 @@ public class EffEquip extends Effect {
 				if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 					continue;
 
-				if (!isEquip) {
-					boolean isDefault = data.isDefault();
-					WEARABLE_EQUIPMENT_SLOTS.stream()
-						.filter(w -> (isDefault &&
-							equipment.getItem(w).getType().equals(data.getType()) ||
-							equipment.getItem(w).equals(item)))
-						.forEach(w -> {
-							equipment.setItem(w, null);
-						}); // Redundancy for detecting & unequipping all instances of the item
-
-				} else {
+				if (isEquip) {
 					if (equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
 						TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
 						if (!allowedEntities.contains(entityTypeKey))
 							slot = EquipmentSlot.HEAD;
-
 					}
 					equipment.setItem(slot, item);
-				}
 
+				} else {
+					boolean isDefault = data.isDefault();
+					WEARABLE_EQUIPMENT_SLOTS.stream()
+						.filter(w -> (isDefault &&
+								equipment.getItem(w).getType().equals(data.getType()) ||
+								equipment.getItem(w).equals(item)))
+						.forEach(w -> {
+							equipment.setItem(w, null);
+						}); // Redundancy for detecting & unequipping all instances of the item
+				}
 				if (entity instanceof Player player)
 					PlayerUtils.updateInventory(player);
 			}
