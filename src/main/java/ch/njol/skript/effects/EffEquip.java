@@ -55,10 +55,10 @@ public class EffEquip extends Effect {
 
 	static {
 		Skript.registerEffect(EffEquip.class,
-			"equip [%livingentities%] with %itemtypes%",
-			"make %livingentities% wear %itemtypes%",
-			"unequip %itemtypes% [from %livingentities%]",
-			"unequip %livingentities%'[s] (armo[u]r|equipment)");
+				"equip [%livingentities%] with %itemtypes%",
+				"make %livingentities% wear %itemtypes%",
+				"unequip %itemtypes% [from %livingentities%]",
+				"unequip %livingentities%'[s] (armo[u]r|equipment)");
 	}
 
 	private Expression<LivingEntity> entities;
