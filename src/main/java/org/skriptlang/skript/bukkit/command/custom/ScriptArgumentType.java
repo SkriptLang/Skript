@@ -22,10 +22,13 @@ import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
+import io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolver;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
@@ -140,7 +143,8 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 				return blockState.getBlockData();
 			}
 		})),
-		Map.entry(ItemStack.class, new NativeArgumentData(ignored -> ArgumentTypes.itemStack()))
+		Map.entry(ItemStack.class, new NativeArgumentData(ignored -> ArgumentTypes.itemStack())),
+		Map.entry(Location.class, new NativeArgumentData(ignored -> new LocationArgument()))
 		/* Disabled because it only covers a subset of available EntityData
 		Map.entry(EntityData.class, new NativeArgumentData(ignored -> new Converted<EntityData<?>, EntityType>() {
 			@Override
@@ -202,7 +206,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 	@Override
 	public @NotNull Object parse(@NotNull StringReader reader) throws CommandSyntaxException {
-		throw new UnsupportedOperationException("This should will never be called.");
+		throw new UnsupportedOperationException("This should never be called. Source is required.");
 	}
 
 	@Override
@@ -331,7 +335,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 			@Override
 			public @NotNull String parse(@NotNull StringReader reader) {
-				throw new UnsupportedOperationException("This should will never be called.");
+				throw new UnsupportedOperationException("This should never be called. Source is required.");
 			}
 
 			@Override
@@ -418,7 +422,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 		 * Resolves the input this resolver represents.
 		 * @return One or more resolved values.
 		 */
-		T[] resolve();
+		T[] resolve(CommandSourceStack source) throws CommandSyntaxException;
 
 	}
 
@@ -442,7 +446,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 		@Override
 		public @NotNull Object parse(@NotNull StringReader reader) throws CommandSyntaxException {
-			throw new UnsupportedOperationException("This should will never be called.");
+			throw new UnsupportedOperationException("This should never be called. Source is required.");
 		}
 
 		@Override
@@ -471,7 +475,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 			@Override
 			protected @Nullable ScriptArgumentResolver<OfflinePlayer> parseOfflinePlayer(String input) {
 				if (OfflinePlayerClassInfo.isValidInput(input)) {
-					return () -> new OfflinePlayer[]{OfflinePlayerClassInfo.parseValidated(input)};
+					return ignored -> new OfflinePlayer[]{OfflinePlayerClassInfo.parseValidated(input)};
 				}
 				return null;
 			}
@@ -512,7 +516,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 						return null;
 					}
 				}
-				return () -> Arrays.stream(inputs)
+				return ignored -> Arrays.stream(inputs)
 					.map(OfflinePlayerClassInfo::parseValidated)
 					.toArray(OfflinePlayer[]::new);
 			}
@@ -534,6 +538,23 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 				return (ArgumentType) getNativeStringType(stringType);
 			}
 
+		}
+
+	}
+
+	/**
+	 * An argument mapping {@link ArgumentTypes#finePosition()} to {@link Location}.
+	 */
+	public static final class LocationArgument implements CustomArgumentType.Converted<ScriptArgumentResolver<Location>, FinePositionResolver> {
+
+		@Override
+		public @NotNull ScriptArgumentResolver<Location> convert(@NotNull FinePositionResolver nativeType) throws CommandSyntaxException {
+			return source -> new Location[]{nativeType.resolve(source).toLocation(source.getLocation().getWorld())};
+		}
+
+		@Override
+		public @NotNull ArgumentType<FinePositionResolver> getNativeType() {
+			return ArgumentTypes.finePosition();
 		}
 
 	}
