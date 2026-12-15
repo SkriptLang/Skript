@@ -68,6 +68,7 @@ public class EffEquip extends Effect {
 	private @UnknownNullability Expression<ItemType> itemTypes;
 
 	private boolean isEquip = true;
+
 	@Override
 	@SuppressWarnings("unchecked")
 	public boolean init(Expression<?>[] exprs, int matchedPattern, Kleenean isDelayed, ParseResult parser) {
