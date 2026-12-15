@@ -171,7 +171,8 @@ Note that modules are not necessary for Skript to work. Currently, they are only
 Skript has some tests written in Skript. Running them requires a Minecraft server, but our build script will create one for you.
 Running the tests is easy:
 ```
-./gradlew (quickTest|skriptTest|skriptTestJava21)
+./gradlew (quickTest|skriptTest|skriptTestJava21|skriptTestJava25)
+./gradlew (JUnitQuick|JUnitJava21|JUnitJava25)
 ```
 
 `quickTest` runs the test suite on newest supported server version.\
