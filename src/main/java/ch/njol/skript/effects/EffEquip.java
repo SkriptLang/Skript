@@ -116,36 +116,29 @@ public class EffEquip extends Effect {
 			for (LivingEntity entity : entities) {
 				if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 					continue;
-				boolean isItemInRegularSlot = (equipment.getItem(slot) == item);
+
 				if (!isEquip) {
-					final boolean isDefault = data.isDefault();
-					Optional<EquipmentSlot> unequipSlot;
+					boolean isDefault = data.isDefault();
+					WEARABLE_EQUIPMENT_SLOTS.stream()
+						.filter(w -> (isDefault &&
+							equipment.getItem(w).getType().equals(data.getType()) ||
+							equipment.getItem(w).equals(item)))
+						.forEach(w -> {
+							equipment.setItem(w, null);
+						}); // Redundancy for detecting & unequipping all instances of the item
 
-					if (isItemInRegularSlot) {
-						unequipSlot = Optional.of(slot);
-					} else {// A contingency for detecting the unequipping of boots from one's head, for example
-						unequipSlot = WEARABLE_EQUIPMENT_SLOTS.stream()
-							.filter(w -> (isDefault &&
-									equipment.getItem(w).getType().equals(data.getType()) ||
-									equipment.getItem(w).equals(item)))
-							.findFirst();
-					}
-					if (unequipSlot.isPresent()) {
-						slot = unequipSlot.get();
-					} else {
-						continue;
-					}
+				} else {
+					if (equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
+						TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
+						if (!allowedEntities.contains(entityTypeKey))
+							slot = EquipmentSlot.HEAD;
 
-				} else if (equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
-					TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
-					if (!allowedEntities.contains(entityTypeKey))
-						slot = EquipmentSlot.HEAD;
+					}
+					equipment.setItem(slot, item);
 				}
 
-				equipment.setItem(slot, isEquip ? item : null);
 				if (entity instanceof Player player)
 					PlayerUtils.updateInventory(player);
-
 			}
 		}
 	}
