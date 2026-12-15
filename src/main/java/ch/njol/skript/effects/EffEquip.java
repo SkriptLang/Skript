@@ -104,7 +104,7 @@ public class EffEquip extends Effect {
 				.flatMap(type -> type.getTypes().stream())
 				.toList(); // Purely decoupled to reduce indentation
 
-		LivingEntity[] entities = this.entities.getAll(event);
+		LivingEntity[] entities = this.entities.getArray(event);
 
 		for (ItemData data : dataList) {
 			if (!(data.getStack() instanceof ItemStack item))
