@@ -27,7 +27,6 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
-import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -105,6 +104,8 @@ public class EffEquip extends Effect {
 				.flatMap(type -> type.getTypes().stream())
 				.toList(); // Purely decoupled to reduce indentation
 
+		LivingEntity[] entities = this.entities.getAll(event);
+
 		for (ItemData data : dataList) {
 			if (!(data.getStack() instanceof ItemStack item))
 				continue;
@@ -117,7 +118,7 @@ public class EffEquip extends Effect {
 				slot = (equippableData.slot().isHand()) ? EquipmentSlot.HEAD : equippableData.slot();
 			}
 
-			for (LivingEntity entity : entities.getAll(event)) {
+			for (LivingEntity entity : entities) {
 				if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 					continue;
 				boolean isItemInRegularSlot = (equipment.getItem(slot) == item);
