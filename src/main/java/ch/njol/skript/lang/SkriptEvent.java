@@ -17,6 +17,7 @@ import org.bukkit.event.EventPriority;
 import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
 import ch.njol.skript.util.Utils;
 import org.bukkit.event.Cancellable;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.entry.EntryContainer;
 import org.skriptlang.skript.lang.script.Script;
@@ -199,6 +200,14 @@ public abstract class SkriptEvent extends Structure {
 	 */
 	public Class<? extends Event>[] getEventClasses() {
 		return skriptEventInfo.events;
+	}
+
+	/**
+	 * @return the info this event was registered with
+	 */
+	@ApiStatus.Internal
+	public SkriptEventInfo<?> getEventInfo() {
+		return skriptEventInfo;
 	}
 
 	/**

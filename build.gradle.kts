@@ -15,6 +15,7 @@ repositories {
 	maven("https://repo.papermc.io/repository/maven-public/") // for Paper
 	maven("https://maven.enginehub.org/repo/") // for WorldGuard
 	maven("https://jitpack.io") // for Vault
+	maven("https://repo.faststats.dev/releases") // for FastStats
 }
 
 configurations.testCompileOnly {
@@ -28,6 +29,12 @@ dependencies {
 	// Bukkit dependencies
 	compileOnly("io.papermc.paper:paper-api:26.3.build.+")
 	implementation("org.bstats:bstats-bukkit:3.2.1")
+	implementation("dev.faststats.metrics:bukkit:0.33.0") {
+		// provided by Paper, or only needed at compile time
+		exclude(group = "com.google.code.gson", module = "gson")
+		exclude(group = "org.jetbrains", module = "annotations")
+		exclude(group = "org.jspecify", module = "jspecify")
+	}
 	// bundled with Minecraft 1.19.4+ for display entity transforms
 	compileOnly("org.joml:joml:1.10.9")
 	// Plugin hook libraries
@@ -92,6 +99,9 @@ tasks.withType<ShadowJar>().configureEach {
 
 	configurations.convention(listOf(project.configurations["runtimeClasspath"]))
 	relocate("org.bstats", "org.skriptlang.skript.bukkit.bstats")
+	relocate("dev.faststats", "org.skriptlang.skript.bukkit.faststats")
+	// FastStats's module descriptor, which Skript doesn't have
+	exclude("module-info.class")
 	manifest {
 		attributes(
 			"Automatic-Module-Name" to "org.skriptlang.skript",

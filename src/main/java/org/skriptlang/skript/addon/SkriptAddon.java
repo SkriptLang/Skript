@@ -89,6 +89,25 @@ public interface SkriptAddon extends ViewProvider<SkriptAddon> {
 	Localizer localizer();
 
 	/**
+	 * Allows Skript's usage statistics to include the name and version of this addon.
+	 * Addons are not included by default!
+	 * Addons that are not included are only counted as 'other'.
+	 *
+	 * @throws UnsupportedOperationException If this addon does not support being included, such as an unmodifiable addon.
+	 */
+	default void shareInMetrics() {
+		throw new UnsupportedOperationException("This addon cannot be included in metrics");
+	}
+
+	/**
+	 * @return Whether Skript's usage statistics may include the name and version of this addon.
+	 * @see #shareInMetrics()
+	 */
+	default boolean sharesInMetrics() {
+		return false;
+	}
+
+	/**
 	 * A helper method for loading addon modules.
 	 * Modules will be loaded as described by {@link AddonModule}.
 	 * An {@link AddonModule} will not load if {@link AddonModule#canLoad(SkriptAddon)} returns false.
