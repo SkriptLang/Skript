@@ -119,9 +119,8 @@ public class SecFor extends SecLoop {
 		keyed = KeyProviderExpression.canReturnKeys(expression);
 		//</editor-fold>
 
-		//<editor-fold desc="Handle type hints for variables" defaultstate="collapsed">
-		// we add because there is no guarantee the loop will run
 		HintManager hintManager = getParser().getHintManager();
+		hintManager.enterScope(false);
 		if (keyStore != null && HintManager.canUseHints((Variable<?>) keyStore)) {
 			Class<?>[] hints;
 			if (expression instanceof Variable) { // variable indices (keys) are strings
@@ -129,14 +128,14 @@ public class SecFor extends SecLoop {
 			} else { // keyStore may hold strings or longs
 				hints = new Class[]{String.class, Long.class};
 			}
-			hintManager.add((Variable<?>) keyStore, hints);
+			hintManager.set((Variable<?>) keyStore, hints);
 		}
 		if (valueStore != null && HintManager.canUseHints((Variable<?>) valueStore)) {
-			hintManager.add((Variable<?>) valueStore, iterableSingle ? new Class[]{Object.class} : expression.possibleReturnTypes());
+			hintManager.set((Variable<?>) valueStore, iterableSingle ? new Class[]{Object.class} : expression.possibleReturnTypes());
 		}
-		//</editor-fold>
+		hintManager.withMode(HintManager.Mode.LENIENT, () -> this.loadOptionalCode(sectionNode));
+		hintManager.exitScope();
 
-		this.loadOptionalCode(sectionNode);
 		this.setInternalNext(this);
 		return true;
 	}

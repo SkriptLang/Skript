@@ -14,6 +14,7 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.structures.StructVariables.DefaultVariables;
 import ch.njol.skript.util.StringMode;
 import ch.njol.skript.util.Utils;
+import ch.njol.skript.variables.HintManager;
 import com.google.common.base.Preconditions;
 import org.skriptlang.skript.util.IndexTrackingTreeMap;
 import ch.njol.skript.variables.Variables;
@@ -214,9 +215,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		if (isLocal && variableString.isSimple()) { // Only variable names we fully know already
 			Set<Class<?>> hints = parser.getHintManager().get(variableString.toString(null));
 			if (!hints.isEmpty()) { // Type hint(s) available
+				boolean isStrict = parser.getHintManager().getMode() == HintManager.Mode.STRICT;
 				if (types[0] == Object.class) { // Object is generic, so we initialize with the hints instead
 					//noinspection unchecked
-					return new Variable<>(variableString, hints.toArray(new Class[0]), true, isEphemeral, isPlural, null);
+					return new Variable<>(variableString, isStrict ? hints.toArray(new Class[0]) : types, true, isEphemeral, isPlural, null);
 				}
 
 				List<Class<? extends T>> potentialTypes = new ArrayList<>();
@@ -240,7 +242,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				}
 				if (!potentialTypes.isEmpty()) { // Hint matches, use variable with exactly correct type
 					//noinspection unchecked
-					return new Variable<>(variableString, potentialTypes.toArray(Class[]::new), true, isEphemeral, isPlural, null);
+					return new Variable<>(variableString, isStrict ? potentialTypes.toArray(Class[]::new) : types, true, isEphemeral, isPlural, null);
 				}
 
 				// Hint exists and does NOT match any types requested
@@ -253,8 +255,13 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 						.toArray(ClassInfo[]::new);
 				String isTypes = Utils.a(Classes.toString(hintInfos, false));
 				String notTypes = Utils.a(Classes.toString(infos, false));
-				Skript.error("Expected variable '{_" + variableString.toString(null) + "}' to be " + notTypes + ", but it is " + isTypes);
-				return null;
+				String message = "Expected variable '{_" + variableString.toString(null) + "}' to be " + notTypes + ", but it is " + isTypes;
+				if (isStrict) {
+					Skript.error(message);
+					return null;
+				} else {
+					Skript.warning(message);
+				}
 			}
 		}
 

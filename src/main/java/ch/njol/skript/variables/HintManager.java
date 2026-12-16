@@ -4,7 +4,6 @@ import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.lang.Variable;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.log.SkriptLogger;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Arrays;
@@ -35,6 +34,10 @@ import java.util.Set;
  * <p>
  * It is possible to disable the collection and usage of hints through the activity state of a manager.
  * See {@link #setActive(boolean)} and {@link #isActive} for detailed information.
+ * </p>
+ * <p>
+ * It is also possible to set the mode of operation, which controls how hints are used during the parsing process.
+ * See {@link Mode}, {@link #setMode(Mode)}, and {@link #getMode()} for detailed information.
  * </p>
  * <h4>Hint Modification</h4>
  * <p>
@@ -97,13 +100,43 @@ import java.util.Set;
  * </pre>
  * @see ParserInstance#getHintManager()
  */
-@ApiStatus.Experimental
 public class HintManager {
+
+	/**
+	 * Represents a mode of operation for the hint manager.
+	 */
+	public enum Mode {
+
+		/**
+		 * This mode indicates that:
+		 * <ul>
+		 *     <li>Type mistakes will cause errors</li>
+		 *     <li>Variables will be initialized with strong typing information.
+		 *     That is, when a local variable is requested to be X and/or Y types, they will be initialized
+		 *     with the subset of hints applicable to those types.</li>
+		 * </ul>
+		 */
+		STRICT,
+
+		/**
+		 * This mode indicates that:
+		 * <ul>
+		 *     <li>Type mistakes will cause warnings</li>
+		 *     <li>Variables will be initialized with weak typing information.
+		 *     That is, when a local variable is requested to be X and/or Y types, they will be initialized
+		 *      with only those requested types.
+		 *     Hints will not be used for variable typing.</li>
+		 * </ul>
+		 */
+		LENIENT
+
+	}
 
 	private record Scope(Map<String, Set<Class<?>>> hintMap, boolean isSection) { }
 
 	private final LinkedList<Scope> typeHints = new LinkedList<>();
 	private boolean isActive;
+	private Mode mode = Mode.STRICT;
 
 	public HintManager(boolean active) {
 		isActive = active;
@@ -123,12 +156,46 @@ public class HintManager {
 	}
 
 	/**
-	 * @return Whether this manager is active.
+	 * @return Whether this hint manager is active.
 	 * @see #setActive(boolean)
 	 */
 	public boolean isActive() {
 		ParserInstance parser = ParserInstance.get();
 		return isActive && parser.isActive();
+	}
+
+	/**
+	 * Sets the mode for this hint manager to operate under.
+	 * @param mode The mode to operate under.
+	 * @see #getMode()
+	 */
+	public void setMode(Mode mode) {
+		this.mode = mode;
+	}
+
+	/**
+	 * @return The mode this hint manager is operating under.
+	 * @see #setMode(Mode)
+	 */
+	public Mode getMode() {
+		return mode;
+	}
+
+	/**
+	 * Executes a runnable under a specific mode, resetting to the previous mode afterwords.
+	 * If this hint manager is inactive (i.e., {@code !isActive()}), the runnable is simply executed.
+	 * @param mode The mode to execute under.
+	 * @param runnable The runnable to execute under {@code mode}.
+	 */
+	public void withMode(Mode mode, Runnable runnable) {
+		if (!isActive()) {
+			runnable.run();
+			return;
+		}
+		Mode oldMode = getMode();
+		setMode(mode);
+		runnable.run();
+		setMode(oldMode);
 	}
 
 	/**
@@ -158,6 +225,7 @@ public class HintManager {
 
 	/**
 	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * @param level The scope to clear.
 	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
 	 * For example, after calling {@link #enterScope(boolean)}, {@code 0} would represent the scope just entered
 	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.

@@ -9,11 +9,13 @@ import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.ContainerExpression;
 import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.util.Container;
 import ch.njol.skript.util.Container.ContainerType;
 import ch.njol.skript.util.LiteralUtils;
+import ch.njol.skript.variables.HintManager;
 import ch.njol.util.Kleenean;
 import com.google.common.collect.PeekingIterator;
 import org.bukkit.event.Event;
@@ -108,7 +110,8 @@ public class SecLoop extends LoopSection {
 			this.expression = new ContainerExpression((Expression<? extends Container<?>>) expression, type.value());
 		}
 
-		if (this.getParser().hasExperiment(Feature.QUEUES) // Todo: change this if other iterable things are added
+		ParserInstance parser = getParser();
+		if (parser.hasExperiment(Feature.QUEUES) // Todo: change this if other iterable things are added
 			&& expression.isSingle()
 			&& (expression instanceof Variable<?> || expression.canReturn(Iterable.class))) {
 			// Some expressions return one thing but are potentially iterable anyway, e.g. queues
@@ -121,7 +124,7 @@ public class SecLoop extends LoopSection {
 
 		guaranteedToLoop = guaranteedToLoop(expression);
 		keyed = KeyedIterableExpression.canIterateWithKeys(expression);
-		loadOptionalCode(sectionNode);
+		parser.getHintManager().withMode(HintManager.Mode.LENIENT, () -> loadOptionalCode(sectionNode));
 		this.setInternalNext(this);
 
 		return true;
