@@ -28,8 +28,6 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 @Name("Equip")
 @Description({
@@ -97,46 +95,41 @@ public class EffEquip extends Effect {
 			return;
 		}
 
-		List<ItemData> dataList = this.itemTypes.stream(event)
-				.distinct()
-				.flatMap(type -> type.getTypes().stream())
-				.toList(); // Purely decoupled to reduce indentation
-		for (ItemData data : dataList) {
-			if (!(data.getStack() instanceof ItemStack item))
-				continue;
+		for (ItemType type : this.itemTypes.getArray(event)) {
+			for (ItemStack item : type.getAll()) {
 
-			EquipmentSlot slot;
-			Equippable equippableData = item.getData(DataComponentTypes.EQUIPPABLE);
-			if (equippableData == null) {
-				slot = EquipmentSlot.HEAD;
-			} else {
-				slot = (equippableData.slot().isHand()) ? EquipmentSlot.HEAD : equippableData.slot();
-			}
+				EquipmentSlot slot;
+				Equippable equippableData = item.getData(DataComponentTypes.EQUIPPABLE);
 
-			for (LivingEntity entity : entities) {
-				if (!(entity.getEquipment() instanceof EntityEquipment equipment))
-					continue;
-
-				if (isEquip) {
-					if (equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
-						TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
-						if (!allowedEntities.contains(entityTypeKey))
-							slot = EquipmentSlot.HEAD;
-					}
-					equipment.setItem(slot, item);
-
+				if (equippableData != null && !equippableData.slot().isHand()) {
+					slot = equippableData.slot();
 				} else {
-					boolean isDefault = data.isDefault();
-					WEARABLE_EQUIPMENT_SLOTS.stream()
-						.filter(w -> (isDefault &&
-								equipment.getItem(w).getType().equals(data.getType()) ||
-								equipment.getItem(w).equals(item)))
-						.forEach(w -> {
-							equipment.setItem(w, null);
-						}); // Redundancy for detecting & unequipping all instances of the item
+					slot = EquipmentSlot.HEAD;
 				}
-				if (entity instanceof Player player)
-					PlayerUtils.updateInventory(player);
+
+				for (LivingEntity entity : entities) {
+					if (!(entity.getEquipment() instanceof EntityEquipment equipment))
+						continue;
+
+					if (isEquip) {
+						if (equippableData != null && equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
+							TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
+							if (!allowedEntities.contains(entityTypeKey))
+								slot = EquipmentSlot.HEAD;
+						}
+						equipment.setItem(slot, item);
+
+					} else {
+						for (EquipmentSlot wearableSlot : WEARABLE_EQUIPMENT_SLOTS) { // Redundancy for detecting & unequipping all instances of the item
+							ItemType equipped = new ItemType(equipment.getItem(wearableSlot));
+							if (equipped.isSimilar(type)) {
+								equipment.setItem(wearableSlot, null);
+							}
+						}
+					}
+					if (entity instanceof Player player)
+						PlayerUtils.updateInventory(player);
+				}
 			}
 		}
 	}

@@ -1,4 +1,4 @@
-test "equip effect with mob-specific equipment":
+test "equip effect with equipment in abnormal slots":
 	spawn a zombie at test-location:
 		set {_entity} to entity
 		unequip entity's equipment
