@@ -2,6 +2,7 @@ package org.skriptlang.skript.lang.comparator;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
+import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.util.Utils;
 import ch.njol.util.Pair;
@@ -361,7 +362,8 @@ public final class Comparators {
 		}
 
 		// We can likely compare the two classes if they share the same immediate ClassInfo (and it's not Object)
-		if (firstType != Object.class && Classes.getSuperClassInfo(firstType) == Classes.getSuperClassInfo(secondType)) {
+		ClassInfo<?> firstTypeClassInfo = Classes.getSuperClassInfo(firstType);
+		if (firstTypeClassInfo.getC() != Object.class && firstTypeClassInfo == Classes.getSuperClassInfo(secondType)) {
 			return (ComparatorInfo<T1, T2>) EQUALS_COMPARATOR_INFO;
 		}
 

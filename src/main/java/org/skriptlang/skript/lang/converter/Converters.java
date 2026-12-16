@@ -402,7 +402,10 @@ public final class Converters {
 		for (Class<? extends To> toType : toTypes) {
 			Converter<From, ? extends To> converter = getConverter(fromType, toType);
 			if (converter != null) {
-				return converter.convert(from);
+				To converted = converter.convert(from);
+				if (converted != null) { // continue if null to attempt conversion to other types
+					return converted;
+				}
 			}
 		}
 

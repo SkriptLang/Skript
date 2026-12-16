@@ -76,7 +76,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	private ListProvider listProvider = new ShallowListProvider();
 
 	@SuppressWarnings("unchecked")
-	private Variable(VariableString name, Class<? extends T>[] types, boolean local, boolean ephemeral, boolean list, @Nullable Variable<?> source) {
+	private Variable(VariableString name, Class<? extends T>[] types, Class<? extends T>[] desiredTypes, boolean local, boolean ephemeral, boolean list, @Nullable Variable<?> source) {
 		assert types.length > 0;
 
 		assert name.isSimple() || name.getMode() == StringMode.VARIABLE_NAME;
@@ -91,8 +91,25 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 
 		this.name = name;
 
+		Class<T> superType;
+		if (types.length == 1) {
+			superType = (Class<T>) types[0];
+		} else if (types == desiredTypes) {
+			superType = (Class<T>) Utils.getSuperType(types);
+		} else {
+			// this exists for when we initialize based on hints rather than the desired types
+			// for example, if we initialize with possible types Pig and Strider, both LivingEntity and Vehicle are valid supertypes
+			// however, if this method ends up returning Vehicle but LivingEntity was desired,
+			//  that will cause runtime exceptions due to mismatched types
+			// so, we have to determine our super type based on the originally requested types
+			superType = Utils.highestDenominator((Class<T>) Utils.getSuperType(desiredTypes), types);
+		}
+		if (Classes.getSuperClassInfo(superType).getC() == Object.class) {
+			// if this supertype is meaningless, treat it as Object
+			superType = (Class<T>) Object.class;
+		}
 		this.types = types;
-		this.superType = (Class<T>) Classes.getSuperClassInfo(types).getC();
+		this.superType = superType;
 
 		this.source = source;
 	}
@@ -218,31 +235,37 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				boolean isStrict = parser.getHintManager().getMode() == HintManager.Mode.STRICT;
 				if (types[0] == Object.class) { // Object is generic, so we initialize with the hints instead
 					//noinspection unchecked
-					return new Variable<>(variableString, isStrict ? hints.toArray(new Class[0]) : types, true, isEphemeral, isPlural, null);
+					return new Variable<>(variableString, isStrict ? hints.toArray(new Class[0]) : types,
+						types, true, isEphemeral, isPlural, null);
 				}
 
-				List<Class<? extends T>> potentialTypes = new ArrayList<>();
-
 				// Determine what types are applicable based on our known hints
+				Set<Class<? extends T>> potentialTypes = new LinkedHashSet<>();
+				Set<Class<? extends T>> usedDesiredTypes = new LinkedHashSet<>();
 				for (Class<? extends T> type : types) {
 					// Check whether we could resolve to 'type' at runtime
+					boolean useTypeForHints = true;
 					for (Class<?> hint : hints) {
 						if (type.isAssignableFrom(hint)) {
 							// in this case, we prefer the more specific hint type
 							//noinspection unchecked
-							potentialTypes.add((Class<? extends T>) type);
-							break;
-						} else if (hint.isAssignableFrom(type) || Converters.converterExists(hint, type)) {
+							potentialTypes.add((Class<? extends T>) hint);
+							usedDesiredTypes.add(type);
+							// we continue iterating, but only to add more hints if they are also subtypes of this type
+							useTypeForHints = false;
+						} else if (useTypeForHints && (hint.isAssignableFrom(type) || Converters.converterExists(hint, type))) {
 							// first case: at runtime, the types may match, so we allow it through
 							// second case: at runtime, we can potentially convert, so we allow it through
 							potentialTypes.add(type);
+							usedDesiredTypes.add(type);
 							break;
 						}
 					}
 				}
 				if (!potentialTypes.isEmpty()) { // Hint matches, use variable with exactly correct type
 					//noinspection unchecked
-					return new Variable<>(variableString, isStrict ? potentialTypes.toArray(Class[]::new) : types, true, isEphemeral, isPlural, null);
+					return new Variable<>(variableString, isStrict ? potentialTypes.toArray(Class[]::new) : types,
+						isStrict ? usedDesiredTypes.toArray(Class[]::new) : types, true, isEphemeral, isPlural, null);
 				}
 
 				// Hint exists and does NOT match any types requested
@@ -265,7 +288,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			}
 		}
 
-		return new Variable<>(variableString, types, isLocal, isEphemeral, isPlural, null);
+		return new Variable<>(variableString, types, types, isLocal, isEphemeral, isPlural, null);
 	}
 
 	@Override
@@ -351,7 +374,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		if (!converterExists) {
 			return null;
 		}
-		return new Variable<>(name, to, local, ephemeral, list, this);
+		return new Variable<>(name, to, to, local, ephemeral, list, this);
 	}
 
 	/**
