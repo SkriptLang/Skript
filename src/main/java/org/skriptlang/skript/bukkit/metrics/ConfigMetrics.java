@@ -12,9 +12,12 @@ import org.skriptlang.skript.metrics.MetricSource;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -30,6 +33,7 @@ public final class ConfigMetrics implements MetricSource {
 	}
 
 	@Override
+	@SuppressWarnings("removal") // case-insensitive commands is reported until it is removed
 	public List<Metric<?>> metrics() {
 		return List.of(
 			new GroupedChoice("language", defaultOrOther(Language::getName,
@@ -72,8 +76,73 @@ public final class ConfigMetrics implements MetricSource {
 			new Metric.Flag("color_reset_codes", SkriptConfig.colorResetCodes::value),
 			new GroupedChoice("parse_time_warning_threshold", defaultOrOther(
 				SkriptConfig.longParseTimeWarningThreshold::value,
-				SkriptConfig.longParseTimeWarningThreshold.defaultValue(), "disabled", String::valueOf))
+				SkriptConfig.longParseTimeWarningThreshold.defaultValue(), "disabled", String::valueOf)),
+
+			new Metric.Flag("disable_colon_warnings", SkriptConfig.disableColonInVariableWarnings::value),
+			new Metric.Flag("disable_unreachable_warnings", SkriptConfig.disableUnreachableCodeWarnings::value),
+
+			new Metric.Flag("compress_backups", SkriptConfig.compressBackups::value),
+			new GroupedChoice("changes_until_save", defaultOrOther(SkriptConfig.variableChangesUntilSave, String::valueOf)),
+
+			new Metric.Flag("timings", SkriptConfig.enableTimings::value),
+			new Metric.Flag("lenient_text_arguments", SkriptConfig.enableLenientStringArguments::value),
+			new Metric.Flag("legacy_tab_completion", SkriptConfig.enableLegacyTabCompletion::value),
+			new Metric.Flag("type_properties", SkriptConfig.useTypeProperties::value),
+			new Metric.Flag("functions_before_definitions", SkriptConfig.allowFunctionsBeforeDefs::value),
+			new Metric.Flag("functions_missing_parameters", SkriptConfig.executeFunctionsWithMissingParams::value),
+			new Metric.Flag("case_insensitive_commands", SkriptConfig.caseInsensitiveCommands::value),
+			new Metric.Flag("simplify_syntax", SkriptConfig.simplifySyntaxesOnParse::value),
+			new Metric.Choice("script_loader_threads", SkriptConfig.scriptLoaderThreadSize::value),
+
+			new Metric.Flag("keep_configs_loaded", SkriptConfig.keepConfigsLoaded::value),
+			new Metric.Flag("addon_safety_checks", SkriptConfig.addonSafetyChecks::value),
+			new Metric.Flag("unsafe_platforms", SkriptConfig.allowUnsafePlatforms::value),
+			new Metric.NameSet("disabled_hooks", ConfigMetrics::disabledHooks),
+
+			new Metric.NameSet("safe_tags", () -> new TreeSet<>(Arrays.asList(SkriptConfig.safeTags.value()))),
+			new GroupedChoice("player_name_pattern", defaultOrOther(() -> SkriptConfig.playerNameRegexPattern.value().pattern(),
+				SkriptConfig.playerNameRegexPattern.defaultValue().pattern(), "default", Function.identity())),
+
+			new Metric.Flag("script_metrics_enabled", SkriptConfig.metricsScripts::value),
+			new Metric.Flag("addon_metrics_enabled", SkriptConfig.metricsAddons::value),
+
+			new GroupedChoice("runtime_errors_frame_duration",
+				defaultOrOther(SkriptConfig.runtimeErrorFrameDuration, String::valueOf)),
+			new GroupedChoice("runtime_errors_total_errors",
+				defaultOrOther(SkriptConfig.runtimeErrorLimitTotal, String::valueOf)),
+			new GroupedChoice("runtime_errors_total_warnings",
+				defaultOrOther(SkriptConfig.runtimeWarningLimitTotal, String::valueOf)),
+			new GroupedChoice("runtime_errors_line_errors",
+				defaultOrOther(SkriptConfig.runtimeErrorLimitLine, String::valueOf)),
+			new GroupedChoice("runtime_errors_line_warnings",
+				defaultOrOther(SkriptConfig.runtimeWarningLimitLine, String::valueOf)),
+			new GroupedChoice("runtime_errors_error_spam_limit",
+				defaultOrOther(SkriptConfig.runtimeErrorLimitLineTimeout, String::valueOf)),
+			new GroupedChoice("runtime_errors_warning_spam_limit",
+				defaultOrOther(SkriptConfig.runtimeWarningLimitLineTimeout, String::valueOf)),
+			new GroupedChoice("runtime_errors_error_timeout",
+				defaultOrOther(SkriptConfig.runtimeErrorTimeoutDuration, String::valueOf)),
+			new GroupedChoice("runtime_errors_warning_timeout",
+				defaultOrOther(SkriptConfig.runtimeWarningTimeoutDuration, String::valueOf))
 		);
+	}
+
+	/**
+	 * @return the plugins whose hooks are disabled in the config
+	 */
+	private static Set<String> disabledHooks() {
+		Set<String> disabled = new TreeSet<>();
+		if (SkriptConfig.disableHookVault.value())
+			disabled.add("vault");
+		if (SkriptConfig.disableHookGriefPrevention.value())
+			disabled.add("grief prevention");
+		if (SkriptConfig.disableHookPreciousStones.value())
+			disabled.add("precious stones");
+		if (SkriptConfig.disableHookResidence.value())
+			disabled.add("residence");
+		if (SkriptConfig.disableHookWorldGuard.value())
+			disabled.add("worldguard");
+		return disabled;
 	}
 
 	/**

@@ -302,10 +302,11 @@ runtime errors:
 # ==== Metrics ====
 
 metrics:
-	# Skript sends anonymous usage statistics to bStats (https://bstats.org/plugin/bukkit/Skript/722),
-	# which help us see how Skript is used and what to work on.
-	# To turn off bStats entirely, including the basic server information it sends for every plugin,
-	# set 'enabled' to false in plugins/bStats/config.yml.
+	# Skript sends anonymous usage statistics to bStats (https://bstats.org/plugin/bukkit/Skript/722)
+	# and FastStats (https://faststats.dev), which help us see how Skript is used and what to work on.
+	# These options only control Skript's own statistics. Both services also send basic server information
+	# for every plugin that uses them. To turn them off entirely, set 'enabled' to false
+	# in plugins/bStats/config.yml for bStats, and 'enabled=false' in plugins/faststats/config.properties for FastStats.
 
 	enabled: true
 	# Whether Skript sends any statistics of its own. If false, none of the statistics below are sent.
@@ -315,7 +316,8 @@ metrics:
 	# The values of the options in this file, such as the language and the verbosity.
 
 	scripts: true
-	# How many scripts are loaded, their size in lines and structures, and which experiments they use.
+	# How many scripts are loaded, their size in lines and structures, which experiments and events they use,
+	# and how long they took to parse.
 	# We never send their names or contents.
 
 	addons: true

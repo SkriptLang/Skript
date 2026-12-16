@@ -706,7 +706,7 @@ public final class Skript extends JavaPlugin implements Listener {
 				}
 
 				// 722 is our bStats plugin ID
-				BukkitMetrics.setup(new Metrics(Skript.getInstance(), 722));
+				BukkitMetrics.setup(Skript.getInstance());
 
 				/*
 				 * Start loading scripts
@@ -1290,6 +1290,7 @@ public final class Skript extends JavaPlugin implements Listener {
 			beforeDisable();
 		}
 
+		BukkitMetrics.shutdown();
 		Bukkit.getScheduler().cancelTasks(this);
 
 		for (Closeable c : closeOnDisable) {
