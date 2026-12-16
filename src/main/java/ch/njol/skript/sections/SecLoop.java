@@ -11,6 +11,7 @@ import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.ContainerExpression;
+import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.util.Container;
 import ch.njol.skript.util.Container.ContainerType;
@@ -84,9 +85,8 @@ public class SecLoop extends LoopSection {
 	private final Map<Event, RunState> states = new WeakHashMap<>();
 
 	protected @Nullable TriggerItem actualNext;
-	private boolean guaranteedToLoop;
+	protected boolean guaranteedToLoop;
 	private boolean loopPeeking;
-	protected boolean iterableSingle;
 	protected boolean keyed;
 
 	@Override
@@ -115,7 +115,7 @@ public class SecLoop extends LoopSection {
 			&& expression.isSingle()
 			&& (expression instanceof Variable<?> || expression.canReturn(Iterable.class))) {
 			// Some expressions return one thing but are potentially iterable anyway, e.g. queues
-			this.iterableSingle = true;
+			this.expression = new IterableSingleExpression(expression);
 		} else if (expression.isSingle()) {
 			Skript.error("Can't loop '" + expression + "' because it's only a single value");
 			return false;
@@ -135,29 +135,17 @@ public class SecLoop extends LoopSection {
 		RunState state = states.get(event);
 		Iterator<?> iter = state != null ? state.iterator : null;
 		if (iter == null) {
-			if (iterableSingle) {
-				Object value = expression.getSingle(event);
-				if (value instanceof Container<?> container) {
-					// Container may have special behaviour over regular iterator
-					iter = container.containerIterator();
-				} else if (value instanceof Iterable<?> iterable) {
-					iter = iterable.iterator();
-				} else {
-					iter = Collections.singleton(value).iterator();
+			iter = keyed
+				? ((KeyedIterableExpression<?>) expression).keyedIterator(event)
+				: expression.iterator(event);
+			if (iter != null && iter.hasNext()) {
+				if (state == null) {
+					state = new RunState();
+					states.put(event, state);
 				}
+				state.iterator = iter;
 			} else {
-				iter = keyed
-					? ((KeyedIterableExpression<?>) expression).keyedIterator(event)
-					: expression.iterator(event);
-				if (iter != null && iter.hasNext()) {
-					if (state == null) {
-						state = new RunState();
-						states.put(event, state);
-					}
-					state.iterator = iter;
-				} else {
-					iter = null;
-				}
+				iter = null;
 			}
 		}
 
@@ -167,11 +155,6 @@ public class SecLoop extends LoopSection {
 			debug(event, false);
 			return actualNext;
 		} else {
-			// only iterableSingle loops get here without a state, as they don't keep their iterator
-			if (state == null) {
-				state = new RunState();
-				states.put(event, state);
-			}
 			state.previous = state.current;
 			if (nextValue != null) {
 				advance(state, event, nextValue);
@@ -276,7 +259,7 @@ public class SecLoop extends LoopSection {
 		super.exit(event);
 	}
 
-	private static boolean guaranteedToLoop(Expression<?> expression) {
+	protected static boolean guaranteedToLoop(Expression<?> expression) {
 		// If the expression is a literal, it's guaranteed to loop if it has at least one value
 		if (expression instanceof Literal<?> literal)
 			return literal.getAll().length > 0;
@@ -323,6 +306,51 @@ public class SecLoop extends LoopSection {
 		@Nullable Object current;
 		@Nullable Object next;
 		long counter;
+
+	}
+
+	protected static class IterableSingleExpression extends SimpleExpression<Object> {
+
+		private final Expression<?> expression;
+
+		public IterableSingleExpression(Expression<?> expression) {
+			this.expression = expression;
+		}
+
+		@Override
+		public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		protected Object[] get(Event event) {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public @Nullable Iterator<?> iterator(Event event) {
+			return switch (expression.getSingle(event)) {
+				case Container<?> container -> container.containerIterator();
+				case Iterable<?> iterable -> iterable.iterator();
+				case null -> null;
+				case Object object -> Collections.singleton(object).iterator();
+			};
+		}
+
+		@Override
+		public boolean isSingle() {
+			return false;
+		}
+
+		@Override
+		public Class<?> getReturnType() {
+			return Object.class;
+		}
+
+		@Override
+		public String toString(@Nullable Event event, boolean debug) {
+			return expression.toString(event, debug);
+		}
 
 	}
 

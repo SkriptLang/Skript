@@ -111,12 +111,13 @@ public class SecFor extends SecLoop {
 			&& expression.isSingle()
 			&& (expression instanceof Variable<?> || expression.canReturn(Iterable.class))) {
 			// Some expressions return one thing but are potentially iterable anyway, e.g. queues
-			super.iterableSingle = true;
+			this.expression = new IterableSingleExpression(expression);
 		} else if (expression.isSingle()) {
 			Skript.error("Can't loop '" + expression + "' because it's only a single value");
 			return false;
 		}
-		keyed = KeyProviderExpression.canReturnKeys(expression);
+		guaranteedToLoop = guaranteedToLoop(expression);
+		keyed = KeyedIterableExpression.canIterateWithKeys(expression);
 		//</editor-fold>
 
 		HintManager hintManager = getParser().getHintManager();
@@ -131,7 +132,7 @@ public class SecFor extends SecLoop {
 			hintManager.set((Variable<?>) keyStore, hints);
 		}
 		if (valueStore != null && HintManager.canUseHints((Variable<?>) valueStore)) {
-			hintManager.set((Variable<?>) valueStore, iterableSingle ? new Class[]{Object.class} : expression.possibleReturnTypes());
+			hintManager.set((Variable<?>) valueStore, expression.possibleReturnTypes());
 		}
 		hintManager.withMode(HintManager.Mode.LENIENT, () -> this.loadOptionalCode(sectionNode));
 		hintManager.exitScope();
@@ -144,16 +145,16 @@ public class SecFor extends SecLoop {
 	protected void store(Event event, Object next) {
 		super.store(event, next);
 		//<editor-fold desc="Store the loop index/value in the variables" defaultstate="collapsed">
-		if (next instanceof KeyedValue<?> keyedValue) {
+		if (next instanceof KeyedValue<?>(String key, Object value)) {
 			if (keyStore != null)
-				this.keyStore.change(event, new Object[] {keyedValue.key()}, Changer.ChangeMode.SET);
+				this.keyStore.change(event, new Object[]{key}, Changer.ChangeMode.SET);
 			if (valueStore != null)
-				this.valueStore.change(event, new Object[] {keyedValue.value()}, Changer.ChangeMode.SET);
+				this.valueStore.change(event, new Object[]{value}, Changer.ChangeMode.SET);
 		} else {
 			if (keyStore != null)
-				this.keyStore.change(event, new Object[] {this.getLoopCounter(event)}, Changer.ChangeMode.SET);
+				this.keyStore.change(event, new Object[]{this.getLoopCounter(event)}, Changer.ChangeMode.SET);
 			if (valueStore != null)
-				this.valueStore.change(event, new Object[] {next}, Changer.ChangeMode.SET);
+				this.valueStore.change(event, new Object[]{next}, Changer.ChangeMode.SET);
 		}
 		//</editor-fold>
 	}

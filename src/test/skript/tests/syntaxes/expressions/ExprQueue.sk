@@ -74,6 +74,17 @@ test "loop queue":
 	set {_queue} to a queue of "hello" and "there"
 	set {_count} to 0
 
+	loop {_queue}:
+		add 1 to {_count}
+		if {_count} is less than 10:
+			add loop-value to {_queue}
+
+	assert {_count} is 11
+
+test "loop queue (for each loop)":
+	set {_queue} to a queue of "hello" and "there"
+	set {_count} to 0
+
 	for each {_word} in {_queue}:
 		add 1 to {_count}
 		if {_count} is less than 10:
