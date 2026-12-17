@@ -69,7 +69,7 @@ public final class SectionUtils {
 		AtomicBoolean delayed = new AtomicBoolean(false);
 		AtomicReference<Backup> hintBackup = new AtomicReference<>();
 		// Copy hints and record whether the body was delayed
-		Runnable beforeLoading = () -> ParserInstance.get().getHintManager().enterScope(false);
+		Runnable beforeLoading = () -> ParserInstance.get().getHintManager().enterScope();
 		Runnable afterLoading = () -> {
 			ParserInstance parser = ParserInstance.get();
 			delayed.set(!parser.getHasDelayBefore().isFalse());
@@ -85,7 +85,7 @@ public final class SectionUtils {
 			return null;
 		}
 		HintManager hintManager = ParserInstance.get().getHintManager();
-		hintManager.enterScope(false);
+		hintManager.enterScope();
 		hintManager.restore(hintBackup.get());
 		hintManager.exitScope();
 

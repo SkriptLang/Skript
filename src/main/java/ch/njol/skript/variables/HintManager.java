@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -25,9 +26,9 @@ import java.util.Set;
  * These hints could be filtered before being passed back up.
  * </p>
  * <p>
- * When entering a scope ({@link #enterScope(boolean)}), it is initialized with the hints of the previous top-level scope.
+ * When entering a scope ({@link #enterScope()}, {@link #enterSectionScope()}), it is initialized with the hints of the previous top-level scope.
  * When exiting a scope ({@link #exitScope()}), remaining hints from that scope are added to the existing hints of the new top-level scope.
- * This merging of scopes is provided and described by {@link #mergeScope(int, int, boolean)}.
+ * This merging of scopes is provided and described by {@link #mergeScope(int, int)} and {@link #mergeSectionScope(int, int)}.
  * Thus, it is only necessary to obtain hints for the current scope.
  * {@link #get(Variable)} is provided for obtaining the hints of a variable in the current scope.
  * </p>
@@ -203,15 +204,30 @@ public class HintManager {
 	 * Hints from the previous (current top-level) scope are copied over.
 	 * @param isSection Whether this scope represents a section in a trigger.
 	 * @see #exitScope()
+	 * @deprecated Use {@link #enterScope()} or {@link #enterSectionScope()}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void enterScope(boolean isSection) {
-		typeHints.push(new Scope(new HashMap<>(), isSection, false));
-		if (typeHints.size() > 1) { // copy existing values into new scope
-			mergeScope(1, 0, false);
-			if (typeHints.get(1).isConsumable()) {
-				clearScope(1, false);
-			}
-		}
+		enterScope(isSection, false);
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * @see #exitScope()
+	 */
+	public void enterScope() {
+		enterScope(false, false);
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * This should only be used for scopes that represent a section in a trigger.
+	 * @see #exitScope()
+	 */
+	public void enterSectionScope() {
+		enterScope(true, false);
 	}
 
 	/**
@@ -221,17 +237,27 @@ public class HintManager {
 	 * @see #exitScope()
 	 */
 	public void enterConsumableScope() {
-		typeHints.push(new Scope(new HashMap<>(), false, true));
+		enterScope(false, true);
+	}
+
+	private void enterScope(boolean isSection, boolean isConsumable) {
+		typeHints.push(new Scope(new HashMap<>(), isSection, isConsumable));
+		if (typeHints.size() > 1) { // copy existing values into new scope
+			mergeScope(1, 0);
+			if (typeHints.get(1).isConsumable()) {
+				clearScope(1);
+			}
+		}
 	}
 
 	/**
 	 * Exits the current (top-level) scope.
 	 * Hints from the exited scope will be copied over to the new top-level scope.
-	 * @see #enterScope(boolean)
+	 * @see #enterScope()
 	 */
 	public void exitScope() {
 		if (typeHints.size() > 1) { // copy over updated hints
-			mergeScope(0, 1, false);
+			mergeScope(0, 1);
 		}
 		typeHints.pop();
 	}
@@ -240,92 +266,131 @@ public class HintManager {
 	 * Resets (clears) all type hints for the current (top-level) scope.
 	 * @param level The scope to clear.
 	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
-	 * For example, after calling {@link #enterScope(boolean)}, {@code 0} would represent the scope just entered
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
 	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
 	 * @param sectionOnly Whether only scopes representing sections should be considered.
+	 * @deprecated Use {@link #clearScope(int)} or {@link #clearSectionScope(int)}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void clearScope(int level, boolean sectionOnly) {
-		if (level < 0 || level > typeHints.size() - 1) {
-			throw new IndexOutOfBoundsException(
-					"Scope level " + level + " is out of bounds (expected 0-" + (typeHints.size() - 1) + ")");
+		if (sectionOnly) {
+			clearSectionScope(level);
+		} else {
+			clearScope(level);
 		}
+	}
 
-		if (!sectionOnly) {
-			typeHints.get(level).hintMap().clear();
-			return;
-		}
+	/**
+	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * @param level The scope to clear.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
+	 */
+	public void clearScope(int level) {
+		typeHints.get(Objects.checkIndex(level, typeHints.size()))
+			.hintMap()
+			.clear();
+	}
 
+	/**
+	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * This method only considers section scopes (i.e., those entered through {@link #enterSectionScope()}).
+	 * @param level The scope to clear.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered section scope.
+	 * For example, after calling {@link #enterSectionScope()}, {@code 0} would represent the section scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered section scope <i>before</i> calling the method.
+	 */
+	public void clearSectionScope(int level) {
 		int currentLevel = 0;
-		var iterator = typeHints.iterator();
-		while (iterator.hasNext()) {
-			Scope scope = iterator.next();
+		for (Scope scope : typeHints) {
 			if (!scope.isSection()) {
 				continue;
 			}
 			if (currentLevel == level) {
-				iterator.remove();
+				scope.hintMap().clear();
 				return;
 			}
 			currentLevel++;
 		}
-
 		// Did not find a section scope to remove
 		throw new IndexOutOfBoundsException(
-				"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
+			"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
 	}
 
 	/**
 	 * Copies hints from one scope to another.
 	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
-	 * For example, after calling {@link #enterScope(boolean)}, {@code 0} would represent the scope just entered
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
 	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
 	 * <p>
 	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
 	 * @param from The scope to copy hints from.
  	 * @param to The scope to copy hints to.
 	 * @param sectionOnly Whether only scopes representing sections should be considered.
+	 * @deprecated Use {@link #mergeScope(int, int)} or {@link #mergeSectionScope(int, int)}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void mergeScope(int from, int to, boolean sectionOnly) {
-		int expectedSize = typeHints.size() - 1;
-		if (from < 0 || from > expectedSize) {
-			throw new IndexOutOfBoundsException(
-					"'from' scope level " + from + " is out of bounds (expected 0-" + expectedSize + ")");
+		if (sectionOnly) {
+			mergeSectionScope(from, to);
+		} else {
+			mergeScope(from, to);
 		}
-		if (to < 0 || to > expectedSize) {
-			throw new IndexOutOfBoundsException(
-					"'to' scope level " + to + " is out of bounds (expected 0-" + expectedSize + ")");
-		}
+	}
 
+	/**
+	 * Copies hints from one scope to another.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
+	 * <p>
+	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
+	 * @param from The scope to copy hints from.
+	 * @param to The scope to copy hints to.
+	 */
+	public void mergeScope(int from, int to) {
+		mergeHints(typeHints.get(Objects.checkIndex(from, typeHints.size())).hintMap(),
+			typeHints.get(Objects.checkIndex(to, typeHints.size())).hintMap());
+	}
+
+	/**
+	 * Copies hints from one scope to another.
+	 * This method only considers section scopes (i.e., those entered through {@link #enterSectionScope()}).
+	 * Scopes are represented as integers, where {@code 0} represents the most recently section entered scope.
+	 * For example, after calling {@link #enterSectionScope()}, {@code 0} would represent the section scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered section scope <i>before</i> calling the method.
+	 * <p>
+	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
+	 * @param from The scope to copy hints from.
+	 * @param to The scope to copy hints to.
+	 */
+	public void mergeSectionScope(int from, int to) {
 		Scope fromScope = null;
 		Scope toScope = null;
-		if (sectionOnly) {
-			int currentLevel = 0;
-			for (Scope scope : typeHints) {
-				if (!scope.isSection()) {
-					continue;
-				}
-				if (currentLevel == from) {
-					fromScope = scope;
-				}
-				if (currentLevel == to) {
-					toScope = scope;
-				}
-				if (fromScope != null && toScope != null) {
-					break;
-				}
-				currentLevel++;
+		int currentLevel = 0;
+		for (Scope scope : typeHints) {
+			if (!scope.isSection()) {
+				continue;
 			}
-			if (fromScope == null) {
-				throw new IndexOutOfBoundsException(
-						"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
+			if (currentLevel == from) {
+				fromScope = scope;
 			}
-			if (toScope == null) {
-				throw new IndexOutOfBoundsException(
-						"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
+			if (currentLevel == to) {
+				toScope = scope;
 			}
-		} else {
-			fromScope = typeHints.get(from);
-			toScope = typeHints.get(to);
+			if (fromScope != null && toScope != null) {
+				break;
+			}
+			currentLevel++;
+		}
+		if (fromScope == null) {
+			throw new IndexOutOfBoundsException(
+				"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
+		}
+		if (toScope == null) {
+			throw new IndexOutOfBoundsException(
+				"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
 		}
 		mergeHints(fromScope.hintMap(), toScope.hintMap());
 	}

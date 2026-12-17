@@ -55,7 +55,7 @@ public class EffDoIf extends Effect  {
 		// if this statement could result in execution stopping, we want to pass up hints
 		if (effect.executionIntent() instanceof ExecutionIntent.StopSections intent) {
 			// copy up current hints
-			getParser().getHintManager().mergeScope(0, intent.levels(), true);
+			getParser().getHintManager().mergeSectionScope(0, intent.levels());
 		}
 
 		return true;

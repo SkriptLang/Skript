@@ -269,9 +269,14 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				for (int i = 0; i < types.length; i++) {
 					infos[i] = Classes.getSuperClassInfo(types[i]);
 				}
-				ClassInfo<?>[] hintInfos = hints.stream()
-						.map(Classes::getSuperClassInfo)
-						.toArray(ClassInfo[]::new);
+				ClassInfo<?>[] hintInfos = new ClassInfo[hints.size()];
+				{
+					int i = 0;
+					for (Class<?> hint : hints) {
+						hintInfos[i] = Classes.getSuperClassInfo(hint);
+						i++;
+					}
+				}
 				String isTypes = Utils.a(Classes.toString(hintInfos, false));
 				String notTypes = Utils.a(Classes.toString(infos, false));
 				String message = "Expected variable '{_" + variableString.toString(null) + "}' to be " + notTypes + ", but it is " + isTypes;
