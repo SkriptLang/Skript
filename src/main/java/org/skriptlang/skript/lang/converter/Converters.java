@@ -2,6 +2,7 @@ package org.skriptlang.skript.lang.converter;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptAPIException;
+import ch.njol.skript.registrations.Classes;
 import ch.njol.util.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -273,7 +274,8 @@ public final class Converters {
 
 		// We don't want to create "maybe" converters for 'Object -> X' conversions
 		// Instead, we should just try and convert during runtime when we have a better idea of the fromType
-		if (fromType == Object.class) {
+		if (Classes.getSuperClassInfo(fromType).getC() == Object.class &&
+			CONVERTERS.stream().anyMatch(info -> toType.isAssignableFrom(info.getTo()))) {
 			return new ConverterInfo<>(
 				fromType, toType, fromObject -> Converters.convert(fromObject, toType), Converter.NO_LEFT_CHAINING
 			);

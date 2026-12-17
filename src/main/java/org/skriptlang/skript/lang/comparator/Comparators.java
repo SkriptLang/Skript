@@ -243,8 +243,16 @@ public final class Comparators {
 			}
 		}
 
+		// We don't want to create incorrect comparators if we just don't have enough type information available
+		// Instead, we can just compare at runtime when concrete data is available
+		Class<?> firstSuperType = Classes.getSuperClassInfo(firstType).getC();
+		Class<?> secondSuperType = Classes.getSuperClassInfo(secondType).getC();
+		if (firstSuperType == Object.class && secondSuperType == Object.class) { // we can't meaningfully determine this now
+			return new ComparatorInfo<>(firstType, secondType, Comparators::compare);
+		}
+
 		// Attempt the simplest conversion (first -> second, second -> first)
-		if (Utils.getSuperType(firstType, secondType) == Object.class) { // ensure unrelated classes
+		if (Classes.getSuperClassInfo(firstSuperType, secondSuperType).getC() == Object.class) { // ensure unrelated classes
 			ConverterInfo<T1, T2> fs = Converters.getConverterInfo(firstType, secondType);
 			if (fs != null) {
 				//noinspection ConstantConditions - getComparator call will never return null

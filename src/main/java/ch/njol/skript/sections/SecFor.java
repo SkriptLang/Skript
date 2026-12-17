@@ -121,7 +121,7 @@ public class SecFor extends SecLoop {
 		//</editor-fold>
 
 		HintManager hintManager = getParser().getHintManager();
-		hintManager.enterScope(false);
+		hintManager.enterConsumableScope();
 		if (keyStore != null && HintManager.canUseHints((Variable<?>) keyStore)) {
 			Class<?>[] hints;
 			if (expression instanceof Variable) { // variable indices (keys) are strings

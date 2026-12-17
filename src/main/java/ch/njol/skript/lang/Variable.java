@@ -104,10 +104,6 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			// so, we have to determine our super type based on the originally requested types
 			superType = Utils.highestDenominator((Class<T>) Utils.getSuperType(desiredTypes), types);
 		}
-		if (Classes.getSuperClassInfo(superType).getC() == Object.class) {
-			// if this supertype is meaningless, treat it as Object
-			superType = (Class<T>) Object.class;
-		}
 		this.types = types;
 		this.superType = superType;
 

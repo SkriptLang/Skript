@@ -132,7 +132,7 @@ public class HintManager {
 
 	}
 
-	private record Scope(Map<String, Set<Class<?>>> hintMap, boolean isSection) { }
+	private record Scope(Map<String, Set<Class<?>>> hintMap, boolean isSection, boolean isConsumable) { }
 
 	private final LinkedList<Scope> typeHints = new LinkedList<>();
 	private boolean isActive;
@@ -205,10 +205,23 @@ public class HintManager {
 	 * @see #exitScope()
 	 */
 	public void enterScope(boolean isSection) {
-		typeHints.push(new Scope(new HashMap<>(), isSection));
+		typeHints.push(new Scope(new HashMap<>(), isSection, false));
 		if (typeHints.size() > 1) { // copy existing values into new scope
 			mergeScope(1, 0, false);
+			if (typeHints.get(1).isConsumable()) {
+				clearScope(1, false);
+			}
 		}
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * However, when the next scope is entered, this entered scope's hints will be moved (i.e., copied then deleted).
+	 * @see #exitScope()
+	 */
+	public void enterConsumableScope() {
+		typeHints.push(new Scope(new HashMap<>(), false, true));
 	}
 
 	/**
@@ -530,7 +543,7 @@ public class HintManager {
 		private final Scope scope;
 
 		private Backup(HintManager source) {
-			scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection);
+			scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection, source.typeHints.getFirst().isConsumable);
 			mergeHints(source.typeHints.getFirst().hintMap(), scope.hintMap());
 		}
 
