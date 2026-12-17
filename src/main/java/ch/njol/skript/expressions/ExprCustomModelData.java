@@ -80,7 +80,7 @@ public class ExprCustomModelData extends PropertyExpression<ItemType, Object> {
 	@Override
 	public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
 		dataType = CMDType.values()[parseResult.mark];
-		returnType = Classes.getSuperClassInfo(dataType.types).getC();
+		returnType = dataType == CMDType.ALL ? Object.class : dataType.types[0];
 		//noinspection unchecked
 		setExpr((Expression<? extends ItemType>) expressions[0]);
 		return true;

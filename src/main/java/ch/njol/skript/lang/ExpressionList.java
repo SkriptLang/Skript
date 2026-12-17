@@ -3,7 +3,7 @@ package ch.njol.skript.lang;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.conditions.CondCompare;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
-import ch.njol.skript.registrations.Classes;
+import ch.njol.skript.util.Utils;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
 import com.google.common.collect.ImmutableSet;
@@ -157,7 +157,7 @@ public class ExpressionList<T> implements Expression<T> {
 			possibleReturnTypeSet.addAll(Arrays.asList(exprs[i].possibleReturnTypes()));
 		}
 		Class<?>[] possibleReturnTypes = possibleReturnTypeSet.toArray(new Class[0]);
-		return new ExpressionList<>(exprs, (Class<R>) Classes.getSuperClassInfo(possibleReturnTypes).getC(), possibleReturnTypes, and, this);
+		return new ExpressionList<>(exprs, (Class<R>) Utils.getSuperType(possibleReturnTypes), possibleReturnTypes, and, this);
 	}
 
 	@Override
