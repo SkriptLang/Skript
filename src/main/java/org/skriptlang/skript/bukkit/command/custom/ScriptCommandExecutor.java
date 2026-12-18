@@ -88,7 +88,7 @@ public class ScriptCommandExecutor {
 					}
 				}
 			} else if (value instanceof ScriptArgumentType.ScriptArgumentResolver<?> argumentResolver) {
-				value = argumentResolver.resolve();
+				value = argumentResolver.resolve(context.getSource());
 				return argument.isSingle() ? ((Object[]) value)[0] : value;
 			}
 		} else if (argument.defaultValue() != null) { // fallback to default value
