@@ -2,7 +2,6 @@ package ch.njol.skript.util;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.bukkitutil.block.BlockCompat;
-import com.destroystokyo.paper.block.BlockSoundGroup;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.FluidCollisionMode;
@@ -450,12 +449,6 @@ public class DelayedChangeBlock implements Block {
 	@Override
 	public BoundingBox getBoundingBox() {
 		return block.getBoundingBox();
-	}
-
-	@Override
-	@SuppressWarnings("removal")
-	public BlockSoundGroup getSoundGroup() {
-		return block.getSoundGroup();
 	}
 
 	@Override
