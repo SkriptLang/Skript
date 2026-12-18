@@ -6,7 +6,6 @@ import ch.njol.skript.expressions.base.SectionExpression;
 import ch.njol.skript.lang.Section;
 import ch.njol.skript.lang.Trigger;
 import ch.njol.skript.lang.parser.ParserInstance;
-import ch.njol.skript.sections.EffSecSpawn.SpawnEvent;
 import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.HintManager.Backup;
 import ch.njol.skript.variables.Variables;
@@ -85,6 +84,7 @@ public final class SectionUtils {
 			return null;
 		}
 		HintManager hintManager = ParserInstance.get().getHintManager();
+		// restore hints from loaded section, merge them in
 		hintManager.enterScope();
 		hintManager.restore(hintBackup.get());
 		hintManager.exitScope();

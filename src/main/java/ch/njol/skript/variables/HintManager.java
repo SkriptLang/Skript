@@ -588,7 +588,14 @@ public class HintManager {
 	 * @return A backup of this manager's current scope.
 	 */
 	public Backup backup() {
-		return new Backup(this);
+		return new Backup.Single(this);
+	}
+
+	/**
+	 * @return A backup of this entire manager.
+	 */
+	public Backup fullBackup() {
+		return new Backup.Full(this);
 	}
 
 	/**
@@ -596,19 +603,42 @@ public class HintManager {
 	 * @param backup The backup to apply.
 	 */
 	public void restore(Backup backup) {
-		typeHints.set(0, backup.scope);
+		if (backup instanceof Backup.Single single) {
+			typeHints.set(0, single.scope);
+		} else {
+			typeHints.clear();
+			typeHints.addAll(((Backup.Full) backup).scopes);
+		}
 	}
 
 	/**
-	 * Represents a snapshot of a scope.
+	 * Represents a snapshot of one or more scopes.
 	 */
-	public static final class Backup {
+	public static sealed class Backup permits Backup.Single, Backup.Full {
 
-		private final Scope scope;
+		private static final class Single extends Backup {
 
-		private Backup(HintManager source) {
-			scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection, source.typeHints.getFirst().isConsumable);
-			mergeHints(source.typeHints.getFirst().hintMap(), scope.hintMap());
+			private final Scope scope;
+
+			private Single(HintManager source) {
+				scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection, source.typeHints.getFirst().isConsumable);
+				mergeHints(source.typeHints.getFirst().hintMap(), scope.hintMap());
+			}
+
+		}
+
+		private static final class Full extends Backup {
+
+			private final LinkedList<Scope> scopes = new LinkedList<>();
+
+			private Full(HintManager hintManager) {
+				for (Scope source : hintManager.typeHints) {
+					Scope copy = new Scope(new HashMap<>(), source.isSection, source.isConsumable);
+					mergeHints(source.hintMap(), copy.hintMap());
+					scopes.addLast(copy);
+				}
+			}
+
 		}
 
 	}
