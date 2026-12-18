@@ -27,7 +27,7 @@ test "custom damage source" when running minecraft "1.20.4":
 	damage {_victim} by 2 using {_source}
 
 	clear entity within {_causing}
-	clear entity within {_source}
+	clear entity within {_direct}
 	clear entity within {_victim}
 
 test "damage source error" when running minecraft "1.20.4":

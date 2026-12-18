@@ -11,6 +11,7 @@ import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.registrations.Classes;
+import ch.njol.skript.util.Utils;
 import ch.njol.util.Kleenean;
 import org.bukkit.Material;
 import org.bukkit.Tag;
@@ -84,7 +85,7 @@ public class ExprTagContents extends SimpleExpression<Object> {
 				}
 				possibleReturnTypes[i] = type;
 			}
-			returnType = Classes.getSuperClassInfo(possibleReturnTypes).getC();
+			returnType = Utils.getSuperType(possibleReturnTypes);
 		} else {
 			returnType = Object.class;
 			possibleReturnTypes = new Class<?>[]{returnType};

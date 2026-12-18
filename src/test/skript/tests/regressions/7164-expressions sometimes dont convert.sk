@@ -6,7 +6,8 @@ test "expressions sometimes dont convert":
 
 	set {_foo} to 1
 	set {_bar} to 2
-	assert formatted ({_foo} + {_bar}) is not set with "formatting number + number shouldn't throw an error"
+	suppress type hints:
+		assert formatted ({_foo} + {_bar}) is not set with "formatting number + number shouldn't throw an error"
 
 	set {_foo} to "foo"
 	set {_bar} to "bar"

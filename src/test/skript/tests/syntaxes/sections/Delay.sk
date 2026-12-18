@@ -1,0 +1,20 @@
+test "Delay":
+	# test type hints behavior
+	parse:
+		set {_x} to ""
+		wait 1 second:
+			set {_x} to 5
+		assert {_x} is 5
+	assert last parse logs is "Can't compare a text with an integer" with "delayed section hints were not ignored"
+
+	###
+	# ENABLE THIS TEST IF THIS BECOMES POSSIBLE
+	parse:
+		set {_x} to ""
+		if true is true:
+			wait 1 second:
+				set {_x} to 5
+				exit 2 sections
+		assert {_x} is 5
+	assert last parse logs is "Can't compare a text with an integer" with "delayed section hints were not ignored when exiting"
+	###

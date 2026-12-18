@@ -6,7 +6,6 @@ import ch.njol.skript.expressions.base.SectionExpression;
 import ch.njol.skript.lang.Section;
 import ch.njol.skript.lang.Trigger;
 import ch.njol.skript.lang.parser.ParserInstance;
-import ch.njol.skript.sections.EffSecSpawn.SpawnEvent;
 import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.HintManager.Backup;
 import ch.njol.skript.variables.Variables;
@@ -69,7 +68,7 @@ public final class SectionUtils {
 		AtomicBoolean delayed = new AtomicBoolean(false);
 		AtomicReference<Backup> hintBackup = new AtomicReference<>();
 		// Copy hints and record whether the body was delayed
-		Runnable beforeLoading = () -> ParserInstance.get().getHintManager().enterScope(false);
+		Runnable beforeLoading = () -> ParserInstance.get().getHintManager().enterScope();
 		Runnable afterLoading = () -> {
 			ParserInstance parser = ParserInstance.get();
 			delayed.set(!parser.getHasDelayBefore().isFalse());
@@ -85,7 +84,8 @@ public final class SectionUtils {
 			return null;
 		}
 		HintManager hintManager = ParserInstance.get().getHintManager();
-		hintManager.enterScope(false);
+		// restore hints from loaded section, merge them in
+		hintManager.enterScope();
 		hintManager.restore(hintBackup.get());
 		hintManager.exitScope();
 
