@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.util.ArrayList;
+import java.util.List;
 
 @Name("Equip")
 @Description({
@@ -40,7 +41,7 @@ import java.util.ArrayList;
 @Since({"1.0", "2.7 (multiple entities, unequip)"})
 public class EffEquip extends Effect {
 
-	private static final ArrayList<EquipmentSlot> WEARABLE_EQUIPMENT_SLOTS;
+	private static final List<EquipmentSlot> WEARABLE_EQUIPMENT_SLOTS;
 	static {
 		WEARABLE_EQUIPMENT_SLOTS = new ArrayList<>();
 		for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -98,24 +99,21 @@ public class EffEquip extends Effect {
 			for (ItemStack item : type.getAll()) {
 
 				EquipmentSlot slot;
-				Equippable equippableData = item.getData(DataComponentTypes.EQUIPPABLE);
-
-				if (equippableData != null && !equippableData.slot().isHand()) {
-					slot = equippableData.slot();
-				} else {
-					slot = EquipmentSlot.HEAD;
-				}
-
 				for (LivingEntity entity : entities) {
 					if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 						continue;
 
 					if (isEquip) {
-						if (equippableData != null && equippableData.allowedEntities() instanceof RegistryKeySet<EntityType> allowedEntities) {
+						Equippable equippableData = item.getData(DataComponentTypes.EQUIPPABLE);
+						if (equippableData != null && !equippableData.slot().isHand()) {
 							TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
-							if (!allowedEntities.contains(entityTypeKey))
-								slot = EquipmentSlot.HEAD;
+							RegistryKeySet<EntityType> allowedEntities = equippableData.allowedEntities();
+							slot = (allowedEntities == null || allowedEntities.contains(entityTypeKey)) ? equippableData.slot() : EquipmentSlot.HEAD;
+						} else {
+							slot = EquipmentSlot.HEAD;
+
 						}
+
 						equipment.setItem(slot, item);
 
 					} else {
