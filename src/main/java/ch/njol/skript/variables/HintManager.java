@@ -161,8 +161,7 @@ public class HintManager {
 	 * @see #setActive(boolean)
 	 */
 	public boolean isActive() {
-		ParserInstance parser = ParserInstance.get();
-		return isActive && parser.isActive();
+		return isActive && SkriptConfig.enableLocalVariableTypeHints.value() && ParserInstance.get().isActive();
 	}
 
 	/**
