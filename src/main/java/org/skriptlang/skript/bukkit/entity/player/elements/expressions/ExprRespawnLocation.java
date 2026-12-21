@@ -53,12 +53,11 @@ public class ExprRespawnLocation extends SimpleExpression<Location> implements E
 	}
 
 	@Override
-	protected Location @Nullable [] get(Event event) {
-		if (!(event instanceof AbstractRespawnEvent respawnEvent)) {
-			return null;
+	protected Location[] get(Event event) {
+		if (event instanceof AbstractRespawnEvent respawnEvent) {
+			return new Location[]{respawnEvent.getRespawnLocation()};
 		}
-
-		return CollectionUtils.array(respawnEvent.getRespawnLocation());
+		return new Location[0];
 	}
 
 	@Override
@@ -76,14 +75,15 @@ public class ExprRespawnLocation extends SimpleExpression<Location> implements E
 
 	@Override
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) {
-		if (delta == null || (!(event instanceof PlayerRespawnEvent respawnEvent)))
-			return;
-
-		Location respawnLocation = (Location) delta[0];
-		if (respawnLocation == null)
-			return;
-
-		respawnEvent.setRespawnLocation(respawnLocation);
+		if (event instanceof PlayerRespawnEvent respawnEvent) {
+			assert delta != null;
+			Location location = (Location) delta[0];
+			if (location.getWorld() == null) { // if no world was provided, use the default world
+				location = location.clone();
+				location.setWorld(Bukkit.getWorlds().getFirst());
+			}
+			respawnEvent.setRespawnLocation(location);
+		}
 	}
 
 	@Override
