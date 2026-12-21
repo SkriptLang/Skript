@@ -28,7 +28,7 @@ public abstract class SkriptLogger {
 	private static boolean debug;
 	
 	@SuppressWarnings("null")
-	public final static Level DEBUG = Level.INFO; // CraftBukkit 1.7+ uses the worst logging library I've ever encountered
+	public final static Level DEBUG = Level.FINEST; // CraftBukkit 1.7+ uses the worst logging library I've ever encountered
 
 	@SuppressWarnings("null")
 	public final static Logger LOGGER = Bukkit.getServer() != null ? Bukkit.getLogger() : Logger.getLogger(Logger.GLOBAL_LOGGER_NAME); // cannot use Bukkit in tests
@@ -151,7 +151,7 @@ public abstract class SkriptLogger {
 	public static void log(@Nullable LogEntry entry) {
 		if (entry == null)
 			return;
-		if (Skript.testing() && getNode() != null && getNode().debug())
+		if (Skript.debug() && getNode() != null && getNode().debug())
 			System.out.print("---> " + entry.level + "/" + ErrorQuality.get(entry.quality) + ": " + entry + " ::" + LogEntry.findCaller());
 		for (LogHandler h : getHandlers()) {
 			LogResult r = h.log(entry);
@@ -166,6 +166,14 @@ public abstract class SkriptLogger {
 			}
 		}
 		entry.logged();
+
+		// In a testing environment, we do not want to pollute console with these debug messages.
+		// It is desirable that the logging process still runs to near completion, as it provides additional testing
+		//  for syntax implementations (e.g. toString functionality).
+		if (Skript.testing() && entry.getLevel() == DEBUG) {
+			return;
+		}
+
 		sendFormatted(Bukkit.getConsoleSender(), Skript.getSkriptPrefix() + entry.toFormattedString());
 	}
 	

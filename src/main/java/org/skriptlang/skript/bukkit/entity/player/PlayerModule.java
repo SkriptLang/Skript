@@ -27,6 +27,7 @@ public class PlayerModule extends HierarchicalAddonModule {
 		EventValueRegistry eventValueRegistry = addon.registry(EventValueRegistry.class);
 
 		register(addon,
+      CondRespawnLocation::register,
 			EffBan::register,
 			EffKick::register,
 			syntaxRegistry -> EvtPlayerGameModeChange.register(syntaxRegistry, eventValueRegistry),
@@ -41,8 +42,7 @@ public class PlayerModule extends HierarchicalAddonModule {
 			ExprPlayerListName::register,
 			ExprPlayerListPriority::register,
 			ExprQuitMessage::register,
-			ExprRespawnLocation::register,
-			CondRespawnLocation::register
+			ExprRespawnLocation::register
 		);
 		if (Skript.classExists("io.papermc.paper.event.player.PlayerPickBlockEvent")) {
 			register(addon,
