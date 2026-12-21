@@ -1,5 +1,6 @@
 package org.skriptlang.skript.bukkit.entity.player.elements.expressions;
 
+import ch.njol.skript.Skript
 import ch.njol.skript.doc.Events;
 import ch.njol.skript.lang.EventRestrictedSyntax;
 import org.bukkit.Bukkit;
