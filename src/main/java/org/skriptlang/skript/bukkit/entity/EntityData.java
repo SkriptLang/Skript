@@ -8,11 +8,9 @@ import ch.njol.skript.lang.SkriptParser;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxElement;
 import ch.njol.skript.localization.Noun;
-import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
-import ch.njol.yggdrasil.FieldHandler;
+import ch.njol.util.coll.CollectionUtils;
 import ch.njol.yggdrasil.Fields;
-import ch.njol.yggdrasil.Fields.FieldContext;
 import ch.njol.yggdrasil.YggdrasilSerializable.YggdrasilExtendedSerializable;
 import com.google.common.base.Preconditions;
 import io.papermc.paper.world.flag.FeatureDependant;
@@ -25,6 +23,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Ageable;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 import org.jetbrains.annotations.ApiStatus.Internal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,7 +36,6 @@ import org.skriptlang.skript.localization.GeneralNoun;
 import java.io.NotSerializableException;
 import java.io.StreamCorruptedException;
 import java.lang.reflect.Array;
-import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -91,35 +89,6 @@ public abstract class EntityData<E extends Entity>
 	private static final List<EntityDataInfo<EntityData<?>, ?>> INFOS = new ArrayList<>();
 
 	static final List<EntityData> ALL_ENTITY_DATAS = new ArrayList<>();
-
-	static void register() {
-		Variables.yggdrasil.registerFieldHandler(new FieldHandler() {
-			@Override
-			public boolean excessiveField(Object object, FieldContext field) throws StreamCorruptedException {
-				if (!(object instanceof EntityData<?> entityData))
-					return false;
-				if (field.getID().equals("matchedPattern")) {
-					//noinspection DataFlowIssue
-					entityData.groupIndex = (int) field.getObject();
-					return true;
-				}
-				// Typically do not experience any drastic changes in field names or types
-				// If this becomes a recurrent issue, should create a method that takes FieldContext
-				//		and override on any necessary classes
-				return false;
-			}
-
-			@Override
-			public boolean missingField(Object object, Field field) {
-                return object instanceof EntityData<?>;
-            }
-
-			@Override
-			public boolean incompatibleField(Object object, Field field, FieldContext context) {
-				return false;
-			}
-		});
-	}
 
 	//<editor-fold desc="Static Methods" defaultstate="collapsed">
 	@Internal
@@ -211,6 +180,15 @@ public abstract class EntityData<E extends Entity>
 	@SuppressWarnings({"null", "unchecked"})
 	public static <E extends Entity> E[] getAll(EntityData<?>[] types, Class<E> type, World @Nullable [] worlds) {
 		assert types.length > 0;
+		if (type == Player.class) {
+			if (worlds == null)
+				return (E[]) Bukkit.getOnlinePlayers().toArray(new Player[0]);
+			List<Player> list = new ArrayList<>();
+			for (World world : worlds) {
+				list.addAll(world.getPlayers());
+			}
+			return (E[]) list.toArray(new Player[list.size()]);
+		}
 		List<E> list = new ArrayList<>();
 		if (worlds == null)
 			worlds = Bukkit.getWorlds().toArray(new World[0]);
@@ -238,6 +216,14 @@ public abstract class EntityData<E extends Entity>
 	@SuppressWarnings("unchecked")
 	public static <E extends Entity> E[] getAll(EntityData<?>[] types, Class<E> type, Chunk[] chunks) {
 		assert types.length > 0;
+		if (type == Player.class) {
+			List<Player> list = new ArrayList<>();
+			for (Player player : Bukkit.getOnlinePlayers()) {
+				if (CollectionUtils.contains(chunks, player.getChunk()))
+					list.add(player);
+			}
+			return (E[]) list.toArray(new Player[list.size()]);
+		}
 		List<E> list = new ArrayList<>();
 		for (Chunk chunk : chunks) {
 			for (Entity entity : chunk.getEntities()) {
@@ -250,6 +236,32 @@ public abstract class EntityData<E extends Entity>
 			}
 		}
 		return list.toArray((E[]) Array.newInstance(type, list.size()));
+	}
+
+	/**
+	 * The infos whose entity class covers a given class, in {@link #INFOS} order.
+	 * Only depends on the class, so it is cached once registration is over.
+	 */
+	private static final ClassValue<List<EntityDataInfo<EntityData<?>, ?>>> CANDIDATES = new ClassValue<>() {
+		@Override
+		protected List<EntityDataInfo<EntityData<?>, ?>> computeValue(Class<?> type) {
+			return findCandidates(type);
+		}
+	};
+
+	/**
+	 * Find candidate for a given type, in the order they show up in {@link #INFOS}.
+	 *
+	 * @param type the type to match.
+	 * @return A list of candidates, in order.
+	 */
+	private static List<EntityDataInfo<EntityData<?>, ?>> findCandidates(Class<?> type) {
+		List<EntityDataInfo<EntityData<?>, ?>> candidates = new ArrayList<>();
+		for (EntityDataInfo<EntityData<?>, ?> info : INFOS) {
+			if (info.entityClass().isAssignableFrom(type) && info.entityClass() != Entity.class)
+				candidates.add(info);
+		}
+		return List.copyOf(candidates);
 	}
 
 	/**
@@ -269,22 +281,24 @@ public abstract class EntityData<E extends Entity>
 	private static <E extends Entity> EntityData<? super E> getData(@Nullable Class<E> entityClass, @Nullable E entity) {
 		assert entityClass == null ^ entity == null;
 		assert entityClass == null || entityClass.isInterface();
+		Class<?> type = entity == null ? entityClass : entity.getClass();
+		// infos may still being registered; don't cache a candidate list that could change
+		List<EntityDataInfo<EntityData<?>, ?>> candidates = Skript.isAcceptRegistrations()
+			? findCandidates(type) : CANDIDATES.get(type);
+
 		EntityDataInfo<?, ?> closestInfo = null;
 		EntityData<E> closestData = null;
-		for (EntityDataInfo<?, ?> info : INFOS) {
-			if (info.entityClass() == Entity.class)
-				continue;
-			if (entity == null ? info.entityClass().isAssignableFrom(entityClass) : info.entityClass().isInstance(entity)) {
-				EntityData<E> entityData = null;
-				try {
-					//noinspection unchecked
-					entityData = (EntityData<E>) info.instance();
-				} catch (Exception ignored) {}
-				if (entityData != null && entityData.init(entityClass, entity)) {
-					if (closestInfo == null || closestInfo.entityClass().isAssignableFrom(info.entityClass())) {
-						closestInfo = info;
-						closestData = entityData;
-					}
+		for (EntityDataInfo<?, ?> info : candidates) {
+			EntityData<E> entityData = null;
+			try {
+				//noinspection unchecked
+				entityData = (EntityData<E>) info.instance();
+			} catch (Exception ignored) {
+			}
+			if (entityData != null && entityData.init(entityClass, entity)) {
+				if (closestInfo == null || closestInfo.entityClass().isAssignableFrom(info.entityClass())) {
+					closestInfo = info;
+					closestData = entityData;
 				}
 			}
 		}
@@ -710,6 +724,15 @@ public abstract class EntityData<E extends Entity>
 	public E[] getAll(World... worlds) {
 		assert worlds != null && worlds.length > 0 : Arrays.toString(worlds);
 		List<E> list = new ArrayList<>();
+		if (getType() == Player.class) {
+			for (World world : worlds) {
+				for (Player player : world.getPlayers()) {
+					if (match((E) player))
+						list.add((E) player);
+				}
+			}
+			return (E[]) list.toArray(new Player[0]);
+		}
 		for (World world : worlds) {
 			for (E entity : world.getEntitiesByClass(getType())) {
 				if (match(entity))
@@ -765,6 +788,12 @@ public abstract class EntityData<E extends Entity>
 
 	@Override
 	public void deserialize(Fields fields) throws StreamCorruptedException, NotSerializableException {
+		if (fields.hasField("matchedPattern")) {
+			fields.putPrimitive("groupIndex", fields.getAndRemovePrimitive("matchedPattern", int.class));
+		}
+		if (fields.hasField("codeNameIndex")) { //2.16- to 2.17+
+			fields.putPrimitive("groupIndex", fields.getAndRemovePrimitive("codeNameIndex", int.class));
+		}
 		fields.setFields(this);
 	}
 
@@ -777,7 +806,11 @@ public abstract class EntityData<E extends Entity>
 		World world = location.getWorld();
 		if (world == null)
 			return null;
-		return world.spawn(location, type, consumer);
+		try {
+			return world.spawn(location, type, consumer);
+		} catch (IllegalStateException ignored) { // couldn't spawn the mob
+			return null;
+		}
 	}
 
 	/**
@@ -786,7 +819,7 @@ public abstract class EntityData<E extends Entity>
 	 * @return The created entity
 	 */
 	public @Nullable E create() {
-		Location location = Bukkit.getWorlds().get(0).getSpawnLocation();
+		Location location = Bukkit.getWorlds().getFirst().getSpawnLocation();
 		return create(location);
 	}
 

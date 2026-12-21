@@ -4,7 +4,6 @@ import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.Skript;
 import ch.njol.skript.log.TestingLogHandler;
 import ch.njol.skript.skcommand.SkriptCommand.SubCommand;
-import ch.njol.skript.test.runner.SkriptTestEvent;
 import ch.njol.skript.test.runner.TestMode;
 import ch.njol.skript.test.runner.TestTracker;
 import ch.njol.skript.test.utils.TestResults;
@@ -43,7 +42,7 @@ class TestCommand extends SubCommand {
 				scriptFile = TestMode.TEST_DIR.toFile();
 			} else {
 				String scriptName = StringUtils.join(args, " ", 1, args.length);
-				scriptFile = ScriptCommandUtils.getScriptFromName(sender, scriptName, TestMode.TEST_DIR.toFile());
+				scriptFile = ScriptCommandUtils.getScriptFileFromName(sender, scriptName, TestMode.TEST_DIR.toFile());
 				TestMode.lastTestFile = scriptFile;
 			}
 		}
@@ -63,7 +62,7 @@ class TestCommand extends SubCommand {
 			.thenAccept(scriptInfo ->
 				// Code should run on server thread
 				Bukkit.getScheduler().scheduleSyncDelayedTask(Skript.getInstance(), () -> {
-					Bukkit.getPluginManager().callEvent(new SkriptTestEvent()); // Run it
+					TestTracker.runRegisteredTests(); // Run it
 					ScriptLoader.unloadScripts(ScriptLoader.getLoadedScripts());
 
 					// Get results and show them

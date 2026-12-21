@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -80,7 +81,8 @@ final class CommandCompiler {
 		public void append(Collection<? extends CommandElement> elements) {
 			// check whether elements have already been appended to this element (likely resulting from a shared choice)
 			// if one of elements has been appended, then all have been appended, so we only need to check for one
-			if (!Collections.disjoint(children, elements)) {
+			// we do NOT want to consider null in this check, as it represents a point of execution, not a real element
+			if (!Collections.disjoint(children, elements.stream().filter(Objects::nonNull).toList())) {
 				return;
 			}
 			boolean addToElement = false;
@@ -259,7 +261,7 @@ final class CommandCompiler {
 				if (toAppend.stream().anyMatch(element -> element instanceof ArgumentCommandElement)) {
 					if (pendingLiterals.isEmpty()) { // [<arg>] is valid
 						first.append(toAppend);
-					} else { // argument placed attached to literals, e.g. 'lit<arg>'
+					} else { // argument placed attached to literals, e.g., 'lit<arg>'
 						Skript.error("Literals cannot be placed directly next to arguments. Separate them with a space.");
 						return null;
 					}
@@ -307,7 +309,20 @@ final class CommandCompiler {
 				}
 
 				arguments.add(argument);
-				first.append(List.of(new ArgumentCommandElement(argument)));
+				ArgumentCommandElement argumentElement = new ArgumentCommandElement(argument);
+				if (argument.defaultValue() == null) {
+					first.append(List.of(argumentElement));
+				} else { // make it implicitly optional
+					Collection<CommandElement> toAppend = new ArrayList<>();
+					toAppend.add(argumentElement);
+					toAppend.add(null);
+					if (pendingLiterals.isEmpty()) { // this is the same as [<arg>]
+						first.append(toAppend);
+					} else { // argument placed attached to literals, e.g., 'lit<arg>'
+						Skript.error("Literals cannot be placed directly next to arguments. Separate them with a space.");
+						return null;
+					}
+				}
 
 				i = end;
 			} else if (c == '\\' && i + 1 < patternLength) { // escaping

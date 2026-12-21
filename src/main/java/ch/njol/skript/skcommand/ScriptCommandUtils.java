@@ -8,6 +8,7 @@ import ch.njol.skript.util.FileUtils;
 import ch.njol.util.StringUtils;
 import org.bukkit.command.CommandSender;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.text.TextComponentParser;
 
 import java.io.File;
 import java.io.FileFilter;
@@ -29,15 +30,16 @@ class ScriptCommandUtils {
 	private static final ArgsMessage INVALID_SCRIPT_MESSAGE = new ArgsMessage(SkriptCommand.CONFIG_NODE + ".invalid script");
 	private static final ArgsMessage INVALID_FOLDER_MESSAGE = new ArgsMessage(SkriptCommand.CONFIG_NODE + ".invalid folder");
 
-	public static @Nullable File getScriptFromName(CommandSender sender, String name) {
-		return getScriptFromName(sender, name, Skript.getInstance().getScriptsFolder());
+	public static @Nullable File getScriptFileFromName(CommandSender sender, String name) {
+		return getScriptFileFromName(sender, name, Skript.getInstance().getScriptsFolder());
 	}
 
-	public static @Nullable File getScriptFromName(CommandSender sender, String name, File directoryFile) {
-		File f = ScriptLoader.getScriptFromName(name, directoryFile);
+	public static @Nullable File getScriptFileFromName(CommandSender sender, String name, File directoryFile) {
+		File f = ScriptLoader.getScriptFileFromName(name, directoryFile);
 		if (f == null) {
 			// Always allow '/' and '\' regardless of OS
 			boolean isDirectory = name.endsWith("/") || name.endsWith("\\") || name.endsWith(File.separator);
+			name = TextComponentParser.instance().escape(name);
 			Skript.error(sender, (isDirectory ? INVALID_FOLDER_MESSAGE : INVALID_SCRIPT_MESSAGE).toString(name));
 			return null;
 		}
