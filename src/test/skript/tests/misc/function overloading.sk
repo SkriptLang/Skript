@@ -9,16 +9,15 @@ local function overloaded1() :: int:
 
 test "function overloading with 1 parameter":
 	set {_x} to true
-
 	parse:
-		overloaded1({_x})
-
+		suppress type hints:
+			overloaded1({-x})
 	assert first element of last parse logs contains "Cannot determine which function named 'overloaded1' to call"
 
 	set {_x} to 1
-
 	assert overloaded1(number within {_x}) = 1
-	assert overloaded1(text within {_x}) = 2
+	suppress type hints:
+		assert overloaded1(text within {_x}) = 2
 	assert overloaded1() = 3
 
 function overloaded2(x: int, y: int) :: int:

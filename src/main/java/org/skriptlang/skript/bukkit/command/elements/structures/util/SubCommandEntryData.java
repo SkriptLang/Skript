@@ -349,7 +349,7 @@ public class SubCommandEntryData extends EntryData<Result> {
 		Trigger execute;
 		try {
 			// set type hints
-			hintManager.enterScope(false);
+			hintManager.enterScope();
 			for (ArgumentData<?> argument : allArguments) {
 				String hintName = argument.name();
 				if (argument.isAutomaticName()) {

@@ -274,7 +274,8 @@ public class EffChange extends Effect {
 			}
 
 			// Print warning if attempting to save a non-serializable type in a global variable
-			if (mode == ChangeMode.SET || (variable.isList() && mode == ChangeMode.ADD)) {
+			if (mode == ChangeMode.SET || mode == ChangeMode.ADD) {
+				// TODO ADD is not quite accurate... adding to a single var does not guarantee mutation to that type...
 				if (HintManager.canUseHints(variable)) { // Hint handling
 					HintManager hintManager = getParser().getHintManager();
 					Class<?>[] hints = changer.possibleReturnTypes();

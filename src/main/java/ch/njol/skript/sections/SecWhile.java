@@ -8,6 +8,7 @@ import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.*;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.skript.variables.HintManager;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
@@ -67,7 +68,7 @@ public class SecWhile extends LoopSection {
 			return false;
 
 		doWhile = parseResult.hasTag("do");
-		loadOptionalCode(sectionNode);
+		getParser().getHintManager().withMode(HintManager.Mode.LENIENT, () -> loadOptionalCode(sectionNode));
 		super.setNext(this);
 		return true;
 	}

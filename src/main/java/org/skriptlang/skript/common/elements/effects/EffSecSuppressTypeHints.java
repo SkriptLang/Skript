@@ -9,13 +9,10 @@ import ch.njol.skript.lang.EffectSection;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.TriggerItem;
-import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.variables.HintManager;
 import ch.njol.util.Kleenean;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
-import org.skriptlang.skript.lang.experiment.ExperimentData;
-import org.skriptlang.skript.lang.experiment.SimpleExperimentalSyntax;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
@@ -33,9 +30,7 @@ import java.util.List;
 	stop suppressing local variable type hints
 	""")
 @Since({"2.12", "2.17 (suppressing in a section)"})
-public class EffSecSuppressTypeHints extends EffectSection implements SimpleExperimentalSyntax {
-
-	private static final ExperimentData EXPERIMENT_DATA = ExperimentData.createSingularData(Feature.TYPE_HINTS);
+public class EffSecSuppressTypeHints extends EffectSection {
 
 	public static void register(SyntaxRegistry syntaxRegistry) {
 		syntaxRegistry.register(SyntaxRegistry.SECTION, SyntaxInfo.simple(EffSecSuppressTypeHints.class, EffSecSuppressTypeHints::new,
@@ -67,11 +62,6 @@ public class EffSecSuppressTypeHints extends EffectSection implements SimpleExpe
 	@Override
 	public String toString(@Nullable Event event, boolean debug) {
 		return (stopSuppression ? "stop" : "start") + " suppressing type hints";
-	}
-
-	@Override
-	public ExperimentData getExperimentData() {
-		return EXPERIMENT_DATA;
 	}
 
 }
