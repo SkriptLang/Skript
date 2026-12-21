@@ -1,26 +1,25 @@
 package org.skriptlang.skript.bukkit.entity.player.elements.expressions;
 
-import ch.njol.skript.Skript
-import ch.njol.skript.doc.Events;
-import ch.njol.skript.lang.EventRestrictedSyntax;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.event.Event;
-import org.bukkit.event.player.PlayerRespawnEvent;
-import io.papermc.paper.event.player.AbstractRespawnEvent;
-import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
-import org.jetbrains.annotations.Nullable;
-
+import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Events;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
+import ch.njol.skript.lang.EventRestrictedSyntax;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
+import io.papermc.paper.event.player.AbstractRespawnEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.event.Event;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
