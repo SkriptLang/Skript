@@ -41,7 +41,7 @@ public class ExprEquipCompModel extends SimplePropertyExpression<EquippableWrapp
 
 	@Override
 	public @Nullable String convert(EquippableWrapper wrapper) {
-		Key key = wrapper.getAssetId();
+		Key key = wrapper.getComponent().assetId();
 		return key == null ? null : key.toString();
 	}
 
@@ -54,15 +54,18 @@ public class ExprEquipCompModel extends SimplePropertyExpression<EquippableWrapp
 
 	@Override
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) {
-		NamespacedKey key = null;
+		NamespacedKey key;
 		if (delta != null && delta[0] instanceof String string) {
 			key = NamespacedUtils.checkValidationAndSend(string, this);
 			if (key == null)
 				return;
+		} else {
+			key = null;
 		}
-		NamespacedKey finalKey = key;
 
-		getExpr().stream(event).forEach(wrapper -> wrapper.setAssetId(finalKey));
+		for (EquippableWrapper wrapper : getExpr().getArray(event)) {
+			wrapper.editBuilder(builder -> builder.assetId(key));
+		}
 	}
 
 	@Override

@@ -1,5 +1,7 @@
 package org.skriptlang.skript.bukkit.loottables;
 
+import ch.njol.skript.Skript;
+import io.papermc.paper.loot.LootContextKeys;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -11,6 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * Wrapper for a LootContext.Builder to allow easier creation of LootContexts.
  */
 public class LootContextWrapper {
+
+	private static final boolean HAS_CONTEXT_KEYS = Skript.classExists("io.papermc.paper.loot.LootContextKeys");
 
 	private @NotNull Location location;
 	private transient @Nullable LootContext cachedLootContext;
@@ -31,12 +35,16 @@ public class LootContextWrapper {
 	 * @return the LootContext.
 	 */
 	public LootContext getContext() {
-		if (cachedLootContext == null)
-			cachedLootContext = new LootContext.Builder(location)
+		if (cachedLootContext == null) {
+			var builder = new LootContext.Builder(location)
 				.killer(killer)
 				.lootedEntity(entity)
-				.luck(luck)
-				.build();
+				.luck(luck);
+			if (HAS_CONTEXT_KEYS) {
+				builder.with(LootContextKeys.ORIGIN, location);
+			}
+			cachedLootContext = builder.build();
+		}
 
 		return cachedLootContext;
 	}

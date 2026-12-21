@@ -423,46 +423,51 @@ final class CommandCompiler {
 		if (type == null) {
 			Skript.error("'" + rawType + "' is not a known type.");
 			return null;
-		} else if (type.getParser() == null || !type.getParser().canParse(ParseContext.COMMAND)) {
+		}
+		boolean canBeParsed = type.getParser() != null && type.getParser().canParse(ParseContext.COMMAND);
+		NativeArgumentData nativeMapping = ScriptArgumentType.getNativeData(type);
+		if (!canBeParsed && nativeMapping == null) {
 			Skript.error("The type '" + type.getName().getSingular() + "' cannot be used as a command argument.");
 			return null;
 		}
 		Object min = null;
 		Object max = null;
-		if (typeMatcher.group(2) != null) { // has min
-			min = type.getParser().parse(typeMatcher.group(2), ParseContext.COMMAND);
-			if (min == null) {
-				Skript.error("Invalid minimum range: " + typeMatcher.group(2));
-				return null;
+		if (canBeParsed) {
+			// range parsing
+			if (typeMatcher.group(2) != null) { // has min
+				min = type.getParser().parse(typeMatcher.group(2), ParseContext.COMMAND);
+				if (min == null) {
+					Skript.error("Invalid minimum range: " + typeMatcher.group(2));
+					return null;
+				}
 			}
-		}
-		if (typeMatcher.group(3) != null) { // has max
-			max = type.getParser().parse(typeMatcher.group(3), ParseContext.COMMAND);
-			if (max == null) {
-				Skript.error("Invalid maximum range: " + typeMatcher.group(3));
-				return null;
+			if (typeMatcher.group(3) != null) { // has max
+				max = type.getParser().parse(typeMatcher.group(3), ParseContext.COMMAND);
+				if (max == null) {
+					Skript.error("Invalid maximum range: " + typeMatcher.group(3));
+					return null;
+				}
 			}
-		}
-		// range validation
-		NativeArgumentData nativeMapping = ScriptArgumentType.getNativeData(type);
-		if (min != null || max != null) {
-			//noinspection rawtypes
-			Comparator comparator = Comparators.getComparator(type.getC(), type.getC());
-			if (comparator == null ||
-				(nativeMapping != null && !nativeMapping.supportsRange()) ||
-				(nativeMapping == null && !comparator.supportsOrdering())) {
-				String typeName = plural.plural() ? type.getName().getPlural() : type.getName().getSingular();
-				Skript.error(typeName + " arguments do not support minimum or maximum values.");
-				return null;
-			}
-			//noinspection unchecked
-			if (min != null && max != null && comparator.compare(min, max) == Relation.GREATER) {
-				Skript.error("The minimum value must be less than or equal to the maximum value.");
-				return null;
-			}
-			if (nativeMapping != null && !nativeMapping.supportsPlural() && plural.plural()) {
-				Skript.error("Only single " + type.getName().getSingular() + " arguments support minimum or maximum values.");
-				return null;
+			// range validation
+			if (min != null || max != null) {
+				//noinspection rawtypes
+				Comparator comparator = Comparators.getComparator(type.getC(), type.getC());
+				if (comparator == null ||
+					(nativeMapping != null && !nativeMapping.supportsRange()) ||
+					(nativeMapping == null && !comparator.supportsOrdering())) {
+					String typeName = plural.plural() ? type.getName().getPlural() : type.getName().getSingular();
+					Skript.error(typeName + " arguments do not support minimum or maximum values.");
+					return null;
+				}
+				//noinspection unchecked
+				if (min != null && max != null && comparator.compare(min, max) == Relation.GREATER) {
+					Skript.error("The minimum value must be less than or equal to the maximum value.");
+					return null;
+				}
+				if (nativeMapping != null && !nativeMapping.supportsPlural() && plural.plural()) {
+					Skript.error("Only single " + type.getName().getSingular() + " arguments support minimum or maximum values.");
+					return null;
+				}
 			}
 		}
 
