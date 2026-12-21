@@ -170,4 +170,14 @@ public final class SkriptAddon implements org.skriptlang.skript.addon.SkriptAddo
 		return addon.localizer();
 	}
 
+	@Override
+	public void shareInMetrics() {
+		addon.shareInMetrics();
+	}
+
+	@Override
+	public boolean sharesInMetrics() {
+		return addon.sharesInMetrics();
+	}
+
 }
