@@ -29,4 +29,15 @@ public interface LoadListener {
 	 */
 	void loaded(String name, SerializedVariable.Value value);
 
+	/**
+	 * Tells Skript a variable is stored here, but doesn't give its value.
+	 * This is for on-demand storages where Skript needs to know what exists in this storage in case it needs
+	 * to be removed to a different storage if prefixes have changed.
+	 *
+	 * @param name the name of the variable
+	 */
+	default void stored(String name) {
+		throw new UnsupportedOperationException("This listener only takes loaded values");
+	}
+
 }

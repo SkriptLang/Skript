@@ -132,8 +132,8 @@ public class VariableStoragePrefixTest {
 		assertEquals(List.of("db_"), prefixesOf("pattern: db_.+"));
 		assertEquals(List.of("synced::"), prefixesOf("pattern: (?i)synced::.*"));
 		// prefixes can't ignore case, so they're lowercased, which is how case-insensitive variables are named
-		assertEquals(List.of("synced::"), VariableStorage.patternToPrefixes("(?i)Synced::.*"));
-		assertEquals(List.of("Synced::"), VariableStorage.patternToPrefixes("Synced::.*"));
+		assertEquals(List.of("synced::"), StoragePrefixes.patternToPrefixes("(?i)Synced::.*"));
+		assertEquals(List.of("Synced::"), StoragePrefixes.patternToPrefixes("Synced::.*"));
 		assertEquals(List.of("a.b::"), prefixesOf("pattern: a\\.b::.*"));
 	}
 
@@ -172,30 +172,30 @@ public class VariableStoragePrefixTest {
 
 	@Test
 	public void patternTranslationTable() {
-		assertEquals(List.of(), VariableStorage.patternToPrefixes(".*"));
-		assertEquals(List.of(), VariableStorage.patternToPrefixes(" .* "));
-		assertEquals(List.of(), VariableStorage.patternToPrefixes("(?!-).+"));
-		assertEquals(List.of(), VariableStorage.patternToPrefixes("(?i).*"));
-		assertEquals(List.of(), VariableStorage.patternToPrefixes("(a|).*")); // an empty alternative matched everything
-		assertEquals(List.of("x"), VariableStorage.patternToPrefixes("x.*"));
-		assertEquals(List.of("a b-c_d#::"), VariableStorage.patternToPrefixes("a b-c_d#::.*"));
-		assertEquals(List.of("a*b"), VariableStorage.patternToPrefixes("a\\*b.*"));
-		assertEquals(List.of("a\\b"), VariableStorage.patternToPrefixes("a\\\\b.*"));
-		assertEquals(List.of("a|b"), VariableStorage.patternToPrefixes("a\\|b.*"));
-		assertEquals(List.of("a|", "b"), VariableStorage.patternToPrefixes("(a\\||b).*"));
-		assertEquals(List.of("a", "b"), VariableStorage.patternToPrefixes("(a|b).+"));
-		assertNull(VariableStorage.patternToPrefixes("a\\d.*")); // \d is a character class
-		assertNull(VariableStorage.patternToPrefixes("a\\Qb\\E.*")); // quoting is too rare to bother with
-		assertNull(VariableStorage.patternToPrefixes("a\\"));
-		assertNull(VariableStorage.patternToPrefixes("^a.*"));
-		assertNull(VariableStorage.patternToPrefixes("a$.*"));
-		assertNull(VariableStorage.patternToPrefixes("a?.*"));
-		assertNull(VariableStorage.patternToPrefixes("a{2}.*"));
-		assertNull(VariableStorage.patternToPrefixes("(?i)(?!x).*"));
-		assertNull(VariableStorage.patternToPrefixes("(a|(b|c)).*"));
-		assertNull(VariableStorage.patternToPrefixes("(a)(b).*"));
-		assertEquals(List.of("a)"), VariableStorage.patternToPrefixes("a\\).*")); // an escaped bracket is a literal
-		assertNull(VariableStorage.patternToPrefixes("(a\\).*")); // not a group: its closing bracket is escaped
+		assertEquals(List.of(), StoragePrefixes.patternToPrefixes(".*"));
+		assertEquals(List.of(), StoragePrefixes.patternToPrefixes(" .* "));
+		assertEquals(List.of(), StoragePrefixes.patternToPrefixes("(?!-).+"));
+		assertEquals(List.of(), StoragePrefixes.patternToPrefixes("(?i).*"));
+		assertEquals(List.of(), StoragePrefixes.patternToPrefixes("(a|).*")); // an empty alternative matched everything
+		assertEquals(List.of("x"), StoragePrefixes.patternToPrefixes("x.*"));
+		assertEquals(List.of("a b-c_d#::"), StoragePrefixes.patternToPrefixes("a b-c_d#::.*"));
+		assertEquals(List.of("a*b"), StoragePrefixes.patternToPrefixes("a\\*b.*"));
+		assertEquals(List.of("a\\b"), StoragePrefixes.patternToPrefixes("a\\\\b.*"));
+		assertEquals(List.of("a|b"), StoragePrefixes.patternToPrefixes("a\\|b.*"));
+		assertEquals(List.of("a|", "b"), StoragePrefixes.patternToPrefixes("(a\\||b).*"));
+		assertEquals(List.of("a", "b"), StoragePrefixes.patternToPrefixes("(a|b).+"));
+		assertNull(StoragePrefixes.patternToPrefixes("a\\d.*")); // \d is a character class
+		assertNull(StoragePrefixes.patternToPrefixes("a\\Qb\\E.*")); // quoting is too rare to bother with
+		assertNull(StoragePrefixes.patternToPrefixes("a\\"));
+		assertNull(StoragePrefixes.patternToPrefixes("^a.*"));
+		assertNull(StoragePrefixes.patternToPrefixes("a$.*"));
+		assertNull(StoragePrefixes.patternToPrefixes("a?.*"));
+		assertNull(StoragePrefixes.patternToPrefixes("a{2}.*"));
+		assertNull(StoragePrefixes.patternToPrefixes("(?i)(?!x).*"));
+		assertNull(StoragePrefixes.patternToPrefixes("(a|(b|c)).*"));
+		assertNull(StoragePrefixes.patternToPrefixes("(a)(b).*"));
+		assertEquals(List.of("a)"), StoragePrefixes.patternToPrefixes("a\\).*")); // an escaped bracket is a literal
+		assertNull(StoragePrefixes.patternToPrefixes("(a\\).*")); // not a group: its closing bracket is escaped
 	}
 
 }

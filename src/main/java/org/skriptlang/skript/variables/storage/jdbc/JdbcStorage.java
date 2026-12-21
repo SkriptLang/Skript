@@ -7,10 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.skriptlang.skript.addon.SkriptAddon;
-import org.skriptlang.skript.variables.storage.CsvFormat;
-import org.skriptlang.skript.variables.storage.LoadListener;
-import org.skriptlang.skript.variables.storage.LoadReport;
-import org.skriptlang.skript.variables.storage.VariableStorage;
+import org.skriptlang.skript.variables.storage.*;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -51,6 +48,7 @@ public abstract class JdbcStorage extends VariableStorage {
 	// 58 leaves room for "_meta" within MySQL's 64 limit
 	private static final Pattern TABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,57}");
 	private static final long IDLE_CHECK_NANOS = TimeUnit.SECONDS.toNanos(30);
+	private static final int LOAD_QUERY_TIMEOUT_SECONDS = 10;
 	private static final int ROWS_PER_STATEMENT = 1000;
 
 	// the tables used by configured storages, as keys from tableKey, so two storages can't save to the same table
@@ -60,9 +58,8 @@ public abstract class JdbcStorage extends VariableStorage {
 	private String table = DEFAULT_TABLE;
 	private String metaTable = DEFAULT_TABLE + "_meta";
 
-	private final ReentrantLock connectionLock = new ReentrantLock();
-	private @Nullable Connection connection;
-	private long lastUsedNanos;
+	private final ConnectionSlot main = new ConnectionSlot(0);
+	private final ConnectionSlot loads = new ConnectionSlot(LOAD_QUERY_TIMEOUT_SECONDS);
 
 	private long loadedVersion;    // the counter's value when loading
 	private long lastSavedVersion; // the version of this server's last save, or loadedVersion before it saves. Saving thread only
@@ -125,34 +122,80 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	protected abstract String tableKey(String table);
 
+	@Override
+	protected final boolean supportsOnDemandLoading() {
+		return true;
+	}
+
 	// ------------ CONNECTION ----------------
 
 	/**
-	 * Handles creating, setting up and closing the connection to the database.
-	 *
-	 * @return the open connection, opened or reopened if needed, with autocommit off
+	 * Helper class representing a single connection to the database, which gets re-opened when needed.
+	 * Handles setup automatically. Has a lock callers should hold before using.
 	 */
-	private Connection connection() throws SQLException {
-		assert connectionLock.isHeldByCurrentThread();
-		long now = System.nanoTime();
-		Connection connection = this.connection;
-		if (connection != null && now - lastUsedNanos > IDLE_CHECK_NANOS && !connection.isValid(2)) {
-			dropConnection();
-			connection = null;
+	private final class ConnectionSlot {
+
+		final ReentrantLock lock = new ReentrantLock();
+		final int queryTimeoutSeconds;
+		private @Nullable Connection connection;
+		private long lastUsedNanos;
+
+		ConnectionSlot(int queryTimeoutSeconds) {
+			this.queryTimeoutSeconds = queryTimeoutSeconds;
 		}
-		if (connection == null) {
-			connection = connect();
-			try {
-				setUp(connection);              // autocommit still on: SQLite can't switch to WAL inside a transaction
-				connection.setAutoCommit(false);
-			} catch (SQLException e) {
-				closeQuietly(connection);
-				throw e;
+
+		/**
+		 * Handles creating, setting up and closing the connection to the database. The caller must hold {@link #lock}.
+		 *
+		 * @return the open connection, opened or reopened if needed, with autocommit off
+		 */
+		Connection get() throws SQLException {
+			assert lock.isHeldByCurrentThread();
+			long now = System.nanoTime();
+			Connection connection = this.connection;
+			if (connection != null && now - lastUsedNanos > IDLE_CHECK_NANOS && !connection.isValid(2)) {
+				drop();
+				connection = null;
 			}
-			this.connection = connection;
+			if (connection == null) {
+				connection = connect();
+				try {
+					setUp(connection);              // autocommit still on: SQLite can't switch to WAL inside a transaction
+					connection.setAutoCommit(false);
+				} catch (SQLException e) {
+					closeQuietly(connection);
+					throw e;
+				}
+				this.connection = connection;
+			}
+			lastUsedNanos = now;
+			return connection;
 		}
-		lastUsedNanos = now;
-		return connection;
+
+		/**
+		 * Closes the connection quietly if it's open, so the next use opens a new one. The caller must hold {@link #lock}.
+		 * Called after any SQLException, since the connection may be broken.
+		 */
+		void drop() {
+			assert lock.isHeldByCurrentThread();
+			Connection connection = this.connection;
+			this.connection = null;
+			if (connection != null)
+				closeQuietly(connection);
+		}
+
+		/**
+		 * Drops the connection under the lock. For closing.
+		 */
+		void close() {
+			lock.lock();
+			try {
+				drop();
+			} finally {
+				lock.unlock();
+			}
+		}
+
 	}
 
 	/**
@@ -233,44 +276,172 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	// ---------------- LOADING -------------------
 
+	/**
+	 * Helper to de-deuplicate setting up connections and catching issues.
+	 *
+	 * @param <T> The type returned from a read action.
+	 */
+	@FunctionalInterface
+	private interface ReadAction<T> {
+		T read(Connection connection, LoadProblems problems) throws SQLException, IOException;
+	}
+
 	@Override
 	protected final void load(LoadListener listener) throws IOException {
-		connectionLock.lock();
-		try {
-			Connection connection = connection();
+		readConnection(main, (connection, problems) -> {
 			createSchema(connection);
 			loadedVersion = readVersion(connection);
 			lastSavedVersion = loadedVersion;
-			LoadReport problems = new LoadReport();
-			readRows(connection, listener, problems);
-			connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
-			problems.print("the table '" + table + "' of the database '" + getName() + "'", "these rows were skipped and left in the table");
+			if (loadsOnDemand()) {
+				readStoredNames(connection, listener, problems); // don't read values until they're asked for
+			} else {
+				readRows(connection, listener, problems);
+			}
+			return null;
+		});
+	}
+
+	@Override
+	protected final void load(LoadRequest request, LoadListener listener) throws IOException {
+		int timeout = loads.queryTimeoutSeconds;
+		readConnection(loads, (connection, problems) -> {
+			readPrefixes(connection, request.prefixes(), listener, problems, timeout);
+			readExactNames(connection, request.names(), listener, problems, timeout);
+			return null;
+		});
+	}
+
+	private <T> T readConnection(ConnectionSlot slot, ReadAction<T> action) throws IOException {
+		slot.lock.lock();
+		try {
+			Connection connection = slot.get();
+			try {
+				LoadProblems problems = new LoadProblems();
+				T result = action.read(connection, problems);
+				connection.commit(); // ends the read transaction, so SQLite's WAL can be checkpointed
+				problems.print("the table '" + table + "' of the database '" + getName() + "'",
+					"these rows were skipped and left in the table");
+				return result;
+			} catch (SQLException | IOException | RuntimeException e) {
+				rollbackQuietly(connection);
+				throw e;
+			}
 		} catch (SQLException e) {
-			dropConnection();
+			slot.drop();
 			throw new IOException("Couldn't read the variables from the table '" + table + "': " + e.getMessage(), e);
 		} finally {
-			connectionLock.unlock();
+			slot.lock.unlock();
+		}
+	}
+
+	/**
+	 * Passes each readable row to the listener, and counts the rest as problems.
+	 * The result must select name, type and value, in that order.
+	 */
+	private static void passRows(ResultSet rows, LoadListener listener, LoadProblems problems) throws SQLException {
+		while (rows.next()) {
+			String name = rows.getString(1);
+			String type = rows.getString(2);
+			byte[] data = rows.getBytes(3);
+			if (name == null || type == null || data == null) {
+				problems.add(LoadProblems.INVALID, name);
+			} else if (name.endsWith("::*")) {
+				problems.add(LoadProblems.LIST_VALUES, name);
+			} else {
+				listener.loaded(name, new SerializedVariable.Value(type, data));
+			}
 		}
 	}
 
 	/**
 	 * Reads every variable's row, and passes each readable one to the listener.
 	 */
-	private void readRows(Connection connection, LoadListener listener, LoadReport problems) throws SQLException {
+	private void readRows(Connection connection, LoadListener listener, LoadProblems problems) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement("SELECT name, type, value FROM " + table)) {
+			statement.setFetchSize(loadFetchSize());
+			try (ResultSet rows = statement.executeQuery()) {
+				passRows(rows, listener, problems);
+			}
+		}
+	}
+
+	/**
+	 * Reads every variable's name, without its value, for a storage that loads on demand.
+	 * Basically the same as {@link #readRows(Connection, LoadListener, LoadProblems)} but no values.
+	 */
+	private void readStoredNames(Connection connection, LoadListener listener, LoadProblems problems) throws SQLException {
+		// the schema makes every column NOT NULL, so only the name needs reading
+		try (PreparedStatement statement = connection.prepareStatement("SELECT name FROM " + table)) {
 			statement.setFetchSize(loadFetchSize());
 			try (ResultSet rows = statement.executeQuery()) {
 				while (rows.next()) {
 					String name = rows.getString(1);
-					String type = rows.getString(2);
-					byte[] data = rows.getBytes(3);
-					if (name == null || type == null || data == null) {
-						problems.add(LoadReport.INVALID, name);
+					if (name == null) {
+						problems.add(LoadProblems.INVALID, (String) null);
 					} else if (name.endsWith("::*")) {
-						problems.add(LoadReport.LIST_VALUES, name);
+						problems.add(LoadProblems.LIST_VALUES, name);
 					} else {
-						listener.loaded(name, new SerializedVariable.Value(type, data));
+						listener.stored(name);
 					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Reads every variable under each prefix.
+	 *
+	 * @param queryTimeoutSeconds how long each query may take, or 0 for no limit
+	 */
+	private void readPrefixes(Connection connection, List<String> prefixes, LoadListener listener, LoadProblems problems,
+							  int queryTimeoutSeconds) throws SQLException {
+		for (int start = 0; start < prefixes.size(); start += PREFIXES_PER_READ) {
+			List<String> chunk = prefixes.subList(start, Math.min(start + PREFIXES_PER_READ, prefixes.size()));
+			String sql = "SELECT name, type, value FROM " + table + " WHERE "
+				+ "(name >= ? AND name < ?) OR ".repeat(chunk.size() - 1) + "(name >= ? AND name < ?)";
+			try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				statement.setFetchSize(loadFetchSize()); // a list can be big, so MySQL must stream it
+				statement.setQueryTimeout(queryTimeoutSeconds);
+				for (int i = 0; i < chunk.size(); i++) {
+					String prefix = chunk.get(i);
+					statement.setString(2 * i + 1, prefix);
+					statement.setString(2 * i + 2, prefix.substring(0, prefix.length() - 1) + ';');
+				}
+				try (ResultSet rows = statement.executeQuery()) {
+					passRows(rows, listener, problems);
+				}
+			}
+		}
+	}
+
+	// how many prefixes one read asks for, two parameters each
+	private static final int PREFIXES_PER_READ = 64;
+
+	// how many names one read asks for. Old SQLite builds allow at most 999 parameters
+	private static final int NAMES_PER_READ = 500;
+
+	/**
+	 * Reads the variables with the given names. Names that aren't stored are just not returned.
+	 *
+	 * @param queryTimeoutSeconds how long each query may take, or 0 for no limit
+	 */
+	private void readExactNames(Connection connection, Set<String> names, LoadListener listener, LoadProblems problems,
+								int queryTimeoutSeconds) throws SQLException {
+		List<String> all = new ArrayList<>(names);
+		// for each chunk
+		for (int start = 0; start < all.size(); start += NAMES_PER_READ) {
+			// set up sql statement
+			List<String> chunk = all.subList(start, Math.min(start + NAMES_PER_READ, all.size()));
+			String sql = "SELECT name, type, value FROM " + table
+				+ " WHERE name IN (" + "?, ".repeat(chunk.size() - 1) + "?)";
+			try (PreparedStatement statement = connection.prepareStatement(sql)) {
+				// fill in statement arguments and execute
+				statement.setFetchSize(loadFetchSize());
+				statement.setQueryTimeout(queryTimeoutSeconds);
+				for (int i = 0; i < chunk.size(); i++)
+					statement.setString(i + 1, chunk.get(i));
+				try (ResultSet rows = statement.executeQuery()) {
+					passRows(rows, listener, problems);
 				}
 			}
 		}
@@ -287,9 +458,9 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	@Override
 	protected final void save(Batch batch) throws IOException {
-		connectionLock.lock();
+		main.lock.lock();
 		try {
-			Connection connection = connection();
+			Connection connection = main.get();
 			long version;
 			try {
 				// each save gets its own version, which also shows if another server saved in between
@@ -309,10 +480,10 @@ public abstract class JdbcStorage extends VariableStorage {
 				throw e;
 			}
 		} catch (SQLException e) {
-			dropConnection();
+			main.drop();
 			throw new IOException("Couldn't save to the table '" + table + "': " + e.getMessage(), e);
 		} finally {
-			connectionLock.unlock();
+			main.lock.unlock();
 		}
 	}
 
@@ -460,9 +631,9 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	@Override
 	protected final void writeBackup(OutputStream out) throws IOException {
-		connectionLock.lock();
+		main.lock.lock();
 		try {
-			Connection connection = connection();
+			Connection connection = main.get();
 			try {
 				CsvFormat.Writer writer = CsvFormat.Writer.backup(out);
 				// copy each row to the csv file
@@ -472,7 +643,7 @@ public abstract class JdbcStorage extends VariableStorage {
 					} catch (IOException e) {
 						throw new UncheckedIOException(e);
 					}
-				}, new LoadReport());
+				}, new LoadProblems());
 				writer.finish();
 				connection.commit();
 			} catch (SQLException | RuntimeException e) {
@@ -480,12 +651,12 @@ public abstract class JdbcStorage extends VariableStorage {
 				throw e;
 			}
 		} catch (SQLException e) {
-			dropConnection();
+			main.drop();
 			throw new IOException("Couldn't back up the table '" + table + "': " + e.getMessage(), e);
 		} catch (UncheckedIOException e) {
 			throw e.getCause();
 		} finally {
-			connectionLock.unlock();
+			main.lock.unlock();
 		}
 	}
 
@@ -498,29 +669,12 @@ public abstract class JdbcStorage extends VariableStorage {
 	 */
 	@Override
 	public final void close() {
-		connectionLock.lock();
-		try {
-			dropConnection();
-		} finally {
-			connectionLock.unlock();
-		}
+		main.close();
+		loads.close();
 		if (claimedTable != null) {
 			claimedTables.remove(claimedTable);
 			claimedTable = null;
 		}
-	}
-
-	/**
-	 * Close the connection quietly if it is open. Must be done under the connectionLock.
-	 * This should be called if a SQLException is ever encountered, so the next use gets a new
-	 * connection.
-	 */
-	private void dropConnection() {
-		assert connectionLock.isHeldByCurrentThread();
-		Connection connection = this.connection;
-		this.connection = null;
-		if (connection != null)
-			closeQuietly(connection);
 	}
 
 	/**

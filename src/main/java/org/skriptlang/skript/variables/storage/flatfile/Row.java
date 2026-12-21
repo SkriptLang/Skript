@@ -3,7 +3,7 @@ package org.skriptlang.skript.variables.storage.flatfile;
 import ch.njol.skript.variables.SerializedVariable.Value;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.variables.storage.CsvFormat;
-import org.skriptlang.skript.variables.storage.LoadReport;
+import org.skriptlang.skript.variables.storage.LoadProblems;
 
 import java.io.IOException;
 
@@ -67,16 +67,16 @@ record Row(String name, String type, String hex, String line) {
 	 * <p>
 	 * Problem? :troll_face:
 	 *
-	 * @return The kind of problem, as {@link LoadReport} names them, or null if the row is fine
+	 * @return The kind of problem, as {@link LoadProblems} names them, or null if the row is fine
 	 */
 	@Nullable String problem() {
 		if (deleted())
 			return null;
 		// bad row, lists can't store single values
 		if (list())
-			return LoadReport.LIST_VALUES;
+			return LoadProblems.LIST_VALUES;
 		if (!CsvFormat.isHex(hex))
-			return LoadReport.UNREADABLE;
+			return LoadProblems.UNREADABLE;
 		return null;
 	}
 

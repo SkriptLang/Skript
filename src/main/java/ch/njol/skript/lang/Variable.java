@@ -7,6 +7,7 @@ import ch.njol.skript.classes.Changer;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.Changer.ChangerUtils;
 import ch.njol.skript.classes.ClassInfo;
+import ch.njol.skript.config.Node;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.SimpleExpression;
@@ -14,14 +15,13 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.structures.StructVariables.DefaultVariables;
 import ch.njol.skript.util.StringMode;
 import ch.njol.skript.util.Utils;
-import com.google.common.base.Preconditions;
-import org.skriptlang.skript.variables.VariableList;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
 import ch.njol.util.Pair;
 import ch.njol.util.StringUtils;
 import ch.njol.util.coll.CollectionUtils;
 import ch.njol.util.coll.iterator.SingleItemIterator;
+import com.google.common.base.Preconditions;
 import com.google.common.collect.Iterators;
 import org.apache.commons.lang3.ArrayUtils;
 import org.bukkit.Bukkit;
@@ -37,6 +37,8 @@ import org.skriptlang.skript.lang.comparator.Relation;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.lang.script.ScriptWarning;
+import org.skriptlang.skript.log.runtime.SyntaxRuntimeErrorProducer;
+import org.skriptlang.skript.variables.VariableList;
 
 import java.lang.reflect.Array;
 import java.util.*;
@@ -44,7 +46,7 @@ import java.util.Map.Entry;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, KeyProviderExpression<T> {
+public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, KeyProviderExpression<T>, SyntaxRuntimeErrorProducer {
 
 	private final static String SINGLE_SEPARATOR_CHAR = ":";
 	public final static String SEPARATOR = SINGLE_SEPARATOR_CHAR + SINGLE_SEPARATOR_CHAR;
@@ -60,6 +62,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	 * Script this variable was created in.
 	 */
 	private final @Nullable Script script;
+	private final @Nullable Node node;
 
 	/**
 	 * The name of this variable, excluding the local variable token, but including the list variable token '::*'.
@@ -86,7 +89,13 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 
 		ParserInstance parser = getParser();
 
-		this.script = parser.isActive() ? parser.getCurrentScript() : null;
+		if (parser.isActive()) {
+			this.script = parser.getCurrentScript();
+			this.node = parser.getNode();
+		} else {
+			this.script = null;
+			this.node = null;
+		}
 
 		this.local = local;
 		this.ephemeral = ephemeral;
@@ -310,7 +319,8 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		if (debug) {
 			stringBuilder.append(" (");
 			if (event != null) {
-				stringBuilder.append(Classes.toString(get(event)))
+				// debug text mustn't raise the read error. that's for scripts reading the variable
+				stringBuilder.append(isAccessible(event) ? Classes.toString(get(event)) : "not loaded")
 					.append(", ");
 			}
 			stringBuilder.append("as ")
@@ -358,6 +368,12 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			if (name.endsWith(Variable.SEPARATOR + "*") != list)
 				return null;
 			Object value = !list ? convertIfOldPlayer(name, local, event, Variables.getVariable(name, event, local)) : Variables.getVariable(name, event, local);
+			if (value != null && !list)
+				return value;
+			if (!isAccessible(name)) {
+				notLoadedReadError();
+				return null;
+			}
 			if (value != null)
 				return value;
 
@@ -421,7 +437,12 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	public Iterator<Pair<String, Object>> variablesIterator(Event event) {
 		if (!list)
 			throw new SkriptAPIException("Looping a non-list variable");
-		return Variables.getVariableIterator(name.toString(event), local, event);
+		String name = this.name.toString(event);
+		if (!isAccessible(name)) {
+			notLoadedReadError();
+			return Collections.emptyIterator();
+		}
+		return Variables.getVariableIterator(name, local, event);
 	}
 
 	@Override
@@ -453,15 +474,32 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		return unzipped.values().toArray((T[]) Array.newInstance(superType, 0));
 	}
 
-	private void set(Event event, @Nullable Object value) {
-		Variables.setVariable(name.toString(event), value, event, local);
+	private boolean set(Event event, @Nullable Object value) {
+		return Variables.trySetVariable(name.toString(event), value, event, local);
 	}
 
-	private void setIndex(Event event, String index, @Nullable Object value) {
+	private boolean setIndex(Event event, String index, @Nullable Object value) {
 		assert list;
 		String name = this.name.toString(event);
 		assert name.endsWith(SEPARATOR + "*") : name + "; " + this.name;
-		Variables.setVariable(name.substring(0, name.length() - 1) + index, value, event, local);
+		return Variables.trySetVariable(name.substring(0, name.length() - 1) + index, value, event, local);
+	}
+
+	/**
+	 * Whether this variable can be read and changed: false if it's global, goes to a database that loads on demand,
+	 * and isn't loaded. A list needs the whole list loaded.
+	 *
+	 * @param name this variable's name, as evaluated
+	 */
+	private boolean isAccessible(String name) {
+		if (local)
+			return true;
+		// a::* -> a::
+		return Variables.isAccessible(list && name.endsWith(LIST_SUFFIX) ? name.substring(0, name.length() - 1) : name, false);
+	}
+
+	private boolean isAccessible(Event event) {
+		return isAccessible(this.name.toString(event));
 	}
 
 	/**
@@ -487,8 +525,7 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		String name = this.name.toString(event);
 		assert name.endsWith(LIST_SUFFIX) : name + "; " + this.name;
 		String listName = name.substring(0, name.length() - LIST_SUFFIX.length());
-		Variables.setList(listName, bulkKeys, bulkValues, event, local); // skips the nulls
-		return true;
+		return Variables.trySetList(listName, bulkKeys, bulkValues, event, local); // skips the nulls
 	}
 
 	public int size(Event event) {
@@ -511,6 +548,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 		}
 		if (mode == ChangeMode.SET) {
 			assert delta.length == keys.length;
+			if (!isAccessible(event)) {
+				notLoadedError();
+				return;
+			}
 			if (setListInBulk(event, delta, keys))
 				return;
 			this.set(event, null);
@@ -519,10 +560,17 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 				Object value = delta[index];
 				String key = keys[index];
 				if (value instanceof Object[] array) {
-					for (int j = 0; j < array.length; j++)
-						this.setIndex(event, key + SEPARATOR + (j + 1), array[j]);
+					for (int j = 0; j < array.length; j++) {
+						if (!this.setIndex(event, key + SEPARATOR + (j + 1), array[j])) {
+							notLoadedError();
+							return;
+						}
+					}
 				} else {
-					this.setIndex(event, key, value);
+					if (!this.setIndex(event, key, value)) {
+						notLoadedError();
+						return;
+					}
 				}
 			}
 			return;
@@ -536,11 +584,16 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	public void change(Event event, Object @Nullable [] delta, ChangeMode mode) throws UnsupportedOperationException {
 		switch (mode) {
 			case DELETE:
-				set(event, null);
+				if (!set(event, null))
+					notLoadedError();
 				break;
 			case SET:
 				assert delta != null;
 				if (list) {
+					if (!isAccessible(event)) {
+						notLoadedError();
+						break;
+					}
 					if (setListInBulk(event, delta, null))
 						break;
 					set(event, null);
@@ -548,10 +601,14 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 					for (Object value : delta) {
 						if (value instanceof Object[]) {
 							for (int j = 0; j < ((Object[]) value).length; j++) {
-								setIndex(event, "" + i + SEPARATOR + (j + 1), ((Object[]) value)[j]);
+								if (!setIndex(event, "" + i + SEPARATOR + (j + 1), ((Object[]) value)[j])) {
+									notLoadedError();
+									return;
+								}
 							}
-						} else {
-							setIndex(event, "" + i, value);
+						} else if (!setIndex(event, "" + i, value)) {
+							notLoadedError();
+							return;
 						}
 						i++;
 					}
@@ -559,10 +616,15 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 					// if length = 0, likely a failure in casting
 					// (eg, set vector length of {_notvector} to 1, which casts delta to Vector[], resulting in an empty Vector array)
 					// so just do nothing.
-					set(event, delta[0]);
+					if (!set(event, delta[0]))
+						notLoadedError();
 				}
 				break;
 			case RESET:
+				if (!isAccessible(event)) {
+					notLoadedError();
+					return;
+				}
 				Object rawValue = getRaw(event);
 				if (rawValue == null)
 					return;
@@ -582,6 +644,10 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 			case REMOVE:
 			case REMOVE_ALL:
 				assert delta != null;
+				if (!isAccessible(event)) {
+					notLoadedError();
+					return;
+				}
 				if (list) {
 					Map<String, Object> map = (Map<String, Object>) getRaw(event);
 					if (mode == ChangeMode.REMOVE) {
@@ -623,14 +689,21 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 					} else {
 						assert mode == ChangeMode.ADD;
 						if (map instanceof VariableList variableList) {
-							for (Object value : delta)
-								setIndex(event, String.valueOf(variableList.nextOpenIndex()), value);
+							for (Object value : delta) {
+								if (!setIndex(event, String.valueOf(variableList.nextOpenIndex()), value)) {
+									notLoadedError();
+									return;
+								}
+							}
 							return;
 						}
 						// the list doesn't exist yet, so these can just be numbered from 1
 						int i = 1;
 						for (Object value : delta) {
-							setIndex(event, "" + i, value);
+							if (!setIndex(event, "" + i, value)) {
+								notLoadedError();
+								return;
+							}
 							i++;
 						}
 					}
@@ -654,8 +727,8 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 							originalValue = info.operation().calculate(value, newValue);
 							changed = true;
 						}
-						if (changed)
-							set(event, originalValue);
+						if (changed && !set(event, originalValue))
+							notLoadedError();
 					} else if ((changer = Classes.getSuperClassInfo(clazz).getChanger()) != null && (classes = changer.acceptChange(mode)) != null) {
 						Object[] originalValueArray = (Object[]) Array.newInstance(originalValue.getClass(), 1);
 						originalValueArray[0] = originalValue;
@@ -673,7 +746,8 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 
 						ChangerUtils.change(changer, originalValueArray, convertedDelta.toArray(), mode);
 						// the changer changed the value itself, so set it again for the change to be saved.
-						set(event, originalValue);
+						if (!set(event, originalValue))
+							notLoadedError();
 					}
 				}
 				break;
@@ -691,18 +765,27 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 
 	@Override
 	public <R> void changeInPlace(Event event, Function<T, R> changeFunction) {
+		if (!isAccessible(event)) {
+			notLoadedError();
+			return;
+		}
 		if (!list) {
 			T value = getSingle(event);
 			if (value == null)
 				return;
-			set(event, changeFunction.apply(value));
+			if (!set(event, changeFunction.apply(value)))
+				notLoadedError();
 			return;
 		}
-		keyedIterator(event).forEachRemaining(keyedValue -> {
-			String index = keyedValue.key();
+		Iterator<KeyedValue<T>> iterator = keyedIterator(event);
+		while (iterator.hasNext()) {
+			KeyedValue<T> keyedValue = iterator.next();
 			Object newValue = changeFunction.apply(keyedValue.value());
-			setIndex(event, index, newValue);
-		});
+			if (!setIndex(event, keyedValue.key(), newValue)) {
+				notLoadedError();
+				return;
+			}
+		}
 	}
 
 	@Override
@@ -824,6 +907,31 @@ public class Variable<T> implements Expression<T>, KeyReceiverExpression<T>, Key
 	@Override
 	public boolean supportsLoopPeeking() {
 		return true;
+	}
+
+	@Override
+	public @Nullable Node getNode() {
+		return node;
+	}
+
+	/**
+	 * Reports that a change was rejected because this variable goes to a database that loads on demand,
+	 * and it isn't loaded.
+	 */
+	private void notLoadedError() {
+		String variable = toString(null, false); // as written in the script, such as {coins::%uuid%}
+		error("The variable " + variable + " can't be changed, since it isn't loaded."
+			+ " Load it first with 'load variable " + variable + "'");
+	}
+
+	/**
+	 * Reports that a read found nothing because this variable goes to a database that loads on demand,
+	 * and it isn't loaded.
+	 */
+	private void notLoadedReadError() {
+		String variable = toString(null, false);
+		error("The variable " + variable + " can't be read, since it isn't loaded."
+			+ " Load it first with 'load variable " + variable + "'");
 	}
 
 	private interface ListProvider {
