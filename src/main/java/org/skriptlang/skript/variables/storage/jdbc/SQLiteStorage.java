@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
 
 /**
  * Saves variables to an SQLite database: a single file on this server, plus the {@code -wal} and {@code -shm} files
@@ -56,19 +57,21 @@ public class SQLiteStorage extends JdbcStorage {
 	@Override
 	protected List<String> schemaSql(String table, String metaTable) {
 		return List.of(
-			// make the main table (name, type, value, version)
-			"CREATE TABLE IF NOT EXISTS " + table + " (name TEXT NOT NULL PRIMARY KEY, type TEXT, value BLOB, "
-				+ "version INTEGER NOT NULL) WITHOUT ROWID",
-			// make the meta table (overall version tracker, basically), with initial values 0,0
+			// make the main table (name, type, value)
+			"CREATE TABLE IF NOT EXISTS " + table + " (name TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL, "
+				+ "value BLOB NOT NULL) WITHOUT ROWID",
+			// the meta table holds the version counter with id 0
 			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)",
 			"INSERT OR IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
 	}
 
 	@Override
-	protected String upsertSql(String table) {
-		return "INSERT INTO " + table + " (name, type, value, version) VALUES (?, ?, ?, ?) "
-			+ "ON CONFLICT(name) DO UPDATE SET "
-			+ "type = excluded.type, value = excluded.value, version = excluded.version";
+	protected String upsertSql(String table, List<String> columns, int rows) {
+		StringJoiner updates = new StringJoiner(", ");
+		for (String column : columns.subList(1, columns.size()))
+			updates.add(column + " = excluded." + column);
+		return "INSERT INTO " + table + " (" + String.join(", ", columns) + ") VALUES " + upsertValues(columns.size(), rows)
+			+ " ON CONFLICT(" + columns.get(0) + ") DO UPDATE SET " + updates;
 	}
 
 	@Override
@@ -82,4 +85,5 @@ public class SQLiteStorage extends JdbcStorage {
 	protected boolean requiresFile() {
 		return true;
 	}
+
 }
