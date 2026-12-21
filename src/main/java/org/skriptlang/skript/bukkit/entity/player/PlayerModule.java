@@ -27,7 +27,7 @@ public class PlayerModule extends HierarchicalAddonModule {
 		EventValueRegistry eventValueRegistry = addon.registry(EventValueRegistry.class);
 
 		register(addon,
-      CondRespawnLocation::register,
+			CondRespawnLocation::register,
 			EffBan::register,
 			EffKick::register,
 			syntaxRegistry -> EvtPlayerGameModeChange.register(syntaxRegistry, eventValueRegistry),
