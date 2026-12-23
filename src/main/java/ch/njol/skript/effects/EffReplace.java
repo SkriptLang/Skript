@@ -64,6 +64,8 @@ public class EffReplace extends Effect {
 	private boolean replaceFirst;
 	private boolean caseSensitive = false;
 
+	private boolean acceptsString, acceptsComponent;
+
 	@Override
 	public boolean init(Expression<?>[] expressions, int matchedPattern,
 						Kleenean isDelayed, ParseResult parseResult) {
@@ -72,9 +74,13 @@ public class EffReplace extends Effect {
 		replaceFirst = parseResult.hasTag("first");
 		replaceRegex = matchedPattern == 2 || matchedPattern == 3;
 
-		if (replaceString && !ChangerUtils.acceptsChange(haystack, ChangeMode.SET, String.class, Component.class)) {
-			Skript.error(haystack.toString(null, Skript.debug()) + " cannot be changed to a text and can thus not have parts replaced");
-			return false;
+		if (replaceString) {
+			acceptsString = ChangerUtils.acceptsChange(haystack, ChangeMode.SET, String.class);
+			acceptsComponent = ChangerUtils.acceptsChange(haystack, ChangeMode.SET, Component.class);
+			if (!acceptsString && !acceptsComponent) {
+				Skript.error(haystack.toString(null, Skript.debug()) + " cannot be changed to a text and can thus not have parts replaced");
+				return false;
+			}
 		}
 
 		if (SkriptConfig.caseSensitive.value() || parseResult.hasTag("case")) {
@@ -97,10 +103,17 @@ public class EffReplace extends Effect {
 			if (replacement instanceof Component component) {
 				replacement = TextComponentParser.instance().toString(component);
 			}
+			String[] newNeedles = null;
 			for (int i = 0; i < needles.length; i++) {
 				if (needles[i] instanceof Component component) {
-					needles[i] = TextComponentParser.instance().toString(component);
+					if (newNeedles == null) {
+						newNeedles = new String[needles.length];
+					}
+					newNeedles[i] = TextComponentParser.instance().toString(component);
 				}
+			}
+			if (newNeedles != null) {
+				needles = newNeedles;
 			}
 		}
 		if (haystack instanceof ExpressionList<?> list) {
@@ -116,13 +129,12 @@ public class EffReplace extends Effect {
 		if (replaceString) {
 			Function<String, String> replaceFunction = getReplaceFunction(needles, (String) replacement);
 			Function<?, ?> wrappedReplaceFunction = object -> {
-				// TODO this assumption is not necessarily correct but property syntax can replace all of this
 				boolean isComponent = object instanceof Component;
 				if (isComponent) {
 					object = TextComponentParser.instance().toString((Component) object);
 				}
 				object = replaceFunction.apply((String) object);
-				if (isComponent) {
+				if (isComponent ? acceptsComponent : !acceptsString) {
 					object = TextComponentParser.instance().parse(object);
 				}
 				return object;
