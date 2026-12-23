@@ -71,3 +71,18 @@ test "replace strings":
 	assert {_y} is "a" with "regex replace with invalid pattern and replacement succeeded"
 	regex replace "a" in {_y} with {_x}
 	assert {_y} is "a" with "regex replace with invalid pattern succeeded"
+
+test "component replace":
+	# test formatted
+	set {_component} to formatted "<rainbow>Hello World! <reset>Pickle <br> <head:Notch>"
+	set {_expected} to formatted "<rainbow>Hello World! <reset>le pickle <br> <head:Notch>"
+	replace "Pickle" with "le pickle" in {_component}
+	assert {_component} is {_expected} with "replacement did not work for formatted component"
+	assert raw "%{_component}%" is raw "%{_expected}%" with "raw formatted component does not match expected"
+
+	# test colored (head should not parse)
+	set {_component} to colored "<rainbow>Hello World! <reset>Pickle <br> <head:Notch>"
+	set {_expected} to colored "<rainbow>Hello World! <reset>le pickle <br> <head:Notch>"
+	replace "Pickle" with "le pickle" in {_component}
+	assert {_expected} is {_component} with "replacement did not work for colored component"
+	assert raw "%{_component}%" is raw "%{_expected}%" with "raw colored component does not match expected"

@@ -16,11 +16,13 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxStringBuilder;
 import ch.njol.util.Kleenean;
 import ch.njol.util.StringUtils;
+import net.kyori.adventure.text.Component;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.text.TextComponentParser;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,10 +50,10 @@ public class EffReplace extends Effect {
 
 	static {
 		Skript.registerEffect(EffReplace.class,
-			"replace [(all|every)|first:[the] first] %strings% in %strings% with %string% [case:with case sensitivity]",
-			"replace [(all|every)|first:[the] first] %strings% with %string% in %strings% [case:with case sensitivity]",
-			"(replace [with|using] regex|regex replace) %strings% in %strings% with %string%",
-			"(replace [with|using] regex|regex replace) %strings% with %string% in %strings%",
+			"replace [(all|every)|first:[the] first] %strings/textcomponents% in %strings/textcomponents% with %string/textcomponent% [case:with case sensitivity]",
+			"replace [(all|every)|first:[the] first] %strings/textcomponents% with %string/textcomponent% in %strings/textcomponents% [case:with case sensitivity]",
+			"(replace [with|using] regex|regex replace) %strings% in %strings/textcomponents% with %string/textcomponent%",
+			"(replace [with|using] regex|regex replace) %strings% with %string/textcomponent% in %strings/textcomponents%",
 			"replace [all|every] %itemtypes% in %inventories% with %itemtype%",
 			"replace [all|every] %itemtypes% with %itemtype% in %inventories%");
 	}
@@ -62,6 +64,8 @@ public class EffReplace extends Effect {
 	private boolean replaceFirst;
 	private boolean caseSensitive = false;
 
+	private boolean acceptsString, acceptsComponent;
+
 	@Override
 	public boolean init(Expression<?>[] expressions, int matchedPattern,
 						Kleenean isDelayed, ParseResult parseResult) {
@@ -71,12 +75,12 @@ public class EffReplace extends Effect {
 		replaceRegex = matchedPattern == 2 || matchedPattern == 3;
 
 		if (replaceString) {
-			Expression<?> newHaystack = ChangerUtils.acceptsChangeWithConverters(haystack, ChangeMode.SET, String.class);
-			if (newHaystack == null) {
+			acceptsString = ChangerUtils.acceptsChange(haystack, ChangeMode.SET, String.class);
+			acceptsComponent = ChangerUtils.acceptsChange(haystack, ChangeMode.SET, Component.class);
+			if (!acceptsString && !acceptsComponent) {
 				Skript.error(haystack.toString(null, Skript.debug()) + " cannot be changed to a text and can thus not have parts replaced");
 				return false;
 			}
-			haystack = newHaystack;
 		}
 
 		if (SkriptConfig.caseSensitive.value() || parseResult.hasTag("case")) {
@@ -91,39 +95,70 @@ public class EffReplace extends Effect {
 	@Override
 	protected void execute(Event event) {
 		Object[] needles = this.needles.getAll(event);
+		Object replacement = this.replacement.getSingle(event);
+		if (needles.length == 0 || replacement == null) {
+			return;
+		}
+		if (replaceString) {
+			if (replacement instanceof Component component) {
+				replacement = TextComponentParser.instance().toString(component);
+			}
+			String[] newNeedles = null;
+			for (int i = 0; i < needles.length; i++) {
+				if (needles[i] instanceof Component component) {
+					if (newNeedles == null) {
+						newNeedles = new String[needles.length];
+					}
+					newNeedles[i] = TextComponentParser.instance().toString(component);
+				}
+			}
+			if (newNeedles != null) {
+				needles = newNeedles;
+			}
+		}
 		if (haystack instanceof ExpressionList<?> list) {
 			for (Expression<?> haystackExpr : list.getExpressions()) {
-				replace(event, needles, haystackExpr);
+				replace(event, needles, replacement, haystackExpr);
 			}
 		} else {
-			replace(event, needles, haystack);
+			replace(event, needles, replacement, haystack);
 		}
 	}
 
-	private void replace(Event event, Object[] needles, Expression<?> haystackExpr) {
-		Object[] haystack = haystackExpr.getAll(event);
-		Object replacement = this.replacement.getSingle(event);
-
-		if (replacement == null || haystack == null || haystack.length == 0 || needles == null || needles.length == 0)
-			return;
-
+	private void replace(Event event, Object[] needles, Object replacement, Expression<?> haystackExpr) {
 		if (replaceString) {
 			Function<String, String> replaceFunction = getReplaceFunction(needles, (String) replacement);
-			//noinspection unchecked
-			((Expression<String>) haystackExpr).changeInPlace(event, replaceFunction);
-		} else {
-			for (Inventory inventory : (Inventory[]) haystack) {
-				for (ItemType needle : (ItemType[]) needles) {
-					for (Map.Entry<Integer, ? extends ItemStack> entry : inventory.all(needle.getMaterial()).entrySet()) {
-						int slot = entry.getKey();
-						ItemStack itemStack = entry.getValue();
+			Function<?, ?> wrappedReplaceFunction = object -> {
+				boolean isComponent = object instanceof Component;
+				if (isComponent) {
+					object = TextComponentParser.instance().toString((Component) object);
+				}
+				object = replaceFunction.apply((String) object);
+				if (isComponent ? acceptsComponent : !acceptsString) {
+					object = TextComponentParser.instance().parse(object);
+				}
+				return object;
+			};
+			//noinspection rawtypes, unchecked
+			haystackExpr.changeInPlace(event, (Function) wrappedReplaceFunction);
+			return;
+		}
 
-						if (new ItemType(itemStack).isSimilar(needle)) {
-							ItemStack newItemStack = ((ItemType) replacement).getRandom();
-							if (newItemStack != null) {
-								newItemStack.setAmount(itemStack.getAmount());
-								inventory.setItem(slot, newItemStack);
-							}
+		Object[] haystack = haystackExpr.getAll(event);
+		if (haystack.length == 0) {
+			return;
+		}
+		for (Inventory inventory : (Inventory[]) haystack) {
+			for (ItemType needle : (ItemType[]) needles) {
+				for (Map.Entry<Integer, ? extends ItemStack> entry : inventory.all(needle.getMaterial()).entrySet()) {
+					int slot = entry.getKey();
+					ItemStack itemStack = entry.getValue();
+
+					if (new ItemType(itemStack).isSimilar(needle)) {
+						ItemStack newItemStack = ((ItemType) replacement).getRandom();
+						if (newItemStack != null) {
+							newItemStack.setAmount(itemStack.getAmount());
+							inventory.setItem(slot, newItemStack);
 						}
 					}
 				}
