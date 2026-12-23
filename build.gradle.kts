@@ -21,12 +21,15 @@ configurations.testCompileOnly {
 	extendsFrom(configurations.compileOnly.get())
 }
 
+val paperVersion = "26.3"
+val adventureVersion = "5.2.0"
+
 dependencies {
 	// TODO migrate to lang3
 	compileOnly("commons-lang:commons-lang:2.6")
 
 	// Bukkit dependencies
-	compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+	compileOnly("io.papermc.paper:paper-api:${paperVersion}.build.+")
 	implementation("org.bstats:bstats-bukkit:3.2.1")
 	// bundled with Minecraft 1.19.4+ for display entity transforms
 	compileOnly("org.joml:joml:1.10.9")
@@ -79,7 +82,7 @@ tasks.shadowJar {
 	enabled = false
 }
 
-tasks.register<ShadowJar>("testJar") {
+val testJar = tasks.register<ShadowJar>("testJar") {
 	description = "Creates a JAR with test dependencies included."
 	archiveFileName = "Skript-JUnit.jar"
 	from(sourceSets.main.get().output, sourceSets.test.get().output)
@@ -127,18 +130,26 @@ tasks.withType<JavaCompile>().configureEach {
 group = "org.skriptlang"
 version = project.property("version") as String
 
-tasks.register<Jar>("sourcesJar") {
+val sourcesJar = tasks.register<Jar>("sourcesJar") {
 	description = "Creates a JAR with all sources."
 	from(sourceSets.main.get().allJava)
 	archiveClassifier = "sources"
+}
+
+val javadocJar = tasks.register<Jar>("javadocJar") {
+	description = "Creates a JAR with generated Javadoc."
+	from(tasks.javadoc)
+	archiveClassifier = "javadoc"
+
 }
 
 publishing {
 	publications {
 		create<MavenPublication>("maven") {
 			artifactId = "skript"
-			artifact(tasks.named("sourcesJar"))
-			artifact(tasks.named("jar"))
+			artifact(sourcesJar)
+			artifact(javadocJar)
+			artifact(tasks.jar)
 		}
 	}
 	repositories {
@@ -158,23 +169,24 @@ tasks.javadoc {
 	title = "Skript ${project.property("version")}"
 	source = sourceSets.main.get().allJava
 
-	exclude(
-		"ch/njol/skript/conditions/**",
-		"ch/njol/skript/expressions/**",
-		"ch/njol/skript/effects/**",
-		"ch/njol/skript/events/**",
-		"ch/njol/skript/sections/**",
-		"ch/njol/skript/structures/**",
-		"ch/njol/skript/lang/function/EffFunctionCall.java",
-		"ch/njol/skript/lang/function/ExprFunctionCall.java",
-		"ch/njol/skript/hooks/**",
-		"ch/njol/skript/test/**",
-	)
+	val syntaxClassPattern = Regex("""^(Struct|Sec|EffSec|ExprSec|Eff|Cond|PropCond|Expr|Lit|PropExpr|Evt)[A-Z].*\.java$""")
+	exclude {
+		element -> syntaxClassPattern.matches(element.name)
+	}
 
 	classpath = configurations.compileClasspath.get() + sourceSets.main.get().output
+
+	val options = (options as StandardJavadocDocletOptions)
 	options.encoding = "UTF-8"
 	// currently our javadoc has a lot of errors, so we need to suppress the linter
-	(options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
+	options.addStringOption("Xdoclint:none", "-quiet")
+	options.links(
+		"https://jd.papermc.io/paper/${paperVersion}/",
+		"https://jd.papermc.io/adventure/${adventureVersion}/",
+		"https://guava.dev/releases/33.6.0-jre/api/docs/",
+		"https://www.javadocs.dev/com.google.code.gson/gson/2.14.0",
+		"https://www.javadocs.dev/org.jetbrains/annotations/26.0.2/"
+	)
 }
 
 /*
@@ -212,7 +224,7 @@ tasks.processResources {
 	)
 }
 
-tasks.register<ShadowJar>("nightlyRelease") {
+val nightlyRelease = tasks.register<ShadowJar>("nightlyRelease") {
 	description = "JAR task for nightly releases."
 
 	from(
@@ -239,7 +251,7 @@ tasks.register<ShadowJar>("nightlyRelease") {
 	archiveFileName = "Skript-nightly.jar"
 }
 
-tasks.register<ShadowJar>("githubRelease") {
+val githubRelease = tasks.register<ShadowJar>("githubRelease") {
 	description = "JAR task for GitHub releases."
 
 	from(sourceSets.main.get().output.classesDirs) // use classesDirs to exclude resources, processed below instead
@@ -300,9 +312,9 @@ fun registerSkriptTestTask(
 	group = "execution"
 
 	val jar = when (run) {
-		TestingRun.TESTS, TestingRun.NIGHTLY_DOCS -> tasks.named<ShadowJar>("nightlyRelease")
-		TestingRun.JUNIT -> tasks.named<ShadowJar>("testJar")
-		TestingRun.RELEASE_DOCS -> tasks.named<ShadowJar>("githubRelease")
+		TestingRun.TESTS, TestingRun.NIGHTLY_DOCS -> nightlyRelease
+		TestingRun.JUNIT -> testJar
+		TestingRun.RELEASE_DOCS -> githubRelease
 	}
 
 	javaLauncher = javaToolchains.launcherFor {
