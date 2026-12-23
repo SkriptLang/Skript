@@ -31,12 +31,9 @@ public class SkriptCommand implements TabExecutor {
 			new ListCommand(),
 			new InfoCommand(),
 			new UpdateCommand(),
-			new RestoreCommand()
+			new RestoreCommand(),
+			new GenDocsCommand()
 		));
-
-		if (TestMode.GEN_DOCS) {
-			SUB_COMMANDS.add(new GenDocsCommand());
-		}
 
 		if (TestMode.DEV_MODE) {
 			SUB_COMMANDS.add(new TestCommand());
