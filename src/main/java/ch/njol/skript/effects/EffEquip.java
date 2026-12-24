@@ -14,7 +14,6 @@ import ch.njol.util.Kleenean;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Equippable;
 import io.papermc.paper.registry.RegistryKey;
-import io.papermc.paper.registry.TypedKey;
 import io.papermc.paper.registry.set.RegistryKeySet;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -97,21 +96,27 @@ public class EffEquip extends Effect {
 
 		for (ItemType type : this.itemTypes.getArray(event)) {
 			for (ItemStack item : type.getAll()) {
+				RegistryKeySet<EntityType> allowedEntities = null;
+				EquipmentSlot defaultWearableSlot = null;
+				if (item.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableData &&
+					!equippableData.slot().isHand()
+				) {
+					allowedEntities = equippableData.allowedEntities();
+					defaultWearableSlot = equippableData.slot();
+				}
 
-				EquipmentSlot slot;
 				for (LivingEntity entity : entities) {
+					EquipmentSlot slot;
 					if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 						continue;
 
 					if (isEquip) {
-						Equippable equippableData = item.getData(DataComponentTypes.EQUIPPABLE);
-						if (equippableData != null && !equippableData.slot().isHand()) {
-							TypedKey<EntityType> entityTypeKey = RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key());
-							RegistryKeySet<EntityType> allowedEntities = equippableData.allowedEntities();
-							slot = (allowedEntities == null || allowedEntities.contains(entityTypeKey)) ? equippableData.slot() : EquipmentSlot.HEAD;
+						if (allowedEntities == null ||
+							allowedEntities.contains(RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key()))
+						) {
+							slot = defaultWearableSlot;
 						} else {
 							slot = EquipmentSlot.HEAD;
-
 						}
 
 						equipment.setItem(slot, item);
