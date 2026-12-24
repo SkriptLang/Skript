@@ -96,30 +96,30 @@ public class EffEquip extends Effect {
 
 		for (ItemType type : this.itemTypes.getArray(event)) {
 			for (ItemStack item : type.getAll()) {
-				RegistryKeySet<EntityType> allowedEntities = null;
+				RegistryKeySet<EntityType> dressableEntities = null;
 				EquipmentSlot defaultWearableSlot = null;
 				if (item.getData(DataComponentTypes.EQUIPPABLE) instanceof Equippable equippableData &&
 					!equippableData.slot().isHand()
 				) {
-					allowedEntities = equippableData.allowedEntities();
+					dressableEntities = equippableData.allowedEntities();
 					defaultWearableSlot = equippableData.slot();
 				}
 
 				for (LivingEntity entity : entities) {
-					EquipmentSlot slot;
+					EquipmentSlot equipSlot;
 					if (!(entity.getEquipment() instanceof EntityEquipment equipment))
 						continue;
 
 					if (isEquip) {
-						if (allowedEntities == null ||
-							allowedEntities.contains(RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key()))
+						if (dressableEntities == null ||
+							dressableEntities.contains(RegistryKey.ENTITY_TYPE.typedKey(entity.getType().key()))
 						) {
-							slot = defaultWearableSlot;
+							equipSlot = defaultWearableSlot;
 						} else {
-							slot = EquipmentSlot.HEAD;
+							equipSlot = EquipmentSlot.HEAD;
 						}
 
-						equipment.setItem(slot, item);
+						equipment.setItem(equipSlot, item);
 
 					} else {
 						for (EquipmentSlot wearableSlot : WEARABLE_EQUIPMENT_SLOTS) { // Redundancy for detecting & unequipping all instances of the item
