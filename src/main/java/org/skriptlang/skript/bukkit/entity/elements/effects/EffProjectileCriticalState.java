@@ -4,7 +4,6 @@ import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
-import ch.njol.skript.entity.EntityData;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -14,6 +13,7 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
@@ -59,7 +59,7 @@ public class EffProjectileCriticalState extends Effect {
 			if (projectile instanceof AbstractArrow abstractArrow) {
 				abstractArrow.setCritical(!negated);
 			} else {
-				warning("This projectile (" + EntityData.toString(projectile) + ") is not supported. This only applies to arrows and tridents.");
+				warning("This projectile (" + EntityData.toString(projectile) + ") is not supported. Critical projectile state only applies to arrows and tridents.");
 			}
 		}
 	}

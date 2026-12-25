@@ -20,7 +20,7 @@ test "Projectile Critical State Effect":
 	shoot snowball from test-location:
 		catch runtime errors:
 			make event-projectile crit
-		set {_error} to "This projectile (snowball) is not supported. This only applies to arrows and tridents."
+		set {_error} to "This projectile (snowball) is not supported. Critical projectile state only applies to arrows and tridents."
 		assert last caught runtime errors contains {_error} with "Making a snowball crit did not trigger the runtime error"
 
 test "Projectile Critical State Effect with multiple projectiles":
