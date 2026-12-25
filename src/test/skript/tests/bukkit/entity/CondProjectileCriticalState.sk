@@ -1,0 +1,62 @@
+using error catching
+
+test "Projectile Critical State Condition":
+	shoot arrow from test-location:
+		assert event-projectile won't crit with "A normally shot arrow shouldn't crit"
+		set whether event-projectile will crit to true
+		assert event-projectile will crit with "Failed to set critical state of arrow to true"
+		set whether event-projectile will crit to false
+		assert event-projectile will not crit with "Failed to set critical state of arrow to false"
+		set whether event-projectile won't crit to false
+		assert event-projectile will crit with "(negated) Failed to set critical state of arrow to true"
+		set whether event-projectile will not crit to true
+		assert event-projectile won't crit with "(negated) Failed to set critical state of arrow to false"
+		delete event-projectile
+
+	shoot trident from test-location:
+		assert event-projectile won't crit with "A normally shot trident shouldn't crit"
+		set whether event-projectile will crit to true
+		assert event-projectile will crit with "Failed to set critical state of trident to true"
+		set whether event-projectile will crit to false
+		assert event-projectile will not crit with "Failed to set critical state of trident to false"
+		set whether event-projectile won't crit to false
+		assert event-projectile will crit with "(negated) Failed to set critical state of trident to true"
+		set whether event-projectile will not crit to true
+		assert event-projectile won't crit with "(negated) Failed to set critical state of trident to false"
+		delete event-projectile
+
+	shoot snowball from test-location:
+		catch runtime errors:
+			set whether event-projectile will crit to true
+		set {_error} to "This projectile (snowball) is not supported. Critical projectile state only applies to arrows and tridents."
+		assert last caught runtime errors contains {_error} with "Setting a snowball's critical state did not trigger the runtime error"
+		delete event-projectile
+
+test "Projectile Critical State Condition with multiple projectiles":
+	shoot arrow and arrow from test-location:
+		add event-projectile to {_arrows::*}
+
+	assert {_arrows::*} won't crit with "Normally shot arrows shouldn't crit"
+	set whether {_arrows::*} will crit to true
+	assert {_arrows::*} will crit with "Failed to set critical state of the 2 arrows to true"
+	set whether {_arrows::*} will crit to false
+	assert {_arrows::*} will not crit with "Failed to set critical state of the 2 arrows to false"
+	set whether {_arrows::*} won't crit to false
+	assert {_arrows::*} will crit with "(negated) Failed to set critical state of the 2 arrows to true"
+	set whether {_arrows::*} will not crit to true
+	assert {_arrows::*} won't crit with "(negated) Failed to set critical state of the 2 arrows to false"
+	delete {_arrows::*}
+
+	shoot trident and trident from test-location:
+		add event-projectile to {_tridents::*}
+
+	assert {_tridents::*} won't crit with "Normally shot tridents shouldn't crit"
+	set whether {_tridents::*} will crit to true
+	assert {_tridents::*} will crit with "Failed to set critical state of the 2 tridents to true"
+	set whether {_tridents::*} will crit to false
+	assert {_tridents::*} will not crit with "Failed to set critical state of the 2 tridents to false"
+	set whether {_tridents::*} won't crit to false
+	assert {_tridents::*} will crit with "(negated) Failed to set critical state of the 2 tridents to true"
+	set whether {_tridents::*} will not crit to true
+	assert {_tridents::*} won't crit with "(negated) Failed to set critical state of the 2 tridents to false"
+	delete {_tridents::*}

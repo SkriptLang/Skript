@@ -1,0 +1,27 @@
+test "Entity Gravity Condition":
+	spawn pig at test-location:
+		assert entity experiences gravity with "Spawned pig didn't have gravity"
+		set whether entity experiences gravity to false
+		assert entity doesn't experience gravity with "Failed to set gravity of pig to false"
+		set whether entity is affected by gravity to true
+		assert entity is affected by gravity with "Failed to set gravity of pig to true"
+		set whether entity doesn't experience gravity to true
+		assert entity is not affected by gravity with "(negated) Failed to set gravity of pig to false"
+		set whether entity isn't affected by gravity to false
+		assert entity experiences gravity with "(negated) Failed to set gravity of pig to true"
+		delete entity
+
+test "Entity Gravity Condition with multiple entities":
+	spawn 2 pigs at test-location:
+		add entity to {_pigs::*}
+
+	assert {_pigs::*} experience gravity with "Spawned pigs didn't have gravity"
+	set whether {_pigs::*} experience gravity to false
+	assert {_pigs::*} don't experience gravity with "Failed to set gravity of 2 pigs to false"
+	set whether {_pigs::*} are affected by gravity to true
+	assert {_pigs::*} are affected by gravity with "Failed to set gravity of 2 pigs to true"
+	set whether {_pigs::*} don't experience gravity to true
+	assert {_pigs::*} are not affected by gravity with "(negated) Failed to set gravity of 2 pigs to false"
+	set whether {_pigs::*} aren't affected by gravity to false
+	assert {_pigs::*} experience gravity with "(negated) Failed to set gravity of 2 pigs to true"
+	delete entities within {_pigs::*}
