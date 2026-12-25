@@ -1,0 +1,340 @@
+using local variable type hints
+using error catching
+
+options:
+	command: skriptcommand
+
+# expect to parse without errors
+parse:
+	results: {-StructCommand::compilation::1::*}
+	code:
+		command /compilation_test_1 (a|b) c (d|e):
+			trigger:
+				stop
+
+# expect error for missing trigger given no subcommands
+parse:
+	results: {-StructCommand::entries::1::*}
+	code:
+		command /entries_test_1:
+
+# expect error for invalid executable by for subcommand
+parse:
+	results: {-StructCommand::entries::2::*}
+	code:
+		command /entries_test_2:
+			executable by: players
+			trigger:
+				stop
+			subcommand test:
+				executable by: console
+				trigger:
+					stop
+
+# expect error for invalid subcommand and subsequently missing trigger (given no valid subcommands)
+parse:
+	results: {-StructCommand::entries::3::*}
+	code:
+		command /entries_test_3:
+			subcommand test:
+
+# expect operators to be allowed below players (or other kinds)
+parse:
+	results: {-StructCommand::entries::4::*}
+	code:
+		command /entries_test_4:
+			executable by: players
+			trigger:
+				stop
+			subcommand test:
+				executable by: operators
+				trigger:
+					stop
+
+# expect trigger combined with optional subcommand
+parse:
+	results: {-StructCommand::entries::5::*}
+	code:
+		command /entries_test_6:
+			subcommand [help]:
+				trigger:
+					stop
+			trigger:
+				stop
+
+# expect too many optionals
+parse:
+	results: {-StructCommand::entries::6::*}
+	code:
+		command /entries_test_6:
+			subcommand [help]:
+				trigger:
+					stop
+			subcommands:
+				subcommand help2:
+					trigger:
+						stop
+				subcommands:
+					subcommand [help3]:
+						trigger:
+							stop
+
+# expect error for duplicate argument names
+parse:
+	results: {-StructCommand::args::1::*}
+	code:
+		command /args_test_1 <x:number> <x:number>:
+			trigger:
+				stop
+
+# expect error for type not supporting range
+parse:
+	results: {-StructCommand::args::2::*}
+	code:
+		command /args_test_2 <x: text between "hello" and "world">:
+			trigger:
+				stop
+
+# expect no errors
+parse:
+	results: {-StructCommand::args::3::*}
+	code:
+		command /args_test_3 <x: number above 5> <y: number below 5> <z: number between 5 and 5>:
+			trigger:
+				stop
+
+# expect error that only single number arguments support ranged
+parse:
+	results: {-StructCommand::args::4::*}
+	code:
+		command /args_test_4 <x: numbers above 5>:
+			trigger:
+				stop
+
+# expect error that min must be less than max
+parse:
+	results: {-StructCommand::args::5::*}
+	code:
+		command /args_test_4 <x: number greater than 10 and less than 5>:
+			trigger:
+				stop
+
+# expect error that {_x} is not a text
+parse:
+	results: {-StructCommand::hints::1::*}
+	code:
+		command /hint_test_1 <x:number>:
+			trigger:
+				set {_a} to {_x} in lowercase
+
+# expect error that {_x::*} is not a text
+parse:
+	results: {-StructCommand::hints::2::*}
+	code:
+		command /hint_test_2 <x:numbers>:
+			trigger:
+				set {_a::*} to {_x::*} in lowercase
+
+# expect only 1 error for 'a', its data should not leak into 'b'
+parse:
+	results: {-StructCommand::leakage::1::*}
+	code:
+		command /test-leakage-1:
+			subcommand a:
+				executable by: console
+			subcommand b:
+				executable by: players
+				trigger:
+					stop
+
+command /test-subcommand <number>:
+	subcommand <number>:
+		trigger:
+			set {-test-subcommand} to argument 1 - argument 2
+	trigger:
+		set {-test-subcommand} to arg-1
+
+command /test-args-plural <x: numbers>:
+	trigger:
+		set {-test-args-plural::*} to {_x::*}
+
+command /test-args-ranged <x: number above 5> <y: number below 10>:
+	trigger:
+		set {-test-args-ranged::*} to {_x} and {_y}
+
+command /test-args-ranged-2 <x: timespan above 5s> <y: timespan below 10s>:
+	trigger:
+		set {-test-args-ranged-2::*} to {_x} and {_y}
+
+command /test-args-choice (a|b) [c|d]:
+	trigger:
+		set {-test-args-choice::*} to the first choice argument and the 2nd choice argument
+
+command /test-root-choice (test-root-choice|b):
+	trigger:
+		set {-test-root-choice} to the choice argument
+
+command /test-optional-subcommand:
+	subcommand [subcommand]:
+		trigger:
+			add 1 to {-test-optional-subcommand}
+
+command /test-optional-subcommand-in-group:
+	subcommands:
+		subcommand [subcommand]:
+			trigger:
+				add 1 to {-test-optional-subcommand-in-group}
+
+command /test-double-optional [<number>] [<gamemode>]:
+	trigger:
+		set {-test-double-optional-number} to arg-1
+		set {-test-double-optional-gamemode} to arg-2
+
+command /test-non-optional-default <number = 5>:
+	trigger:
+		set {-test-non-optional-default} to number argument
+
+command /test-player-restriction-in-group:
+	subcommands:
+		executable by: players
+		subcommand subcommand:
+			trigger:
+				add 1 to {-test-player-restriction-in-group}
+
+command /test-aliases:
+	aliases: /test-aliases-a, test-aliases-b, and /test-aliases-c
+	trigger:
+		add 1 to {-command-test-aliases}
+
+command {@command} <text> [<text>] [<itemtype = %dirt named "steve"%>]:
+	trigger:
+		set {-test-{@command}::arg1} to the first argument
+		set {-test-{@command}::arg2} to the second argument
+		set {-test-{@command}::arg3} to the third argument
+
+command //somecommand [<text>]:
+	trigger:
+		set {-test-somecommand::arg1} to the 1st argument
+
+# see https://github.com/SkriptLang/Skript/pull/6286
+command /commandtest <string="player">:
+	trigger:
+		stop
+
+test "StructCommand":
+	# parsing
+	assert {-StructCommand::compilation::1::*} is not set
+	set {_error_missing_trigger} to "You must have a 'trigger' entry if there are no subcommands!"
+	assert {-StructCommand::entries::1::*} is {_error_missing_trigger}
+	assert {-StructCommand::entries::2::*} is "It is not possible to restrict execution to the console as the parent command is only executable by players."
+	assert {-StructCommand::entries::3::*} is {_error_missing_trigger} and {_error_missing_trigger}
+	assert {-StructCommand::entries::4::*} is not set
+	assert {-StructCommand::entries::5::*} is "It is not possible to have a 'trigger' entry if an optional subcommand is present!"
+	assert {-StructCommand::entries::6::*} is "It is not possible to have more than one optional subcommand at the same level."
+	assert {-StructCommand::args::1::*} is "The argument name 'x' was already used."
+	assert {-StructCommand::args::2::*} is "text arguments do not support minimum or maximum values."
+	assert {-StructCommand::args::3::*} is not set
+	assert {-StructCommand::args::4::*} is "Only single number arguments support minimum or maximum values."
+	assert {-StructCommand::args::5::*} is "The minimum value must be less than or equal to the maximum value."
+	# parsing type hints
+	assert {-StructCommand::hints::1::*} is "Expected variable '{_x}' to be a text, but it is a number" with "Hint failed (%{StructCommand::hints::1::*}%)"
+	assert {-StructCommand::hints::2::*} is "Expected variable '{_x::*}' to be a text, but it is a number" with "Hint failed (%{StructCommand::hints::2::*}%)"
+	# data cleanup validation
+	assert {-StructCommand::leakage::1::*} is "You must have a 'trigger' entry if there are no subcommands!"
+
+	# execution
+	execute command "test-subcommand 10"
+	assert {-test-subcommand} is 10 with "root command execution failed"
+	execute command "test-subcommand 10 5"
+	assert {-test-subcommand} is 5 with "subcommand command execution failed"
+
+	execute command "test-args-plural 10"
+	assert {-test-args-plural::*} is 10 with "single input to plural args did not work"
+	execute command "test-args-plural 10 and 2"
+	assert {-test-args-plural::*} is 10 and 2 with "plural input to plural args did not work"
+
+	execute command "test-args-ranged 6 5"
+	assert {-test-args-ranged::*} is 6 and 5 with "argument in range was not accepted"
+	catch runtime errors:
+		execute command "test-args-ranged 4 5"
+	if running minecraft "1.21.6":
+		assert last caught runtime errors partially matches "Failed to execute command: Double must not be less than 5.0[:,] found 4.0"
+	assert {-test-args-ranged::*} is 6 and 5 with "argument below range was accepted"
+	catch runtime errors:
+		execute command "test-args-ranged 5 11"
+	if running minecraft "1.21.6":
+		assert last caught runtime errors partially matches "Failed to execute command: Double must not be more than 10.0[:,] found 11.0"
+	assert {-test-args-ranged::*} is 6 and 5 with "argument above range was accepted"
+	execute command "test-args-ranged 5 -1" # negative numbers should be accepted for implicit minimum
+	assert {-test-args-ranged::*} is 5 and -1 with "argument in range was not accepted"
+
+	execute command "test-args-ranged-2 6s 5s"
+	assert {-test-args-ranged-2::*} is (6 seconds) and (5 seconds) with "argument in range was not accepted"
+	catch runtime errors:
+		execute command "test-args-ranged-2 4s 5s"
+	if running minecraft "1.21.6":
+		assert last caught runtime errors starts with "Failed to execute command: Expected a value greater than or equal to 5 seconds, but got 4 seconds."
+	assert {-test-args-ranged-2::*} is (6 seconds) and (5 seconds) with "argument below range was accepted"
+	catch runtime errors:
+		execute command "test-args-ranged-2 5s 11s"
+	if running minecraft "1.21.6":
+		assert last caught runtime errors starts with "Failed to execute command: Expected a value less than or equal to 10 seconds, but got 11 seconds."
+	assert {-test-args-ranged-2::*} is (6 seconds) and (5 seconds) with "argument above range was accepted"
+
+	execute command "test-args-choice a"
+	assert {-test-args-choice::*} is "a"
+	execute command "test-args-choice b c"
+	assert {-test-args-choice::*} is "b" and "c"
+
+	execute command "test-root-choice test-root-choice"
+	assert {-test-root-choice} is "test-root-choice"
+	execute command "test-root-choice b"
+	assert {-test-root-choice} is "b"
+
+	execute command "test-optional-subcommand subcommand"
+	assert {-test-optional-subcommand} is 1 with "executing with subcommand should have added 1 (total 1)"
+	execute command "test-optional-subcommand"
+	assert {-test-optional-subcommand} is 2 with "executing as base should have added 1 (total 2)"
+
+	execute command "test-optional-subcommand-in-group subcommand"
+	assert {-test-optional-subcommand-in-group} is 1 with "executing with subcommand should have added 1 (total 1)"
+	execute command "test-optional-subcommand-in-group"
+	assert {-test-optional-subcommand-in-group} is 2 with "executing as base should have added 1 (total 2)"
+
+	execute command "test-double-optional 5 creative"
+	assert {-test-double-optional-number} is 5 with "executing with both arguments should have set to 5"
+	assert {-test-double-optional-gamemode} is creative with "executing with both arguments should have set to 5"
+	execute command "test-double-optional survival"
+	assert {-test-double-optional-gamemode} is survival with "executing with just a gamemode should have set to survival"
+	execute command "test-double-optional 10"
+	assert {-test-double-optional-number} is 10 with "executing with just a number should have set to 10"
+
+	execute command "test-non-optional-default 10"
+	assert {-test-non-optional-default} is 10 with "executing with argument did not use provided value"
+	execute command "test-non-optional-default"
+	assert {-test-non-optional-default} is 5 with "executing without argument did not use default value"
+
+	execute command "test-aliases"
+	assert {-command-test-aliases} is 1 with "executing with primary name should have added 1"
+	execute command "test-aliases-a"
+	assert {-command-test-aliases} is 2 with "executing with first alias should have added 1"
+	execute command "test-aliases-b"
+	assert {-command-test-aliases} is 3 with "executing with second alias should have added 1"
+	execute command "test-aliases-c"
+	assert {-command-test-aliases} is 4 with "executing with third alias should have added 1"
+
+	catch runtime errors:
+		execute command "test-player-restriction-in-group subcommand"
+	assert {-test-player-restriction-in-group} is not set
+	if running minecraft "1.21.6":
+		assert last caught runtime errors start with "Failed to execute command: "
+
+	execute command "{@command} taco"
+	assert {-test-{@command}::arg1} is "taco" with "arg-1 test failed"
+	assert {-test-{@command}::arg2} is not set with "arg-2 test failed"
+	assert {-test-{@command}::arg3} is dirt named "steve" with "arg-3 test failed"
+
+	# On some older versions (1.21.4, TBD), '//somecommand' does not work through console.
+	# This appears to be some sort of server issue.
+	execute command "skript:/somecommand burrito is tasty"
+	assert {-test-somecommand::arg1} is "burrito is tasty" with "arg-1 is 'burrito is tasty' test failed"

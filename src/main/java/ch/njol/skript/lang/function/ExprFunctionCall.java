@@ -104,9 +104,12 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 			return (Expression<? extends R>) this;
 
 		Class<?> returns = reference.signature().returnType();
+		if (returns == null)
+			return null;
+
 		Class<?> converterType = Utils.getComponentType(returns);
 
-		if (Converters.converterExists(converterType, to))
+		if (converterType != null && Converters.converterExists(converterType, to))
 			return new ExprFunctionCall<>(reference, to);
 		return null;
 	}
@@ -145,7 +148,7 @@ public class ExprFunctionCall<T> extends SimpleExpression<T> implements KeyProvi
 	private static String[] generateNumericalKeys(int length) {
 		String[] keys = new String[length];
 		for (int i = 0; i < length; i++)
-			keys[i] = String.valueOf(i);
+			keys[i] = String.valueOf(i + 1);
 		return keys;
 	}
 
