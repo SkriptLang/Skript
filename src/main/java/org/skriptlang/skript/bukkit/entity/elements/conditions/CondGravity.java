@@ -1,5 +1,6 @@
 package org.skriptlang.skript.bukkit.entity.elements.conditions;
 
+import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
@@ -49,6 +50,16 @@ public class CondGravity extends PropertyCondition<Entity> {
 	@Override
 	public boolean check(Entity entity) {
 		return entity.hasGravity();
+	}
+
+	@Override
+	public boolean acceptChange(ChangeMode mode) {
+		return mode == ChangeMode.SET;
+	}
+
+	@Override
+	protected void change(Entity entity, boolean gravity, ChangeMode mode) {
+		entity.setGravity(gravity);
 	}
 
 	@Override

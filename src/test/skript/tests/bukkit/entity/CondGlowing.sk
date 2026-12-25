@@ -1,0 +1,53 @@
+test "Entity Glowing Condition":
+	spawn pig at test-location:
+		assert entity isn't glowing with "Spawned pig is already glowing"
+		set whether entity is glowing to true
+		assert entity is glowing with "Failed to set glowing of pig to true"
+		set whether entity is glowing to false
+		assert entity is not glowing with "Failed to set glowing of pig to false"
+		set whether entity isn't glowing to false
+		assert entity is glowing with "(negated) Failed to set glowing of pig to true"
+		set whether entity is not glowing to true
+		assert entity isn't glowing with "(negated) Failed to set glowing of pig to false"
+		delete entity
+
+	spawn dropped apple at test-location:
+		assert entity is not glowing with "Spawned dropped item is already glowing"
+		set whether entity is glowing to true
+		assert entity is glowing with "Failed to set glowing of dropped item to true"
+		set whether entity is glowing to false
+		assert entity isn't glowing with "Failed to set glowing of dropped item to false"
+		set whether entity is not glowing to false
+		assert entity is glowing with "(negated) Failed to set glowing of dropped item to true"
+		set whether entity isn't glowing to true
+		assert entity is not glowing with "(negated) Failed to set glowing of dropped item to false"
+		delete entity
+
+test "Entity Glowing Condition for multiple entities":
+	spawn 2 pigs at test-location:
+		add entity to {_pigs::*}
+
+	assert {_pigs::*} aren't glowing with "Spawned pigs were already glowing"
+	set whether {_pigs::*} are glowing to true
+	assert {_pigs::*} are glowing with "Failed to set glowing of 2 pigs to true"
+	set whether {_pigs::*} are glowing to false
+	assert {_pigs::*} are not glowing with "Failed to set glowing of 2 pigs to false"
+	set whether {_pigs::*} aren't glowing to false
+	assert {_pigs::*} are glowing with "(negated) Failed to set glowing of 2 pigs to true"
+	set whether {_pigs::*} are not glowing to true
+	assert {_pigs::*} aren't glowing with "(negated) Failed to set glowing of 2 pigs to false"
+	delete entities within {_pigs::*}
+
+	spawn 2 dropped apples at test-location:
+		add entity to {_dropped items::*}
+
+	assert {_dropped items::*} is not glowing with "Spawned dropped items were already glowing"
+	set whether {_dropped items::*} is glowing to true
+	assert {_dropped items::*} is glowing with "Failed to set glowing of 2 dropped items to true"
+	set whether {_dropped items::*} is glowing to false
+	assert {_dropped items::*} isn't glowing with "Failed to set glowing of 2 dropped items to false"
+	set whether {_dropped items::*} is not glowing to false
+	assert {_dropped items::*} is glowing with "(negated) Failed to set glowing of 2 dropped items to true"
+	set whether {_dropped items::*} isn't glowing to true
+	assert {_dropped items::*} is not glowing with "(negated) Failed to set glowing of 2 dropped items to false"
+	delete entities within {_dropped items::*}

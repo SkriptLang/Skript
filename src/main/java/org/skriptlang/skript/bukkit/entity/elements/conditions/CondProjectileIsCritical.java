@@ -1,11 +1,12 @@
 package org.skriptlang.skript.bukkit.entity.elements.conditions;
 
+import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.conditions.base.PropertyCondition;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
-import ch.njol.skript.entity.EntityData;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Projectile;
 import org.skriptlang.skript.registration.SyntaxRegistry;
@@ -44,6 +45,20 @@ public class CondProjectileIsCritical extends PropertyCondition<Projectile> {
 		}
 		warning("This projectile (" + EntityData.toString(projectile) + ") is not supported. Critical projectile state only applies to arrows and tridents.");
 		return isNegated();
+	}
+
+	@Override
+	public boolean acceptChange(ChangeMode mode) {
+		return mode == ChangeMode.SET;
+	}
+
+	@Override
+	protected void change(Projectile projectile, boolean critical, ChangeMode mode) {
+		if (projectile instanceof AbstractArrow abstractArrow) {
+			abstractArrow.setCritical(critical);
+		} else {
+			warning("This projectile (" + EntityData.toString(projectile) + ") is not supported. Critical projectile state only applies to arrows and tridents.");
+		}
 	}
 
 	protected String getPropertyName() {

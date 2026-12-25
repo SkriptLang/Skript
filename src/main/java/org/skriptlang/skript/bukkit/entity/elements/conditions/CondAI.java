@@ -1,5 +1,6 @@
 package org.skriptlang.skript.bukkit.entity.elements.conditions;
 
+import ch.njol.skript.classes.Changer.ChangeMode;
 import org.bukkit.entity.LivingEntity;
 
 import ch.njol.skript.conditions.base.PropertyCondition;
@@ -38,6 +39,16 @@ public class CondAI extends PropertyCondition<LivingEntity> {
 	@Override
 	public boolean check(LivingEntity entity) {
 		return entity.hasAI();
+	}
+
+	@Override
+	public boolean acceptChange(ChangeMode mode) {
+		return mode == ChangeMode.SET;
+	}
+
+	@Override
+	protected void change(LivingEntity entity, boolean ai, ChangeMode mode) {
+		entity.setAI(ai);
 	}
 
 	@Override
