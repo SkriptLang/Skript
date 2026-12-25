@@ -151,6 +151,8 @@ record ConvertedEventValue<SourceEvent extends Event, ConvertedEvent extends Eve
 			if (!source.eventClass().isAssignableFrom(event.getClass()))
 				return null;
 			SourceValue sourceValue = source.get(source.eventClass().cast(event));
+			if (sourceValue == null)
+				return null;
 			return valueConverter.convert(sourceValue);
 		};
 	}

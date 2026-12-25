@@ -8,6 +8,7 @@ import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.Parser;
 import ch.njol.skript.classes.YggdrasilSerializer;
+import ch.njol.skript.expressions.base.EventValueExpression;
 import ch.njol.skript.lang.ParseContext;
 import ch.njol.skript.util.EnchantmentType;
 import ch.njol.util.coll.CollectionUtils;
@@ -50,6 +51,7 @@ public class ItemTypeClassInfo extends ClassInfo<ItemType> {
 			.parser(new ItemTypeParser())
 			.cloner(ItemType::clone)
 			.serializer(new YggdrasilSerializer<>())
+			.defaultExpression(new EventValueExpression<>(ItemType.class))
 			.property(Property.TITLE,
 				"An item's title. This currently only applies to signed books.",
 				Skript.instance(),
