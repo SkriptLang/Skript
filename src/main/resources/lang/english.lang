@@ -33,6 +33,7 @@ skript command:
 			aliases: Reloads the aliases configs (aliases-english.zip or plugin jar)
 			scripts: Reloads all scripts
 			last: Reloads the last script that was reloaded
+			globals: Reloads global files
 			<script>: Reloads a specific script or a folder of scripts
 		enable:
 			description: Enables all scripts or a specific one
@@ -72,6 +73,7 @@ skript command:
 		scripts: all scripts
 		main config: the main configuration
 		aliases: the aliases
+		globals: global files
 		script: <gold>%s<reset>
 		scripts in folder: all scripts in <gold>%s<reset>
 		x scripts in folder success: <gold>%2$s <lime>script¦¦s¦ in <gold>%1$s<reset>
