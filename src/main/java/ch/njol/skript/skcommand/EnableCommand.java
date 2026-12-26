@@ -30,6 +30,7 @@ class EnableCommand extends SubCommand {
 
 	public EnableCommand() {
 		super("enable");
+		args("all", "<script>");
 	}
 
 	@Override
