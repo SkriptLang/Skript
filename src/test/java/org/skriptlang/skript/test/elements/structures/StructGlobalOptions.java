@@ -1,4 +1,4 @@
-package ch.njol.skript.test.runner;
+package org.skriptlang.skript.test.elements.structures;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.SectionNode;
