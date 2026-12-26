@@ -1,23 +1,25 @@
 package org.skriptlang.skript.bukkit.entity.player.elements.expressions;
 
-import ch.njol.skript.doc.Events;
-import ch.njol.skript.lang.EventRestrictedSyntax;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.event.Event;
-import org.bukkit.event.player.PlayerRespawnEvent;
-import org.jetbrains.annotations.Nullable;
-
+import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
+import ch.njol.skript.doc.Events;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
+import ch.njol.skript.lang.EventRestrictedSyntax;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.util.Kleenean;
 import ch.njol.util.coll.CollectionUtils;
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
+import io.papermc.paper.event.player.AbstractRespawnEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.event.Event;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
@@ -47,12 +49,12 @@ public class ExprRespawnLocation extends SimpleExpression<Location> implements E
 
 	@Override
 	public Class<? extends Event>[] supportedEvents() {
-		return CollectionUtils.array(PlayerRespawnEvent.class);
+		return CollectionUtils.array(AbstractRespawnEvent.class);
 	}
 
 	@Override
 	protected Location[] get(Event event) {
-		if (event instanceof PlayerRespawnEvent respawnEvent) {
+		if (event instanceof AbstractRespawnEvent respawnEvent) {
 			return new Location[]{respawnEvent.getRespawnLocation()};
 		}
 		return new Location[0];
@@ -60,10 +62,15 @@ public class ExprRespawnLocation extends SimpleExpression<Location> implements E
 
 	@Override
 	public Class<?> @Nullable [] acceptChange(ChangeMode mode) {
-		if (mode == ChangeMode.SET) {
-			return CollectionUtils.array(Location.class);
+		if (mode != ChangeMode.SET)
+			return null;
+
+		if (getParser().isCurrentEvent(PlayerPostRespawnEvent.class)) {
+			Skript.error("The respawn location cannot be changed after the player has respawned.");
+			return null;
 		}
-		return null;
+
+		return CollectionUtils.array(Location.class);
 	}
 
 	@Override
