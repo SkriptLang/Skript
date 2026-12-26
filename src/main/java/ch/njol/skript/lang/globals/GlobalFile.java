@@ -56,8 +56,8 @@ public abstract class GlobalFile {
 		if (!isLoaded) {
 			return;
 		}
-		onLoad();
 		onUnload();
+		onLoad();
 	}
 
 	/**

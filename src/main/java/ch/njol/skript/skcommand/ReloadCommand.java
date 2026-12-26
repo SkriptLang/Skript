@@ -4,6 +4,7 @@ import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.Skript;
 import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.aliases.Aliases;
+import ch.njol.skript.lang.globals.GlobalFileRegistry;
 import ch.njol.skript.localization.ArgsMessage;
 import ch.njol.skript.localization.Language;
 import ch.njol.skript.localization.PluralizingArgsMessage;
@@ -37,7 +38,7 @@ class ReloadCommand extends SubCommand {
 
 	public ReloadCommand() {
 		super("reload");
-		args("all", "scripts", "config", "aliases", "last", "<script>");
+		args("all", "scripts", "config", "aliases", "last", "globals", "<script>");
 	}
 
 	@Override
@@ -56,6 +57,7 @@ class ReloadCommand extends SubCommand {
 				case "scripts" -> reloadScripts(sender, redirectingLogHandler, timingLogHandler);
 				case "config" -> reloadConfig(sender, redirectingLogHandler, timingLogHandler);
 				case "aliases" -> reloadAliases(sender, redirectingLogHandler, timingLogHandler);
+				case "globals" -> reloadGlobals(sender, redirectingLogHandler, timingLogHandler);
 				// Reloading an individual script or folder
 				default -> {
 					String scriptName;
@@ -90,6 +92,16 @@ class ReloadCommand extends SubCommand {
 	@Override
 	public List<String> getTabCompletions(@NotNull CommandSender sender, @NotNull String @NotNull [] args) {
 		return ScriptCommandUtils.getScriptCommandTabCompletions(args);
+	}
+
+	/**
+	 * For handling the {@code /sk reload globals} command
+	 */
+	private static void reloadGlobals(CommandSender sender, RedirectingLogHandler redirectingLogHandler,
+									  TimingLogHandler timingLogHandler) {
+		reloading(sender, "globals", redirectingLogHandler);
+		Skript.instance().registry(GlobalFileRegistry.class).reloadAll();
+		reloaded(redirectingLogHandler, timingLogHandler, "globals");
 	}
 
 	/**
