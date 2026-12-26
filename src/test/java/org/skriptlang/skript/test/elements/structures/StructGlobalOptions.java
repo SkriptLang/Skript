@@ -11,12 +11,16 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.skriptlang.skript.lang.entry.EntryContainer;
 import org.skriptlang.skript.lang.structure.Structure;
+import org.skriptlang.skript.registration.SyntaxInfo;
+import org.skriptlang.skript.registration.SyntaxRegistry;
 
 @NoDoc
 public class StructGlobalOptions extends Structure {
 
-	static {
-		Skript.registerStructure(StructGlobalOptions.class, "global options");
+	public static void register(SyntaxRegistry syntaxRegistry) {
+		syntaxRegistry.register(SyntaxRegistry.STRUCTURE,
+			SyntaxInfo.Structure.simple(StructGlobalOptions.class, StructGlobalOptions::new, "global options")
+		);
 	}
 
 	@Override
