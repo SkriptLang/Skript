@@ -102,6 +102,13 @@ test "game effects":
 
 using error catching
 
+test "trail particle without a target location":
+	parse if running minecraft "1.21.4":
+		delete {_target}
+		catch runtime errors:
+			draw a red trail particle moving to {_target} at test-location
+		assert last caught runtime errors contains "The trail particle needs a target location, but none was provided at runtime."
+
 test "game effects with data":
 	catch runtime errors:
 		# should handle Material vs JukeboxSong difference
