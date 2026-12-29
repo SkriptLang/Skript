@@ -20,8 +20,8 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 @Name("Size")
 @Description("""
 	The size of something.
-	Using 'size of {list::*}' will return the length of the list, so if you want the sizes of the things inside the \
-	lists, use 'sizes of {list::*}'.
+	Using `size of {list::*}` will return the length of the list, so if you want the sizes of the things inside the \
+	lists, use `sizes of {list::*}`.
 	""")
 @Example("message \"There are %size of all players% players online!\"")
 @Since({"1.0", "2.13 (sizes of)"})
