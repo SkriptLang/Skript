@@ -108,8 +108,13 @@ public class EffReplace extends Effect {
 				if (needles[i] instanceof Component component) {
 					if (newNeedles == null) {
 						newNeedles = new String[needles.length];
+						// copy prior strings
+						//noinspection SuspiciousSystemArraycopy - we know that values in this range are strings
+						System.arraycopy(needles, 0, newNeedles, 0, i);
 					}
 					newNeedles[i] = TextComponentParser.instance().toString(component);
+				} else if (newNeedles != null) { // copy object already a string
+					newNeedles[i] = (String) needles[i];
 				}
 			}
 			if (newNeedles != null) {

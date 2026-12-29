@@ -86,3 +86,10 @@ test "component replace":
 	replace "Pickle" with "le pickle" in {_component}
 	assert {_expected} is {_component} with "replacement did not work for colored component"
 	assert raw "%{_component}%" is raw "%{_expected}%" with "raw colored component does not match expected"
+
+	# test mixed types
+	set {_a} to formatted "a"
+	set {_mixed::*} to "b" and {_a} and "y"
+	set {_target} to "abc"
+	replace {_mixed::*} with "X" in {_target}
+	assert {_target} is "XXc" with "replace did not work as expected with mixed needles"
