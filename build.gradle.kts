@@ -21,7 +21,7 @@ configurations.testCompileOnly {
 	extendsFrom(configurations.compileOnly.get())
 }
 
-val paperVersion = "26.3"
+val paperVersion = "26.4.1"
 val adventureVersion = "5.2.0"
 
 dependencies {
