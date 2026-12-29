@@ -40,7 +40,7 @@ public class ScriptFunction<T> extends Function<T> implements ReturnHandler<T> {
 		Functions.currentFunction = this;
 		HintManager hintManager = ParserInstance.get().getHintManager();
 		try {
-			hintManager.enterScope(false);
+			hintManager.enterScope();
 			for (Parameter<?> parameter : sign.parameters().all()) {
 				String hintName = parameter.name();
 				if (!parameter.isSingle()) {

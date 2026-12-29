@@ -214,7 +214,7 @@ public class ScriptCommand implements TabExecutor {
 
 		HintManager hintManager = ParserInstance.get().getHintManager();
 		try {
-			hintManager.enterScope(false);
+			hintManager.enterScope();
 			for (Argument<?> argument : arguments) {
 				String hintName = argument.getName();
 				if (hintName == null) {

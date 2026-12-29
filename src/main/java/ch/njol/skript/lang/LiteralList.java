@@ -1,6 +1,6 @@
 package ch.njol.skript.lang;
 
-import ch.njol.skript.registrations.Classes;
+import ch.njol.skript.util.Utils;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -51,7 +51,7 @@ public class LiteralList<T> extends ExpressionList<T> implements Literal<T> {
 				return null;
 			returnTypes[i] = exprs[i].getReturnType();
 		}
-		return new LiteralList<>(exprs, (Class<R>) Classes.getSuperClassInfo(returnTypes).getC(), returnTypes, and, this);
+		return new LiteralList<>(exprs, (Class<R>) Utils.getSuperType(returnTypes), returnTypes, and, this);
 	}
 
 	@Override

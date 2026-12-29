@@ -81,25 +81,31 @@ test "midpoint type error":
 
 	set {_error} to "You can only get the midpoint between two locations or two vectors."
 	catch runtime errors:
-		set {_midpoint} to the midpoint between {_loc} and {_vector}
+		suppress type hints:
+			set {_midpoint} to the midpoint between {_loc} and {_vector}
 	assert last caught errors is {_error} with "Midpoint of location variable -> vector variable should error"
 
 	catch runtime errors:
-		set {_midpoint2} to the midpoint between {_vector} and {_loc}
+		suppress type hints:
+			set {_midpoint2} to the midpoint between {_vector} and {_loc}
 	assert last caught errors is {_error} with "Midpoint of vector variable -> location variable should error"
 
 	catch runtime errors:
-		set {_midpoint3} to the midpoint between location(0, 0, 0) and {_vector}
+		suppress type hints:
+			set {_midpoint3} to the midpoint between location(0, 0, 0) and {_vector}
 	assert last caught errors is {_error} with "Midpoint of location function -> vector variable should error"
 
 	catch runtime errors:
-		set {_midpoint4} to the midpoint between {_vector} and location(0, 0, 0)
+		suppress type hints:
+			set {_midpoint4} to the midpoint between {_vector} and location(0, 0, 0)
 	assert last caught errors is {_error} with "Midpoint of vector variable -> location function should error"
 
 	catch runtime errors:
-		set {_midpoint5} to the midpoint between vector(0, 0, 0) and {_loc}
+		suppress type hints:
+			set {_midpoint5} to the midpoint between vector(0, 0, 0) and {_loc}
 	assert last caught errors is {_error} with "Midpoint of vector function -> location variable should error"
 
 	catch runtime errors:
-		set {_midpoint6} to the midpoint between {_loc} and vector(0, 0, 0)
+		suppress type hints:
+			set {_midpoint6} to the midpoint between {_loc} and vector(0, 0, 0)
 	assert last caught errors is {_error} with "Midpoint of location variable -> vector function should error"

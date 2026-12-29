@@ -6,6 +6,7 @@ import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Example;
 import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
+import ch.njol.skript.util.Utils;
 import org.skriptlang.skript.bukkit.command.elements.expressions.ExprArgument;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.ExpressionType;
@@ -234,7 +235,7 @@ public class ExprArithmetic<L, R, T> extends SimpleExpression<T> {
 			} else if (returnTypes.length == 0) { // one of the classes is known but doesn't have any operations
 				return error(firstClass, secondClass);
 			} else {
-				returnType = (Class<? extends T>) Classes.getSuperClassInfo(returnTypes).getC();
+				returnType = (Class<? extends T>) Utils.getSuperType(returnTypes);
 				knownReturnTypes = ImmutableSet.copyOf(returnTypes);
 			}
 		} else if (returnType == null) { // lookup

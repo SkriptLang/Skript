@@ -1108,7 +1108,7 @@ public final class SkriptParser {
 			for (int i = 0; i < parsedExpressions.size(); i++) {
 				returnTypes[i] = parsedExpressions.get(i).getReturnType();
 			}
-			superReturnType = Classes.getSuperClassInfo(returnTypes).getC();
+			superReturnType = Utils.getSuperType(returnTypes);
 		}
 
 		// this could be an 'and' list, and the expected list should be an 'or' list

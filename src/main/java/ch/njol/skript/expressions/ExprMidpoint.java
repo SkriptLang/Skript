@@ -12,6 +12,7 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxStringBuilder;
 import ch.njol.skript.lang.util.SimpleExpression;
 import ch.njol.skript.registrations.Classes;
+import ch.njol.skript.util.Utils;
 import ch.njol.util.Kleenean;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -56,7 +57,7 @@ public class ExprMidpoint extends SimpleExpression<Object> implements SyntaxRunt
 			superType = type1[0];
 		} else {
 			classTypes = type1.length > type2.length ? type1 : type2;
-			superType = Classes.getSuperClassInfo(classTypes).getC();
+			superType = Utils.getSuperType(classTypes);
 		}
 		node = getParser().getNode();
 		return true;

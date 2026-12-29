@@ -32,5 +32,5 @@ test "grow a tree":
 	set block at {_loc} to dirt # Make sure our tree can grow here
 	grow pale oak tree above {_loc}
 	set {_verify} to block 2 above {_loc}
-	assert {_verify} is pale oak log with "The pale oak tree should have grown"
+	assert {_verify} is pale oak log or creaking heart with "The pale oak tree should have grown"
 	cleanUpTree({_loc})

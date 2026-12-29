@@ -253,6 +253,11 @@ long parse time warning threshold: 2 seconds
 #   stating that the statement has taken a long time to parse.
 # A value of 0 seconds means that this warning should be disabled.
 
+enable local variable type hints: true
+# Local variable type hints enables Skript to understand what kind of values local variables might hold.
+# For example, if a local variable could only ever hold a number, Skript will produce an error if it is used as if it might hold a boolean or a text.
+# Note that this only applies to simple local variables, as in those that do not contain any expressions.
+
 variable changes until save: 1000
 # This setting controls the total number of times that global variables need to be changed
 #   until saving variables to 'variables.csv'.

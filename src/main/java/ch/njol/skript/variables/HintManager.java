@@ -4,16 +4,15 @@ import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.lang.Variable;
 import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.log.SkriptLogger;
-import ch.njol.skript.registrations.Feature;
-import com.google.common.collect.ImmutableSet;
-import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -27,15 +26,19 @@ import java.util.Set;
  * These hints could be filtered before being passed back up.
  * </p>
  * <p>
- * When entering a scope ({@link #enterScope(boolean)}), it is initialized with the hints of the previous top-level scope.
+ * When entering a scope ({@link #enterScope()}, {@link #enterSectionScope()}), it is initialized with the hints of the previous top-level scope.
  * When exiting a scope ({@link #exitScope()}), remaining hints from that scope are added to the existing hints of the new top-level scope.
- * This merging of scopes is provided and described by {@link #mergeScope(int, int, boolean)}.
+ * This merging of scopes is provided and described by {@link #mergeScope(int, int)} and {@link #mergeSectionScope(int, int)}.
  * Thus, it is only necessary to obtain hints for the current scope.
  * {@link #get(Variable)} is provided for obtaining the hints of a variable in the current scope.
  * </p>
  * <p>
  * It is possible to disable the collection and usage of hints through the activity state of a manager.
  * See {@link #setActive(boolean)} and {@link #isActive} for detailed information.
+ * </p>
+ * <p>
+ * It is also possible to set the mode of operation, which controls how hints are used during the parsing process.
+ * See {@link Mode}, {@link #setMode(Mode)}, and {@link #getMode()} for detailed information.
  * </p>
  * <h4>Hint Modification</h4>
  * <p>
@@ -98,13 +101,43 @@ import java.util.Set;
  * </pre>
  * @see ParserInstance#getHintManager()
  */
-@ApiStatus.Experimental
 public class HintManager {
 
-	private record Scope(Map<String, Set<Class<?>>> hintMap, boolean isSection) { }
+	/**
+	 * Represents a mode of operation for the hint manager.
+	 */
+	public enum Mode {
+
+		/**
+		 * This mode indicates that:
+		 * <ul>
+		 *     <li>Type mistakes will cause errors</li>
+		 *     <li>Variables will be initialized with strong typing information.
+		 *     That is, when a local variable is requested to be X and/or Y types, they will be initialized
+		 *     with the subset of hints applicable to those types.</li>
+		 * </ul>
+		 */
+		STRICT,
+
+		/**
+		 * This mode indicates that:
+		 * <ul>
+		 *     <li>Type mistakes will cause warnings</li>
+		 *     <li>Variables will be initialized with weak typing information.
+		 *     That is, when a local variable is requested to be X and/or Y types, they will be initialized
+		 *      with only those requested types.
+		 *     Hints will not be used for variable typing.</li>
+		 * </ul>
+		 */
+		LENIENT
+
+	}
+
+	private record Scope(Map<String, Set<Class<?>>> hintMap, boolean isSection, boolean isConsumable) { }
 
 	private final LinkedList<Scope> typeHints = new LinkedList<>();
 	private boolean isActive;
+	private Mode mode = Mode.STRICT;
 
 	public HintManager(boolean active) {
 		isActive = active;
@@ -124,12 +157,45 @@ public class HintManager {
 	}
 
 	/**
-	 * @return Whether this manager is active.
+	 * @return Whether this hint manager is active.
 	 * @see #setActive(boolean)
 	 */
 	public boolean isActive() {
-		ParserInstance parser = ParserInstance.get();
-		return isActive && parser.isActive() && parser.hasExperiment(Feature.TYPE_HINTS);
+		return isActive && SkriptConfig.enableLocalVariableTypeHints.value() && ParserInstance.get().isActive();
+	}
+
+	/**
+	 * Sets the mode for this hint manager to operate under.
+	 * @param mode The mode to operate under.
+	 * @see #getMode()
+	 */
+	public void setMode(Mode mode) {
+		this.mode = mode;
+	}
+
+	/**
+	 * @return The mode this hint manager is operating under.
+	 * @see #setMode(Mode)
+	 */
+	public Mode getMode() {
+		return mode;
+	}
+
+	/**
+	 * Executes a runnable under a specific mode, resetting to the previous mode afterwords.
+	 * If this hint manager is inactive (i.e., {@code !isActive()}), the runnable is simply executed.
+	 * @param mode The mode to execute under.
+	 * @param runnable The runnable to execute under {@code mode}.
+	 */
+	public void withMode(Mode mode, Runnable runnable) {
+		if (!isActive()) {
+			runnable.run();
+			return;
+		}
+		Mode oldMode = getMode();
+		setMode(mode);
+		runnable.run();
+		setMode(oldMode);
 	}
 
 	/**
@@ -137,115 +203,193 @@ public class HintManager {
 	 * Hints from the previous (current top-level) scope are copied over.
 	 * @param isSection Whether this scope represents a section in a trigger.
 	 * @see #exitScope()
+	 * @deprecated Use {@link #enterScope()} or {@link #enterSectionScope()}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void enterScope(boolean isSection) {
-		typeHints.push(new Scope(new HashMap<>(), isSection));
+		enterScope(isSection, false);
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * @see #exitScope()
+	 */
+	public void enterScope() {
+		enterScope(false, false);
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * This should only be used for scopes that represent a section in a trigger.
+	 * @see #exitScope()
+	 */
+	public void enterSectionScope() {
+		enterScope(true, false);
+	}
+
+	/**
+	 * Enters a new scope for storing hints.
+	 * Hints from the previous (current top-level) scope are copied over.
+	 * However, when the next scope is entered, this entered scope's hints will be moved (i.e., copied then deleted).
+	 * @see #exitScope()
+	 */
+	public void enterConsumableScope() {
+		enterScope(false, true);
+	}
+
+	private void enterScope(boolean isSection, boolean isConsumable) {
+		typeHints.push(new Scope(new HashMap<>(), isSection, isConsumable));
 		if (typeHints.size() > 1) { // copy existing values into new scope
-			mergeScope(1, 0, false);
+			mergeScope(1, 0);
+			if (typeHints.get(1).isConsumable()) {
+				clearScope(1);
+			}
 		}
 	}
 
 	/**
 	 * Exits the current (top-level) scope.
 	 * Hints from the exited scope will be copied over to the new top-level scope.
-	 * @see #enterScope(boolean)
+	 * @see #enterScope()
 	 */
 	public void exitScope() {
 		if (typeHints.size() > 1) { // copy over updated hints
-			mergeScope(0, 1, false);
+			mergeScope(0, 1);
 		}
 		typeHints.pop();
 	}
 
 	/**
 	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * @param level The scope to clear.
 	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
-	 * For example, after calling {@link #enterScope(boolean)}, {@code 0} would represent the scope just entered
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
 	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
 	 * @param sectionOnly Whether only scopes representing sections should be considered.
+	 * @deprecated Use {@link #clearScope(int)} or {@link #clearSectionScope(int)}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void clearScope(int level, boolean sectionOnly) {
-		if (level < 0 || level > typeHints.size() - 1) {
-			throw new IndexOutOfBoundsException(
-					"Scope level " + level + " is out of bounds (expected 0-" + (typeHints.size() - 1) + ")");
+		if (sectionOnly) {
+			clearSectionScope(level);
+		} else {
+			clearScope(level);
 		}
+	}
 
-		if (!sectionOnly) {
-			typeHints.get(level).hintMap().clear();
-			return;
-		}
+	/**
+	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * @param level The scope to clear.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
+	 */
+	public void clearScope(int level) {
+		typeHints.get(Objects.checkIndex(level, typeHints.size()))
+			.hintMap()
+			.clear();
+	}
 
+	/**
+	 * Resets (clears) all type hints for the current (top-level) scope.
+	 * This method only considers section scopes (i.e., those entered through {@link #enterSectionScope()}).
+	 * @param level The scope to clear.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered section scope.
+	 * For example, after calling {@link #enterSectionScope()}, {@code 0} would represent the section scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered section scope <i>before</i> calling the method.
+	 */
+	public void clearSectionScope(int level) {
 		int currentLevel = 0;
-		var iterator = typeHints.iterator();
-		while (iterator.hasNext()) {
-			Scope scope = iterator.next();
+		for (Scope scope : typeHints) {
 			if (!scope.isSection()) {
 				continue;
 			}
 			if (currentLevel == level) {
-				iterator.remove();
+				scope.hintMap().clear();
 				return;
 			}
 			currentLevel++;
 		}
-
 		// Did not find a section scope to remove
 		throw new IndexOutOfBoundsException(
-				"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
+			"Section scope level " + level + " is out of bounds (expected 0-" + currentLevel + ")");
 	}
 
 	/**
 	 * Copies hints from one scope to another.
 	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
-	 * For example, after calling {@link #enterScope(boolean)}, {@code 0} would represent the scope just entered
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
 	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
 	 * <p>
 	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
 	 * @param from The scope to copy hints from.
  	 * @param to The scope to copy hints to.
 	 * @param sectionOnly Whether only scopes representing sections should be considered.
+	 * @deprecated Use {@link #mergeScope(int, int)} or {@link #mergeSectionScope(int, int)}.
 	 */
+	@Deprecated(forRemoval = true, since = "INSERT VERSION")
 	public void mergeScope(int from, int to, boolean sectionOnly) {
-		int expectedSize = typeHints.size() - 1;
-		if (from < 0 || from > expectedSize) {
-			throw new IndexOutOfBoundsException(
-					"'from' scope level " + from + " is out of bounds (expected 0-" + expectedSize + ")");
+		if (sectionOnly) {
+			mergeSectionScope(from, to);
+		} else {
+			mergeScope(from, to);
 		}
-		if (to < 0 || to > expectedSize) {
-			throw new IndexOutOfBoundsException(
-					"'to' scope level " + to + " is out of bounds (expected 0-" + expectedSize + ")");
-		}
+	}
 
+	/**
+	 * Copies hints from one scope to another.
+	 * Scopes are represented as integers, where {@code 0} represents the most recently entered scope.
+	 * For example, after calling {@link #enterScope()}, {@code 0} would represent the scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered scope <i>before</i> calling the method.
+	 * <p>
+	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
+	 * @param from The scope to copy hints from.
+	 * @param to The scope to copy hints to.
+	 */
+	public void mergeScope(int from, int to) {
+		mergeHints(typeHints.get(Objects.checkIndex(from, typeHints.size())).hintMap(),
+			typeHints.get(Objects.checkIndex(to, typeHints.size())).hintMap());
+	}
+
+	/**
+	 * Copies hints from one scope to another.
+	 * This method only considers section scopes (i.e., those entered through {@link #enterSectionScope()}).
+	 * Scopes are represented as integers, where {@code 0} represents the most recently section entered scope.
+	 * For example, after calling {@link #enterSectionScope()}, {@code 0} would represent the section scope just entered
+	 *  by calling the method, and {@code 1} would represent the most recently entered section scope <i>before</i> calling the method.
+	 * <p>
+	 * <b>Note: This does not overwrite the existing hints of {@code to}. Instead, the hints are merged together.</b>
+	 * @param from The scope to copy hints from.
+	 * @param to The scope to copy hints to.
+	 */
+	public void mergeSectionScope(int from, int to) {
 		Scope fromScope = null;
 		Scope toScope = null;
-		if (sectionOnly) {
-			int currentLevel = 0;
-			for (Scope scope : typeHints) {
-				if (!scope.isSection()) {
-					continue;
-				}
-				if (currentLevel == from) {
-					fromScope = scope;
-				}
-				if (currentLevel == to) {
-					toScope = scope;
-				}
-				if (fromScope != null && toScope != null) {
-					break;
-				}
-				currentLevel++;
+		int currentLevel = 0;
+		for (Scope scope : typeHints) {
+			if (!scope.isSection()) {
+				continue;
 			}
-			if (fromScope == null) {
-				throw new IndexOutOfBoundsException(
-						"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
+			if (currentLevel == from) {
+				fromScope = scope;
 			}
-			if (toScope == null) {
-				throw new IndexOutOfBoundsException(
-						"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
+			if (currentLevel == to) {
+				toScope = scope;
 			}
-		} else {
-			fromScope = typeHints.get(from);
-			toScope = typeHints.get(to);
+			if (fromScope != null && toScope != null) {
+				break;
+			}
+			currentLevel++;
+		}
+		if (fromScope == null) {
+			throw new IndexOutOfBoundsException(
+				"'from' section scope level " + from + " is out of bounds (expected 0-" + currentLevel + ")");
+		}
+		if (toScope == null) {
+			throw new IndexOutOfBoundsException(
+				"'to' section scope level " + to + " is out of bounds (expected 0-" + currentLevel + ")");
 		}
 		mergeHints(fromScope.hintMap(), toScope.hintMap());
 	}
@@ -280,7 +424,7 @@ public class HintManager {
 
 		delete_i(variableName);
 		if (hints.length != 0) {
-			add_i(variableName, Set.of(hints));
+			add_i(variableName, hints);
 		}
 	}
 
@@ -342,17 +486,19 @@ public class HintManager {
 			return;
 		}
 
-		add_i(variableName, Set.of(hints));
+		add_i(variableName, hints);
 	}
 
-	private void add_i(String variableName, Set<Class<?>> hintSet) {
+	private void add_i(String variableName, Class<?>[] hintArray) {
 		if (SkriptConfig.caseInsensitiveVariables.value()) {
 			variableName = variableName.toLowerCase(Locale.ENGLISH);
 		}
 
+		Set<Class<?>> hintSet = Set.copyOf(Arrays.asList(hintArray));
 		// Edge case: see Expression#beforeChange
 		if (hintSet.contains(ch.njol.skript.util.slot.Slot.class)) {
 			hintSet = new HashSet<>(hintSet);
+			hintSet.remove(ch.njol.skript.util.slot.Slot.class);
 			hintSet.add(org.bukkit.inventory.ItemStack.class);
 		}
 
@@ -424,7 +570,7 @@ public class HintManager {
 	 */
 	public @Unmodifiable Set<Class<?>> get(String variableName) {
 		if (areHintsUnavailable()) {
-			return ImmutableSet.of();
+			return Set.of();
 		}
 
 		if (SkriptConfig.caseInsensitiveVariables.value()) {
@@ -433,16 +579,23 @@ public class HintManager {
 		Set<Class<?>> hintSet = typeHints.getFirst().hintMap().get(variableName);
 
 		if (hintSet != null) {
-			return ImmutableSet.copyOf(hintSet);
+			return Set.copyOf(hintSet);
 		}
-		return ImmutableSet.of();
+		return Set.of();
 	}
 
 	/**
 	 * @return A backup of this manager's current scope.
 	 */
 	public Backup backup() {
-		return new Backup(this);
+		return new Backup.Single(this);
+	}
+
+	/**
+	 * @return A backup of this entire manager.
+	 */
+	public Backup fullBackup() {
+		return new Backup.Full(this);
 	}
 
 	/**
@@ -450,19 +603,42 @@ public class HintManager {
 	 * @param backup The backup to apply.
 	 */
 	public void restore(Backup backup) {
-		typeHints.set(0, backup.scope);
+		if (backup instanceof Backup.Single single) {
+			typeHints.set(0, single.scope);
+		} else {
+			typeHints.clear();
+			typeHints.addAll(((Backup.Full) backup).scopes);
+		}
 	}
 
 	/**
-	 * Represents a snapshot of a scope.
+	 * Represents a snapshot of one or more scopes.
 	 */
-	public static final class Backup {
+	public static sealed class Backup permits Backup.Single, Backup.Full {
 
-		private final Scope scope;
+		private static final class Single extends Backup {
 
-		private Backup(HintManager source) {
-			scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection);
-			mergeHints(source.typeHints.getFirst().hintMap(), scope.hintMap());
+			private final Scope scope;
+
+			private Single(HintManager source) {
+				scope = new Scope(new HashMap<>(), source.typeHints.getFirst().isSection, source.typeHints.getFirst().isConsumable);
+				mergeHints(source.typeHints.getFirst().hintMap(), scope.hintMap());
+			}
+
+		}
+
+		private static final class Full extends Backup {
+
+			private final LinkedList<Scope> scopes = new LinkedList<>();
+
+			private Full(HintManager hintManager) {
+				for (Scope source : hintManager.typeHints) {
+					Scope copy = new Scope(new HashMap<>(), source.isSection, source.isConsumable);
+					mergeHints(source.hintMap(), copy.hintMap());
+					scopes.addLast(copy);
+				}
+			}
+
 		}
 
 	}

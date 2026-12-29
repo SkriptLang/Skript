@@ -1042,7 +1042,7 @@ public class ScriptLoader {
 		ArrayList<TriggerItem> items = new ArrayList<>();
 
 		// Begin local variable type hints
-		parser.getHintManager().enterScope(true);
+		parser.getHintManager().enterSectionScope();
 		// Track if the scope has been frozen
 		// This is the case when a statement that stops further execution is encountered
 		// Further statements would not run, meaning the hints from them are inaccurate
@@ -1092,7 +1092,7 @@ public class ScriptLoader {
 					// - a statement with a section that has no expression to claim the section
 					// - a statement with a section that has multiple expressions attempting to claim the section
 					// thus, hints may be added, but we do not want to save them as the line is invalid
-					parser.getHintManager().enterScope(false);
+					parser.getHintManager().enterScope();
 
 					item = Section.parse(expr, "Can't understand this section: " + expr, subSection, items);
 					if (item != null)
@@ -1142,7 +1142,7 @@ public class ScriptLoader {
 					// exit hint scope (see above)
 					HintManager hintManager = parser.getHintManager();
 					if (item == null) { // unsuccessful, wipe out hints
-						hintManager.clearScope(0, false);
+						hintManager.clearScope(0);
 					}
 					hintManager.exitScope();
 
@@ -1172,7 +1172,7 @@ public class ScriptLoader {
 				// Execution might stop for some sections but not all
 				// We want to pass hints up to the scope that execution resumes in
 				if (item.executionIntent() instanceof ExecutionIntent.StopSections intent) {
-					parser.getHintManager().mergeScope(0, intent.levels(), true);
+					parser.getHintManager().mergeSectionScope(0, intent.levels());
 				}
 			}
 		}
@@ -1180,7 +1180,7 @@ public class ScriptLoader {
 		// If the scope was frozen, then we need to clear it to prevent passing up inaccurate hints
 		// They will have already been copied as necessary
 		if (freezeScope) {
-			parser.getHintManager().clearScope(0, false);
+			parser.getHintManager().clearScope(0);
 		}
 		// Destroy local variable type hints for this section
 		parser.getHintManager().exitScope();

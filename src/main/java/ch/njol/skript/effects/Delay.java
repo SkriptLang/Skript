@@ -12,8 +12,10 @@ import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.Trigger;
 import ch.njol.skript.lang.TriggerItem;
+import ch.njol.skript.lang.parser.ParserInstance;
 import ch.njol.skript.lang.util.SectionUtils;
 import ch.njol.skript.util.Timespan;
+import ch.njol.skript.variables.HintManager;
 import ch.njol.skript.variables.Variables;
 import ch.njol.util.Kleenean;
 import org.bukkit.Bukkit;
@@ -77,23 +79,30 @@ public class Delay extends EffectSection {
 			}
 		}
 
+		ParserInstance parser = getParser();
 		if (hasSection()) {
 			assert sectionNode != null;
 			// Parse the body under the outer event context so event values still resolve inside it.
 			// Type hints are propagated via SectionUtils; locals are isolated at runtime via the swap dance in walk().
-			Class<? extends Event>[] outerEvents = getParser().getCurrentEvents();
+			Class<? extends Event>[] outerEvents = parser.getCurrentEvents();
+			HintManager hintManager = parser.getHintManager();
+			// we consume hints, we don't want them passed up
+			// TODO if it becomes possible to exit multiple sections from within this wait, this needs to instead perform a full backup/restore
+			hintManager.enterScope();
 			trigger = SectionUtils.loadDelayableLinkedCode("wait", (beforeLoading, afterLoading) -> {
 				Runnable bodyBefore = () -> {
 					beforeLoading.run();
-					getParser().setHasDelayBefore(Kleenean.TRUE);
+					parser.setHasDelayBefore(Kleenean.TRUE);
 				};
 				return loadCode(sectionNode, "wait", bodyBefore, afterLoading, outerEvents);
 			});
+			hintManager.clearScope(0);
+			hintManager.exitScope();
 			// Outer trigger is NOT delayed - code after the section runs immediately.
 			return trigger != null;
 		}
 
-		getParser().setHasDelayBefore(Kleenean.TRUE);
+		parser.setHasDelayBefore(Kleenean.TRUE);
 		return true;
 	}
 

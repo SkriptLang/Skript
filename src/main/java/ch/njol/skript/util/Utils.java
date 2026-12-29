@@ -696,6 +696,9 @@ public abstract class Utils {
 	public static <Found, Type extends Found> Class<Found> highestDenominator(Class<? super Found> bestGuess,
 																			  @NotNull Class<? extends Type> @NotNull ... classes) {
 		assert classes.length > 0;
+		if (classes.length == 1) { // we already know the result
+			return (Class<Found>) classes[0];
+		}
 		Class<?> chosen = classes[0];
 		outer:
 		for (Class<?> checking : classes) {

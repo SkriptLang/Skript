@@ -34,8 +34,8 @@ public class ExprItemCompCopy extends SimplePropertyExpression<ComponentWrapper,
 	}
 
 	@Override
-	public Class<ComponentWrapper> getReturnType() {
-		return ComponentWrapper.class;
+	public Class<? extends ComponentWrapper> getReturnType() {
+		return getExpr().getReturnType();
 	}
 
 	@Override

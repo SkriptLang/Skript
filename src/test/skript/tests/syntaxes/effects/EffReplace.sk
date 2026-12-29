@@ -61,13 +61,17 @@ test "replace strings":
 	assert {_x} is "yxxxzzzz" with "regex replace failed"
 
 	set {_x} to "a" parsed as number
-	regex replace "a" in {_x} with "b"
+	suppress type hints:
+		regex replace "a" in {_x} with "b"
 	assert {_x} is not set with "regex replace with invalid value succeeded"
 
 	set {_y} to "a"
-	regex replace {_x} in {_y} with "b"
+	suppress type hints:
+		regex replace {_x} in {_y} with "b"
 	assert {_y} is "a" with "regex replace with invalid pattern succeeded"
-	regex replace {_x} in {_y} with {_x}
+	suppress type hints:
+		regex replace {_x} in {_y} with {_x}
 	assert {_y} is "a" with "regex replace with invalid pattern and replacement succeeded"
-	regex replace "a" in {_y} with {_x}
+	suppress type hints:
+		regex replace "a" in {_y} with {_x}
 	assert {_y} is "a" with "regex replace with invalid pattern succeeded"
