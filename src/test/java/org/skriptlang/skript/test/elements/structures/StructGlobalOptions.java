@@ -4,7 +4,7 @@ import ch.njol.skript.Skript;
 import ch.njol.skript.config.SectionNode;
 import ch.njol.skript.doc.NoDoc;
 import ch.njol.skript.lang.Literal;
-import ch.njol.skript.lang.OptionRegistry;
+import org.skriptlang.skript.common.options.OptionRegistry;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;

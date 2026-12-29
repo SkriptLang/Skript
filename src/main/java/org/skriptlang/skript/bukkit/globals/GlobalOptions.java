@@ -1,8 +1,8 @@
-package ch.njol.skript.lang.globals;
+package org.skriptlang.skript.bukkit.globals;
 
 import ch.njol.skript.Skript;
 import ch.njol.skript.config.Config;
-import ch.njol.skript.lang.OptionRegistry;
+import org.skriptlang.skript.common.options.OptionRegistry;
 import org.jetbrains.annotations.ApiStatus;
 import org.skriptlang.skript.addon.SkriptAddon;
 

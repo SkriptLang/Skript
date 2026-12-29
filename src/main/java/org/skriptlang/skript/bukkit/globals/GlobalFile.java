@@ -1,4 +1,4 @@
-package ch.njol.skript.lang.globals;
+package org.skriptlang.skript.bukkit.globals;
 
 import ch.njol.skript.Skript;
 import org.bukkit.plugin.Plugin;

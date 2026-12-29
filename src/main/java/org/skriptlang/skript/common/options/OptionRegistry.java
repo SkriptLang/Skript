@@ -1,4 +1,4 @@
-package ch.njol.skript.lang;
+package org.skriptlang.skript.common.options;
 
 import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.Skript;
