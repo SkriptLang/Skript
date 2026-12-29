@@ -49,4 +49,5 @@ runs:
         src_file="${DOCS_FILE_NAME//\//-}.json"
 
         # Replace existing file with generated file
+        cd $DOCS_OUTPUT_DIR
         mv Skript-docs.json ${src_file}
