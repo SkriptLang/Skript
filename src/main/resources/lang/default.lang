@@ -941,6 +941,7 @@ quit reasons:
 	erroneous_state: erroneous, erroneous state
 	kicked: kicked
 	timed_out: timed out
+	reconfiguration: reconfiguration
 
 # -- Transform Reasons --
 transform reasons:
