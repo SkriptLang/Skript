@@ -452,23 +452,34 @@ final class CommandCompiler {
 			if (min != null || max != null) {
 				//noinspection rawtypes
 				Comparator comparator = Comparators.getComparator(type.getC(), type.getC());
-				if (comparator == null ||
-					(nativeMapping != null && !nativeMapping.supportsRange()) ||
-					(nativeMapping == null && !comparator.supportsOrdering())) {
-					String typeName = plural.plural() ? type.getName().getPlural() : type.getName().getSingular();
-					Skript.error(typeName + " arguments do not support minimum or maximum values.");
+				if (comparator == null || !comparator.supportsOrdering()) {
+					Skript.error(type.getName().getSingular() + " arguments do not support minimum or maximum values.");
 					return null;
+				}
+				if (nativeMapping != null && !nativeMapping.supportsRange()) { // native argument does not support ranges
+					if (nativeMapping.supportsPlural()) { // native mapping applies to single and plural arguments
+						Skript.error(type.getName().getSingular() + " arguments do not support minimum or maximum values.");
+						return null;
+					} else if (!plural.plural()) {
+						// since native mapping does not apply to plural, only error for single arguments
+						// plural arguments for this type will use our custom type, and thus only depend on the validated comparator
+						Skript.error("Single " + type.getName().getSingular() + " arguments do not support minimum or maximum values.");
+						return null;
+					}
 				}
 				//noinspection unchecked
 				if (min != null && max != null && comparator.compare(min, max) == Relation.GREATER) {
 					Skript.error("The minimum value must be less than or equal to the maximum value.");
 					return null;
 				}
-				if (nativeMapping != null && !nativeMapping.supportsPlural() && plural.plural()) {
-					Skript.error("Only single " + type.getName().getSingular() + " arguments support minimum or maximum values.");
-					return null;
-				}
 			}
+		} else if (typeMatcher.group(2) != null || typeMatcher.group(3) != null) {
+			Skript.error(type.getName().getSingular() + " arguments do not support minimum or maximum values.");
+			return null;
+		}
+		if (plural.plural() && !canBeParsed && !nativeMapping.supportsPlural()) {
+			Skript.error("Plural " + type.getName().getSingular() + " arguments are not supported.");
+			return null;
 		}
 
 		// next, parse the name
