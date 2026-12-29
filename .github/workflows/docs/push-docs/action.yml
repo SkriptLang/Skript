@@ -39,4 +39,9 @@ runs:
         git config user.email "${GIT_EMAIL}"
         git add -A
         git commit -m "${GIT_COMMIT_MESSAGE}" || (echo "Nothing to push!" && exit 0)
-        git push origin ${DOCS_REPO_BRANCH}
+        for i in 1 2 3 4 5
+        do
+          git pull --rebase -X theirs origin ${DOCS_REPO_BRANCH}
+          git push origin ${DOCS_REPO_BRANCH} && break
+          sleep 5
+        done

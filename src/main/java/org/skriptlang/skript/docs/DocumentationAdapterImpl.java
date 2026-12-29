@@ -228,9 +228,8 @@ class DocumentationAdapterImpl implements DocumentationAdapter {
 				.filter(Objects::nonNull)
 				.toList();
 			case Map<?, ?> map -> {
-				if (map.containsKey("origin")) {
-					//noinspection unchecked
-					if (!((Map<String, Object>) (map.get("origin"))).get("name").equals(addon().name())) {
+				if (map.containsKey("origin") && map.get("origin") instanceof Map<?, ?> originMap) {
+					if (!addon().name().equals(originMap.get("name"))) {
 						yield null;
 					}
 				}

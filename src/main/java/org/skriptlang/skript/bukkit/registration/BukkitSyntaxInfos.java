@@ -238,15 +238,10 @@ public final class BukkitSyntaxInfos {
 			List<EventValue<?, ?>> values = new ArrayList<>();
 			EventValueRegistry registry = adapter.addon().registry(EventValueRegistry.class);
 			try (BlockingLogHandler ignored = new BlockingLogHandler().start()) { // block any validation errors
-				for (Class<? extends org.bukkit.event.Event> event : events()) {
-					var eventValues = registry.elements(event);
-					for (var eventValue : eventValues) {
-						if (eventValue.validate(event) != EventValue.Validation.VALID) {
-							continue;
-						}
-						values.add(eventValue);
-					}
-				}
+				registry.elements().stream()
+					.filter(eventValue -> events().stream().anyMatch(event ->
+						eventValue.eventClass().isAssignableFrom(event) && eventValue.validate(event) == EventValue.Validation.VALID))
+					.forEach(values::add);
 			}
 			adapter.write("eventValues", values);
 		}

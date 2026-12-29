@@ -250,6 +250,7 @@ record DocumentationImpl(
 			if (deprecated) {
 				builder.deprecated();
 			}
+			additionalData.values().forEach(builder::addData);
 		}
 
 	}

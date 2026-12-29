@@ -203,10 +203,6 @@ public class SimpleEvents {
 				.examples("on quit:",
 						"on disconnect:")
 				.since("1.0 (simple disconnection)");
-		Skript.registerEvent("Respawn", SimpleEvent.class, PlayerRespawnEvent.class, "[player] respawn[ing]")
-				.description("Called when a player respawns via death or entering the end portal in the end. You should prefer this event over the [death](docs:Skript/EvtDeath) event as the player is technically alive when this event is called.")
-				.examples("on respawn:")
-				.since("1.0");
 		Skript.registerEvent("Sneak Toggle", SimpleEvent.class, PlayerToggleSneakEvent.class, "[player] toggl(e|ing) sneak", "[player] sneak toggl(e|ing)")
 				.description("Called when a player starts or stops sneaking. Use the [is sneaking](docs:Skript/CondIsSneaking) condition to get whether the player was sneaking before the event was called.")
 				.examples("# make players that stop sneaking jump",
