@@ -59,7 +59,7 @@ import static org.skriptlang.skript.bukkit.bossbar.BossBarUtils.nearest;
 @Example("""
 	command /createkeyedbar:
 		trigger:
-			set {_bar} to a keyed red bossbar with title "<red>My persistent red bar":
+			set {_bar} to a keyed red bossbar with key "mybar" with title "<red>My persistent red bar":
 				set progress of event-bossbar to 14%
 				set style of event-bossbar to 20 notches
 			loop all operators:
