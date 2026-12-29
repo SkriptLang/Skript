@@ -1,16 +1,19 @@
 package org.skriptlang.skript.bukkit.types;
 
+import ch.njol.skript.Skript;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.expressions.base.EventValueExpression;
 import ch.njol.util.Math2;
 import ch.njol.util.coll.CollectionUtils;
+import org.bukkit.entity.AbstractCubeMob;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Slime;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.Nullable;
 import org.skriptlang.skript.bukkit.types.EntityClassInfo.EntityChanger;
+import org.skriptlang.skript.lang.properties.Property;
 import org.skriptlang.skript.lang.properties.handlers.base.ExpressionPropertyHandler;
 
 public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
@@ -26,12 +29,20 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 					"shoot a zombie from the creeper")
 			.since("1.0")
 			.defaultExpression(new EventValueExpression<>(LivingEntity.class))
-			.changer(new EntityChanger());
+			.changer(new EntityChanger())
+			.property(Property.SIZE,
+				"The size of a slime type or phantom entity. Minimum and maximum size differ for each entity and newer Minecraft versions.",
+				Skript.instance(),
+				new LivingEntitySizeHandler());
 	}
 
-	private static class LivingEntitySizeHandler implements ExpressionPropertyHandler<LivingEntity, Integer> {
 
-		private static final int MAXIMUM_SLIME_SIZE = 127;
+	private static class LivingEntitySizeHandler implements ExpressionPropertyHandler<LivingEntity, Integer> {
+		//<editor-fold desc="living entity size handler" defaultstate="collapsed">
+
+		// TODO: Remove 'Slime" usage in favor of 'AbstractCubeMob' when MC 26.2+ is minimum supported version.
+		private static final boolean CUBE_MOB_EXISTS = Skript.classExists("org.bukkit.entity.AbstractCubeMob");
+		private static final int MAXIMUM_SLIME_SIZE = 127; // represented as 1-127 in API, 0-126 in NBT; we prefer latter
 		private static final int MAXIMUM_PHANTOM_SIZE = 64;
 
 		@Override
@@ -39,8 +50,9 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 			if (entity instanceof Phantom phantom) {
 				return phantom.getSize();
 			} else if (entity instanceof Slime slime) {
-				// Skript follows the nbt format of 0-126 for slimes, as bukkit uses a 1-127 value
 				return slime.getSize() - 1;
+			} else if (CUBE_MOB_EXISTS && entity instanceof AbstractCubeMob cubeMob) {
+				return cubeMob.getSize() - 1;
 			}
 			return null;
 		}
@@ -59,39 +71,39 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 			if (delta == null && mode != ChangeMode.RESET)
 				return;
 
-			double deltaSizeDouble = delta != null ? ((Number) delta[0]).doubleValue() : 0;
+			double deltaSizeDouble = delta == null ? 0 : ((Number) delta[0]).doubleValue();
 			if (Double.isNaN(deltaSizeDouble) || Double.isInfinite(deltaSizeDouble))
 				return;
-			// Due to how double to int conversions happen, we are required to reassign from delta to prevent integer overflows
-			int sizeDelta = delta != null ? ((Number) delta[0]).intValue() : 0;
+
+			int sizeDelta = delta == null ? 0 : ((Number) delta[0]).intValue();
 			if (mode == ChangeMode.REMOVE)
 				sizeDelta = -sizeDelta;
 
-			switch (mode) {
-				case ADD, REMOVE -> {
-					if (entity instanceof Phantom phantom) {
-						int newSize = Math2.fit(0, (phantom.getSize() + sizeDelta), MAXIMUM_PHANTOM_SIZE);
-						phantom.setSize(newSize);
-					} else if (entity instanceof Slime slime) {
-						int newSize = Math2.fit(1, (slime.getSize() + sizeDelta), MAXIMUM_SLIME_SIZE);
-						slime.setSize(newSize);
-					}
-				}
-				case SET, RESET -> {
-					if (entity instanceof Phantom phantom) {
-						phantom.setSize(Math2.fit(0, sizeDelta, MAXIMUM_PHANTOM_SIZE));
-					} else if (entity instanceof Slime slime) {
-						// Skript follows the nbt format of 0-126 for slimes, as bukkit uses a 1-127 value
-						slime.setSize(Math2.fit(1, sizeDelta+1, MAXIMUM_SLIME_SIZE));
-					}
-				}
+			if (entity instanceof Phantom phantom) {
+				phantom.setSize(getNewSize(mode, sizeDelta, phantom.getSize(), MAXIMUM_PHANTOM_SIZE));
+			} else if (entity instanceof Slime slime) {
+				if (mode == ChangeMode.SET)
+					sizeDelta++;
+				slime.setSize(getNewSize(mode, sizeDelta, slime.getSize(), MAXIMUM_SLIME_SIZE));
+			} else if (CUBE_MOB_EXISTS && entity instanceof AbstractCubeMob cubeMob) {
+				if (mode == ChangeMode.SET)
+					sizeDelta++;
+				cubeMob.setSize(getNewSize(mode, sizeDelta, cubeMob.getSize(), MAXIMUM_SLIME_SIZE));
 			}
+		}
+
+		private int getNewSize(ChangeMode mode, int delta, int current, int max) {
+			if (mode == ChangeMode.SET || mode == ChangeMode.RESET)
+				current = 0;
+			return Math2.fit(0, current + delta, max);
 		}
 
 		@Override
 		public @NotNull Class<Integer> returnType() {
 			return Integer.class;
 		}
+
+		//</editor-fold>
 	}
 
 }
