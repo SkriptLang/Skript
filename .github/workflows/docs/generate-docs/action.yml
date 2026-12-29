@@ -23,11 +23,6 @@ inputs:
     default: false
     type: boolean
 
-outputs:
-  DOCS_CHANGED:
-    description: "Whether the documentation has changed since the last push"
-    value: ${{ steps.generate.outputs.DOCS_CHANGED }}
-
 runs:
   using: 'composite'
   steps:
@@ -52,28 +47,6 @@ runs:
 
         # Sanitize expected existing file name
         src_file="${DOCS_FILE_NAME//\//-}.json"
-
-        # Compare generated file vs existing file for changes
-        cd $DOCS_OUTPUT_DIR
-        docs_changed=false
-        if [[ -f ${src_file} ]]; then
-          diff -qb ${src_file} Skript-docs.json || diff_exit_code=$?
-          # If diff exits with exit code 1, that means there were some differences
-          if [[ ${diff_exit_code} -eq 1 ]]; then
-            docs_changed=true
-          fi
-        else # generating these docs for the first time
-          docs_changed=true
-        fi
-
-        # Record status
-        if [[ ${docs_changed} == "true" ]]; then
-          echo "Documentation has changed since last push"
-          echo "DOCS_CHANGED=true" >> $GITHUB_OUTPUT
-        else
-          echo "Documentation hasn't changed since last push"
-          exit
-        fi
 
         # Replace existing file with generated file
         mv Skript-docs.json ${src_file}

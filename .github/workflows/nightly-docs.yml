@@ -42,7 +42,6 @@ jobs:
           docs_file_name: ${{ steps.configuration.outputs.BRANCH_NAME }}
           skript_repo_dir: ${{ steps.configuration.outputs.SKRIPT_REPO_DIR }}
       - name: Push nightly documentation
-        if: steps.generate.outputs.DOCS_CHANGED == 'true'
         uses: ./skript/.github/workflows/docs/push-docs
         with:
           docs_repo_dir: ${{ steps.configuration.outputs.DOCS_REPO_DIR }}
