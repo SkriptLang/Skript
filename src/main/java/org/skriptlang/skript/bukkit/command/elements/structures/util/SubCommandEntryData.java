@@ -544,8 +544,7 @@ public class SubCommandEntryData extends EntryData<Result> {
 					// last argument can be greedy
 					nativeType = StringArgumentType.greedyString();
 				} else {
-					nativeType = (ScriptArgumentType.ScriptStringArgument.HAS_PATTERN_ARGUMENT || SkriptConfig.enableLenientStringArguments.value())
-						? ScriptArgumentType.ScriptStringArgument.string() : StringArgumentType.string();
+					nativeType = ScriptArgumentType.ScriptStringArgument.string();
 				}
 				// we only want to override the suggestions method if we will actually provide them
 				if (data.type().getC() == OfflinePlayer.class) {

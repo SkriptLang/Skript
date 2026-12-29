@@ -1,6 +1,7 @@
 package org.skriptlang.skript.bukkit.command.custom;
 
 import ch.njol.skript.Skript;
+import ch.njol.skript.SkriptConfig;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.registry.RegistryClassInfo;
 import ch.njol.skript.lang.Literal;
@@ -51,7 +52,6 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -319,13 +319,15 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 	public static abstract sealed class ScriptStringArgument implements CustomArgumentType<String, String>
 		permits ScriptStringArgument.Pattern, ScriptStringArgument.Legacy {
 
-		public static final boolean HAS_PATTERN_ARGUMENT = Skript.isRunningMinecraft(26, 4);
+		private static final boolean HAS_PATTERN_ARGUMENT = Skript.isRunningMinecraft(26, 4);
 
-		public static ScriptStringArgument string() {
+		public static ArgumentType<String> string() {
 			if (HAS_PATTERN_ARGUMENT) {
 				return new ScriptStringArgument.Pattern();
+			} else if (SkriptConfig.enableLenientStringArguments.value()) {
+				return new ScriptStringArgument.Legacy();
 			}
-			return new ScriptStringArgument.Legacy();
+			return StringArgumentType.string();
 		}
 
 		private static final class Pattern extends ScriptStringArgument {
@@ -354,24 +356,7 @@ public class ScriptArgumentType<T> implements CustomArgumentType<Object, String>
 
 			@Override
 			public @NotNull ArgumentType<String> getNativeType() {
-				try {
-					Class<?> patternArgumentClass = Class.forName("net.minecraft.commands.arguments.PatternStringArgument");
-					Object nmsPatternArgument = patternArgumentClass.getConstructor(java.util.regex.Pattern.class, Optional.class)
-						.newInstance(ARGUMENT_PATTERN, Optional.empty());
-					//noinspection unchecked
-					ArgumentType<?> nativeType = (ArgumentType<String>) patternArgumentClass.getMethod("toBrigadier")
-						.invoke(nmsPatternArgument);
-					var apMethod = Class.forName("io.papermc.paper.command.brigadier.argument.VanillaArgumentProvider")
-						.getMethod("provider");
-					apMethod.setAccessible(true);
-					Object ap = apMethod.invoke(null);
-					var wrapMethod = ap.getClass().getDeclaredMethod("wrap", ArgumentType.class);
-					wrapMethod.setAccessible(true);
-					//noinspection unchecked
-					return (ArgumentType<String>) wrapMethod.invoke(ap, nativeType);
-				} catch (Exception e) {
-					throw new RuntimeException(e);
-				}
+				return ArgumentTypes.pattern(ARGUMENT_PATTERN);
 			}
 
 		}
