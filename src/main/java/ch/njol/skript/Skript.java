@@ -534,7 +534,7 @@ public final class Skript extends JavaPlugin implements Listener {
 		GlobalFileRegistry globalFileRegistry = new GlobalFileRegistry();
 		skript.storeRegistry(GlobalFileRegistry.class, globalFileRegistry);
 
-		globalFileRegistry.registerGlobal(new GlobalOptions(addon));
+		globalFileRegistry.registerGlobal(new GlobalOptions(skript));
 
 		// Now override the verbosity if test mode is enabled
 		if (TestMode.VERBOSITY != null)

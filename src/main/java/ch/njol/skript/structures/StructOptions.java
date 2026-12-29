@@ -8,6 +8,7 @@ import ch.njol.skript.doc.Name;
 import ch.njol.skript.doc.Since;
 import ch.njol.skript.lang.Literal;
 import ch.njol.skript.lang.OptionRegistry;
+import ch.njol.skript.lang.OptionRegistry.ScriptOptions;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
@@ -70,7 +71,11 @@ public class StructOptions extends Structure {
 	public void unload() {
 		Script script = getParser().getCurrentScript();
 		OptionRegistry optionRegistry = Skript.instance().registry(OptionRegistry.class);
-		optionRegistry.getLocalOptions(script).clear();
+
+		ScriptOptions options = optionRegistry.getLocalOptions(script);
+		if (options != null) { // script has multiple 'options' structures
+			options.clear();
+		}
 		script.removeData(OptionsData.class);
 	}
 

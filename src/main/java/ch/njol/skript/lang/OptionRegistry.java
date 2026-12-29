@@ -2,10 +2,10 @@ package ch.njol.skript.lang;
 
 import ch.njol.skript.ScriptLoader;
 import ch.njol.skript.Skript;
-import ch.njol.skript.SkriptAPIException;
 import ch.njol.skript.config.EntryNode;
 import ch.njol.skript.config.Node;
 import ch.njol.skript.config.SectionNode;
+import com.google.common.base.Preconditions;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.lang.script.Script;
@@ -38,7 +38,7 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 	/**
 	 * Stores the options of a single script, or the global options.
 	 */
-	public class ScriptOptions {
+	public final class ScriptOptions {
 
 		private final Map<String, String> options = new ConcurrentHashMap<>();
 		private final Script script;
@@ -57,10 +57,7 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 		 * @return The option's value
 		 */
 		public @Nullable String get(String option) {
-			if (option == null) {
-				throw new SkriptAPIException("option cannot be null");
-			}
-
+			Preconditions.checkArgument(option != null, "option cannot be null");
 			return options.get(option);
 		}
 
@@ -70,29 +67,21 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 		 * @param value The option's value, must not be null
 		 */
 		public void set(String option, String value) {
-			if (option == null) {
-				throw new SkriptAPIException("option cannot be null");
-			}
-
-			if (value == null) {
-				throw new SkriptAPIException("value cannot be null");
-			}
-
+			Preconditions.checkArgument(option != null, "option cannot be null");
+			Preconditions.checkArgument(value != null, "value cannot be null");
 			options.put(option, value);
 		}
 
 		/**
-		 * Deletes an option
+		 * Deletes an option. If there are no remaining options after the deletion,
+		 * the {@link ScriptOptions} for this script are completely deleted.
 		 * @param option The option's name, must not be null
 		 * @return Whether the option was deleted
 		 */
 		public boolean delete(String option) {
-			if (option == null) {
-				throw new SkriptAPIException("option cannot be null");
-			}
+			Preconditions.checkArgument(option != null, "option cannot be null");
 
 			boolean deleted = options.remove(option) != null;
-
 			if (deleted && options.isEmpty()) {
 				clear();
 			}
@@ -106,10 +95,7 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 		 * @return Whether the option exists.
 		 */
 		public boolean exists(String option) {
-			if (option == null) {
-				throw new SkriptAPIException("option cannot be null");
-			}
-
+			Preconditions.checkArgument(option != null, "option cannot be null");
 			return options.containsKey(option);
 		}
 
@@ -156,10 +142,7 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 	 * @return The script's options, or null if this script doesn't have local options
 	 */
 	public @Nullable ScriptOptions getLocalOptions(Script script) {
-		if (script == null) {
-			throw new SkriptAPIException("script cannot be null");
-		}
-
+		Preconditions.checkArgument(script != null, "script cannot be null");
 		return scriptOptions.get(script);
 	}
 
@@ -169,10 +152,7 @@ public class OptionRegistry implements Registry<OptionRegistry.ScriptOptions> {
 	 * @return The script's options.
 	 */
 	public ScriptOptions getOrCreateLocalOptions(Script script) {
-		if (script == null) {
-			throw new SkriptAPIException("script cannot be null");
-		}
-
+		Preconditions.checkArgument(script != null, "script cannot be null");
 		return scriptOptions.computeIfAbsent(script, ScriptOptions::new);
 	}
 

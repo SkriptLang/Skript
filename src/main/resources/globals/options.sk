@@ -2,7 +2,7 @@
 # This file lets you set options globally.
 # Options here will be available across all scripts.
 # Scripts can override a global option by creating an option with the same name as the global one.
-# When you edit this file, you must run '/sk reload globals'.
+# When you edit this file, you must run '/skript reload globals', and reload every script that uses these options.
 #
 # Example usage of this file:
 #

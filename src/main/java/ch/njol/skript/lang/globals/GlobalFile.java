@@ -36,7 +36,7 @@ public abstract class GlobalFile {
 	/**
 	 * Loads this global file.
 	 */
-	public void load() {
+	public final void load() {
 		onLoad();
 		isLoaded = true;
 	}
@@ -44,7 +44,7 @@ public abstract class GlobalFile {
 	/**
 	 * Unloads this global file.
 	 */
-	public void unload() {
+	public final void unload() {
 		onUnload();
 		isLoaded = false;
 	}
@@ -52,7 +52,7 @@ public abstract class GlobalFile {
 	/**
 	 * Reloads this global file. If the global file is not loaded, the method won't do anything.
 	 */
-	public void reload() {
+	public final void reload() {
 		if (!isLoaded) {
 			return;
 		}
@@ -99,14 +99,14 @@ public abstract class GlobalFile {
 	/**
 	 * @return The name of this GlobalFile
 	 */
-	public String name() {
+	public final String name() {
 		return name;
 	}
 
 	/**
 	 * @return The owner of this GlobalFile
 	 */
-	public SkriptAddon addon() {
+	public final SkriptAddon addon() {
 		return addon;
 	}
 

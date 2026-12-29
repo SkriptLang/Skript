@@ -35,6 +35,7 @@ public class GlobalFileRegistry implements Registry<GlobalFile> {
 				Files.createDirectory(globalsFolder.toPath());
 			} catch (IOException e) {
 				Skript.exception(e, "Couldn't create globals folder for " + globalFile.addon().name());
+				return;
 			}
 		}
 
@@ -51,6 +52,7 @@ public class GlobalFileRegistry implements Registry<GlobalFile> {
 			Files.deleteIfExists(globalFile.file.toPath());
 		} catch (IOException e) {
 			Skript.error("Couldn't unregister global file " + globalFile.name() + " for " + globalFile.addon().name());
+			return;
 		}
 
 		globalFiles.remove(globalFile);
@@ -71,7 +73,7 @@ public class GlobalFileRegistry implements Registry<GlobalFile> {
 	 */
 	public void reloadAll(SkriptAddon addon) {
 		globalFiles.forEach(globalFile -> {
-			if (globalFile.addon().equals(addon)) {
+			if (globalFile.addon().name().equals(addon.name())) {
 				globalFile.reload();
 			}
 		});
