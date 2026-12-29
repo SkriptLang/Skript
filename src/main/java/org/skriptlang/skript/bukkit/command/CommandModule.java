@@ -44,8 +44,10 @@ public class CommandModule extends HierarchicalAddonModule {
 			ExprCommandInput::register,
 			ExprCommandSender::register,
 			ExprCommandSuggestions::register,
+			ExprSentCommands::register,
 			ExprUnknownCommandMessage::register,
 			EvtCommand::register,
+			EvtPlayerCommandSend::register,
 			syntaxRegistry -> EvtUnknownCommand.register(syntaxRegistry, addon.registry(EventValueRegistry.class)),
 			syntaxRegistry -> StructCommand.register(addon, syntaxRegistry)
 		);

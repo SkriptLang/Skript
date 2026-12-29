@@ -103,11 +103,11 @@ parse:
 			trigger:
 				stop
 
-# expect error that only single number arguments support ranged
+# expect error that only locations cannot be ranged
 parse:
 	results: {-StructCommand::args::4::*}
 	code:
-		command /args_test_4 <x: numbers above 5>:
+		command /args_test_4 <x: location above 5>:
 			trigger:
 				stop
 
@@ -115,7 +115,15 @@ parse:
 parse:
 	results: {-StructCommand::args::5::*}
 	code:
-		command /args_test_4 <x: number greater than 10 and less than 5>:
+		command /args_test_5 <x: number greater than 10 and less than 5>:
+			trigger:
+				stop
+
+# expect error that plural location arguments are not supported
+parse:
+	results: {-StructCommand::args::6::*}
+	code:
+		command /args_test_6 <x: locations>:
 			trigger:
 				stop
 
@@ -234,8 +242,9 @@ test "StructCommand":
 	assert {-StructCommand::args::1::*} is "The argument name 'x' was already used."
 	assert {-StructCommand::args::2::*} is "text arguments do not support minimum or maximum values."
 	assert {-StructCommand::args::3::*} is not set
-	assert {-StructCommand::args::4::*} is "Only single number arguments support minimum or maximum values."
+	assert {-StructCommand::args::4::*} is "location arguments do not support minimum or maximum values."
 	assert {-StructCommand::args::5::*} is "The minimum value must be less than or equal to the maximum value."
+	assert {-StructCommand::args::6::*} is "Plural location arguments are not supported."
 	# parsing type hints
 	assert {-StructCommand::hints::1::*} is "Expected variable '{_x}' to be a text, but it is a number" with "Hint failed (%{StructCommand::hints::1::*}%)"
 	assert {-StructCommand::hints::2::*} is "Expected variable '{_x::*}' to be a text, but it is a number" with "Hint failed (%{StructCommand::hints::2::*}%)"

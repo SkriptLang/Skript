@@ -204,6 +204,7 @@ color codes reset formatting: true
 # manually for compatibility. This is done by default for compatibility.
 
 enable lenient text arguments: false
+# The following only applies to Minecraft 26.3 and older. On Minecraft 26.4 and newer, this configuration option has no effect.
 # Minecraft restricts regular text arguments to only contain letters, numbers, '_', '-', '.', and '+' unless surrounded by quotes.
 # By enabling this configuration option, Skript will accept all characters except whitespace.
 # However, it comes at the cost of disabling real-time command validation and argument highlighting for all subsequent arguments (after the text argument).

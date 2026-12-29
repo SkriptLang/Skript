@@ -82,7 +82,8 @@ public class ScriptSuggestionProvider {
 		if (suggestions == null) { // nothing explicitly set, rely on argument's default suggestions
 			if (argument instanceof ScriptArgumentType.Suggesting<?> scriptArgument) {
 				return scriptArgument.listSuggestions(context, builder, suggestionEvent.filteringMode);
-			} else if (argument instanceof CustomArgumentType<?, ?> customArgument) {
+			} else if (argument instanceof CustomArgumentType<?, ?> customArgument &&
+				!(argument instanceof ScriptArgumentType.SuggestionsProviderMarker)) {
 				// for other custom arguments, fallback to the native type
 				return customArgument.getNativeType().listSuggestions(context, builder);
 			}
