@@ -42,7 +42,7 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 
 		// TODO: Remove 'Slime" usage in favor of 'AbstractCubeMob' when MC 26.2+ is minimum supported version.
 		private static final boolean CUBE_MOB_EXISTS = Skript.classExists("org.bukkit.entity.AbstractCubeMob");
-		private static final int MAXIMUM_SLIME_SIZE = 127;
+		private static final int MAXIMUM_SLIME_SIZE = 127; // represented as 1-127 in API, 0-126 in NBT; we prefer latter
 		private static final int MAXIMUM_PHANTOM_SIZE = 64;
 
 		@Override
@@ -50,9 +50,9 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 			if (entity instanceof Phantom phantom) {
 				return phantom.getSize();
 			} else if (entity instanceof Slime slime) {
-				return slime.getSize();
+				return slime.getSize() - 1;
 			} else if (CUBE_MOB_EXISTS && entity instanceof AbstractCubeMob cubeMob) {
-				return cubeMob.getSize();
+				return cubeMob.getSize() - 1;
 			}
 			return null;
 		}
@@ -60,7 +60,7 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 		@Override
 		public Class<?> @Nullable [] acceptChange(ChangeMode mode) {
 			return switch (mode) {
-				case ADD, REMOVE, SET -> CollectionUtils.array(Integer.class);
+				case ADD, REMOVE, SET -> CollectionUtils.array(Number.class);
 				case RESET -> CollectionUtils.array();
 				default -> null;
 			};
@@ -71,21 +71,29 @@ public class LivingEntityClassInfo extends ClassInfo<LivingEntity> {
 			if (delta == null && mode != ChangeMode.RESET)
 				return;
 
-			int sizeDelta = delta != null ? ((Integer) delta[0]) : 0;
+			double deltaSizeDouble = delta == null ? 0 : ((Number) delta[0]).doubleValue();
+			if (Double.isNaN(deltaSizeDouble) || Double.isInfinite(deltaSizeDouble))
+				return;
+
+			int sizeDelta = delta == null ? 0 : ((Number) delta[0]).intValue();
 			if (mode == ChangeMode.REMOVE)
 				sizeDelta = -sizeDelta;
 
 			if (entity instanceof Phantom phantom) {
 				phantom.setSize(getNewSize(mode, sizeDelta, phantom.getSize(), MAXIMUM_PHANTOM_SIZE));
 			} else if (entity instanceof Slime slime) {
+				if (mode == ChangeMode.SET)
+					sizeDelta++;
 				slime.setSize(getNewSize(mode, sizeDelta, slime.getSize(), MAXIMUM_SLIME_SIZE));
 			} else if (CUBE_MOB_EXISTS && entity instanceof AbstractCubeMob cubeMob) {
+				if (mode == ChangeMode.SET)
+					sizeDelta++;
 				cubeMob.setSize(getNewSize(mode, sizeDelta, cubeMob.getSize(), MAXIMUM_SLIME_SIZE));
 			}
 		}
 
 		private int getNewSize(ChangeMode mode, int delta, int current, int max) {
-			if (mode == ChangeMode.SET)
+			if (mode == ChangeMode.SET || mode == ChangeMode.RESET)
 				current = 0;
 			return Math2.fit(0, current + delta, max);
 		}
