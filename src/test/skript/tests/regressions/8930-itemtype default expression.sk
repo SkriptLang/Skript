@@ -1,0 +1,17 @@
+using error catching
+
+test "regression 8930 - itemtype default expression parses":
+	parse:
+		set {_rarity} to item rarity
+	assert last parse logs is not set with "Omitting the item of 'item rarity' should parse now that itemtype has a default expression"
+
+test "regression 8930 - default itemtype comes from the event block":
+	set test-block to stone
+	assert event-itemtype is stone with "Default itemtype should be the event block, got %event-itemtype%"
+	assert item rarity is item rarity of stone with "Default item rarity should be the rarity of the event block, got %item rarity%"
+	set test-block to air
+
+test "regression 8930 - effect command with no block does not throw":
+	catch runtime errors:
+		execute console command "!send item rarity"
+	assert last caught runtime errors is not set with "A missing command block should not throw: %last caught runtime errors%"
