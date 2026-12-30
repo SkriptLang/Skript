@@ -3,6 +3,8 @@ test "book title":
 	assert {_i}'s title is not set with "non-existent book title failed"
 	set {_i}'s title to "aB1$😀"
 	assert case_equals({_i}'s title, "aB1$😀") is true with "set book title failed"
+	set {_i}'s title to ("quad" repeated 9 times)
+	assert {_i}'s title is ("quad" repeated 8 times) with "title was not successfully truncated"
 
 	# test legacy syntax
 	set {_i} to written book

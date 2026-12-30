@@ -233,7 +233,8 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 	 * @return Whether this is supertype of the given item type.
 	 */
 	public boolean isSupertypeOf(ItemType other) {
-		return new HashSet<>(types).containsAll(other.types);
+		//noinspection SlowListContainsAll - this list is likely to be incredibly small (often only a single element)
+		return types.containsAll(other.types);
 	}
 
 	public ItemType getItem() {
@@ -1121,7 +1122,11 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 		// restore data
 		fields.setFields(this);
 		if (missingIsWrappingItemStack) { // this is probably safe
-			this.isWrappingItemStack = canRepresentWrappingItemStack();
+			isWrappingItemStack = canRepresentWrappingItemStack();
+			if (isWrappingItemStack && globalMeta != null) {
+				types.getFirst().setItemMeta(globalMeta);
+				globalMeta = null;
+			}
 		}
 	}
 
@@ -1356,7 +1361,9 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 	 * @param meta New item meta.
 	 */
 	public void setItemMeta(ItemMeta meta) {
-		globalMeta = meta;
+		if (types.size() != 1) { // don't track a global meta for a single item
+			globalMeta = meta;
+		}
 
 		// Apply new meta to all datas
 		for (ItemData data : types) {
@@ -1365,7 +1372,7 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 	}
 
 	/**
-	 * Clears item meta from this type. Metas which individual item dates may
+	 * Clears item meta from this type. Metas which individual item datas may
 	 * have will not be touched.
 	 */
 	public void clearItemMeta() {

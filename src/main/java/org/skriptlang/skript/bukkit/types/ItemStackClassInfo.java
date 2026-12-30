@@ -7,7 +7,6 @@ import ch.njol.skript.bukkitutil.ItemUtils;
 import ch.njol.skript.classes.Changer;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.classes.ClassInfo;
-import ch.njol.skript.classes.ConfigurationSerializer;
 import ch.njol.skript.classes.Parser;
 import ch.njol.skript.classes.Serializer;
 import ch.njol.skript.expressions.base.EventValueExpression;
@@ -57,7 +56,7 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 				.iterator())
 			.parser(new ItemStackParser())
 			.cloner(ItemStack::clone)
-			.serializer(new ConfigurationSerializer<>())
+			.serializer(new ItemStackSerializer())
 			.defaultExpression(new EventValueExpression<>(ItemStack.class))
 			.property(Property.AMOUNT,
 				"The number of items in this stack. Can be set.",
@@ -117,6 +116,15 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 		@Override
 		public Fields serialize(ItemStack itemStack) {
 			Fields fields = new Fields();
+			if (itemStack.getType().isAir()) {
+				fields.putPrimitive("isEmpty", true);
+				return fields;
+			}
+			if (itemStack.getAmount() <= 0 || itemStack.getAmount() > 99) {
+				fields.putPrimitive("amount", itemStack.getAmount());
+				itemStack = itemStack.clone();
+				itemStack.setAmount(1);
+			}
 			fields.putObject("data", itemStack.serializeAsBytes());
 			return fields;
 		}
@@ -139,11 +147,21 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 			}
 			//</editor-fold>
 
+			if (fields.hasField("isEmpty")) {
+				return ItemStack.empty();
+			}
+
 			byte[] data = fields.getObject("data", byte[].class);
 			if (data == null) {
 				throw new StreamCorruptedException();
 			}
-			return ItemStack.deserializeBytes(data);
+			ItemStack itemStack = ItemStack.deserializeBytes(data);
+
+			if (fields.hasField("amount")) {
+				itemStack.setAmount(fields.getPrimitive("amount", int.class));
+			}
+
+			return itemStack;
 		}
 
 		@Override
@@ -212,10 +230,14 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 			boolean hasBookContent = item.hasData(DataComponentTypes.WRITTEN_BOOK_CONTENT);
 			if (hasBookContent || item.getType() == Material.WRITTEN_BOOK) {
 				String title = delta == null ? "" : LegacyComponentSerializer.legacySection().serialize((Component) delta[0]);
+				if (title.length() > 32) { // 32 is the Minecraft limit
+					title = title.substring(0, 32);
+				}
 				WrittenBookContent newContent;
 				if (hasBookContent) {
+					final String finalTitle = title;
 					newContent = BookUtils.modifyWrittenContent(item.getData(DataComponentTypes.WRITTEN_BOOK_CONTENT),
-						content -> content.title(title));
+						content -> content.title(finalTitle));
 				} else {
 					newContent = WrittenBookContent.writtenBookContent(Filtered.of(title, title), BookUtils.getDefaultAuthor(item)).build();
 				}
