@@ -138,6 +138,7 @@ final class SkriptImpl implements Skript {
 		private final String name;
 		private final Localizer localizer;
 		private final Origin origin;
+		private volatile boolean sharesInMetrics;
 
 		SkriptAddonImpl(Skript skript, Class<?> source, String name, @Nullable Localizer localizer) {
 			this.skript = skript;
@@ -200,6 +201,16 @@ final class SkriptImpl implements Skript {
 		@Override
 		public Localizer localizer() {
 			return localizer;
+		}
+
+		@Override
+		public void shareInMetrics() {
+			sharesInMetrics = true;
+		}
+
+		@Override
+		public boolean sharesInMetrics() {
+			return sharesInMetrics;
 		}
 
 	}

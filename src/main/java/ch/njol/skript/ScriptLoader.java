@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.skriptlang.skript.bukkit.text.TextComponentParser;
 import org.skriptlang.skript.lang.script.Script;
+import org.skriptlang.skript.lang.script.ScriptData;
 import org.skriptlang.skript.lang.script.ScriptWarning;
 import org.skriptlang.skript.lang.structure.Structure;
 import org.skriptlang.skript.util.event.EventRegistry;
@@ -576,6 +577,7 @@ public class ScriptLoader {
 						parser.setCurrentStructure(structure);
 						parser.setNode(loadingInfo.nodeMap.get(structure));
 
+						long start = System.nanoTime();
 						try {
 							if (!structure.preLoad()) {
 								loadingInfo.structures.remove(structure);
@@ -586,6 +588,8 @@ public class ScriptLoader {
 							Skript.exception(e, "An error occurred while trying to preLoad a Structure.");
 							loadingInfo.structures.remove(structure);
 							return true;
+						} finally {
+							loadingInfo.parseNanos[0] += System.nanoTime() - start;
 						}
 						return false;
 					});
@@ -605,6 +609,7 @@ public class ScriptLoader {
 						parser.setCurrentStructure(structure);
 						parser.setNode(loadingInfo.nodeMap.get(structure));
 
+						long start = System.nanoTime();
 						try {
 							if (!structure.load()) {
 								loadingInfo.structures.remove(structure);
@@ -615,6 +620,8 @@ public class ScriptLoader {
 							Skript.exception(e, "An error occurred while trying to load a Structure.");
 							loadingInfo.structures.remove(structure);
 							return true;
+						} finally {
+							loadingInfo.parseNanos[0] += System.nanoTime() - start;
 						}
 						return false;
 					});
@@ -629,6 +636,7 @@ public class ScriptLoader {
 						parser.setCurrentStructure(structure);
 						parser.setNode(loadingInfo.nodeMap.get(structure));
 
+						long start = System.nanoTime();
 						try {
 							if (!structure.postLoad()) {
 								loadingInfo.structures.remove(structure);
@@ -639,6 +647,8 @@ public class ScriptLoader {
 							Skript.exception(e, "An error occurred while trying to postLoad a Structure.");
 							loadingInfo.structures.remove(structure);
 							return true;
+						} finally {
+							loadingInfo.parseNanos[0] += System.nanoTime() - start;
 						}
 						return false;
 					});
@@ -647,6 +657,7 @@ public class ScriptLoader {
 					// trigger events
 					scripts.forEach(loadingInfo -> {
 						Script script = loadingInfo.script;
+						script.addData(new ParseTime(loadingInfo.parseNanos[0]));
 
 						parser.setActive(script);
 						parser.setNode(script.getConfig().getMainNode());
@@ -676,7 +687,17 @@ public class ScriptLoader {
 			});
 	}
 
-	private record LoadingScriptInfo(Script script, List<Structure> structures, Map<Structure, Node> nodeMap) { }
+	private record LoadingScriptInfo(Script script, List<Structure> structures, Map<Structure, Node> nodeMap,
+									 long[] parseNanos) { }
+
+	/**
+	 * How long a script took to parse when it last loaded: creating its structures, then their pre-load, load and post-load.
+	 * With several loader threads, the times of different scripts overlap.
+	 *
+	 * @param nanos the time taken, in nanoseconds
+	 */
+	@ApiStatus.Internal
+	public record ParseTime(long nanos) implements ScriptData { }
 
 	/**
 	 * Creates a script and loads the provided config into it.
@@ -688,6 +709,7 @@ public class ScriptLoader {
 		if (config.getFile() == null)
 			throw new IllegalArgumentException("A config must have a file to be loaded.");
 
+		long start = System.nanoTime();
 		ParserInstance parser = getParser();
 		Map<Structure, Node> nodeMap = new HashMap<>();
 		List<Structure> structures = new ArrayList<>();
@@ -737,6 +759,7 @@ public class ScriptLoader {
 		} finally {
 			parser.setInactive();
 		}
+		long parseNanos = System.nanoTime() - start;
 
 		// In always sync task, enable stuff
 		Callable<Void> callable = () -> {
@@ -768,7 +791,7 @@ public class ScriptLoader {
 			}
 		}
 
-		return new LoadingScriptInfo(script, structures, nodeMap);
+		return new LoadingScriptInfo(script, structures, nodeMap, new long[] {parseNanos});
 	}
 
 	/*

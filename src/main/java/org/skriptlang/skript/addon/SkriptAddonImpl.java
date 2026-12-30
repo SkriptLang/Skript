@@ -83,6 +83,16 @@ class SkriptAddonImpl {
 		}
 
 		@Override
+		public void shareInMetrics() {
+			throw new UnsupportedOperationException("Cannot change an unmodifiable addon's metrics visibility");
+		}
+
+		@Override
+		public boolean sharesInMetrics() {
+			return addon.sharesInMetrics();
+		}
+
+		@Override
 		public void loadModules(AddonModule... modules) {
 			throw new UnsupportedOperationException("Cannot load modules using an unmodifiable addon");
 		}
