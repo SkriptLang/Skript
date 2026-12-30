@@ -31,6 +31,11 @@ public class PropExprViewers extends PropertyBaseExpression<ExpressionPropertyHa
 	}
 
 	@Override
+	public boolean isSingle() {
+		return false;
+	}
+
+	@Override
 	public Property<ExpressionPropertyHandler<?, ?>> getProperty() {
 		return Property.VIEWERS;
 	}
