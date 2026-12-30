@@ -29,6 +29,8 @@ import org.skriptlang.skript.bukkit.tags.elements.expressions.ExprTagsOf;
 import org.skriptlang.skript.bukkit.tags.elements.expressions.ExprTagsOfType;
 import org.skriptlang.skript.lang.comparator.Comparators;
 import org.skriptlang.skript.lang.comparator.Relation;
+import org.skriptlang.skript.lang.properties.Property;
+import org.skriptlang.skript.lang.properties.handlers.base.ExpressionPropertyHandler;
 
 public class TagModule extends HierarchicalAddonModule {
 
@@ -70,7 +72,12 @@ public class TagModule extends HierarchicalAddonModule {
 				public String toVariableNameString(Tag<?> tag) {
 					return toString(tag, 0);
 				}
-			}));
+			})
+			.property(Property.KEY,
+				"The namespaced key of a Minecraft tag, as text. Cannot be changed.",
+				addon,
+				ExpressionPropertyHandler.of(tag -> tag.getKey().toString(), String.class)));
+
 
 		// compare tags by keys, not by object instance.
 		Comparators.registerComparator(Tag.class, Tag.class, (a, b) -> Relation.get(a.getKey().equals(b.getKey())));
@@ -98,8 +105,8 @@ public class TagModule extends HierarchicalAddonModule {
 	 * @param input the input object to determine the keyed value, can be of type Entity,
 	 *              EntityData, ItemType, ItemStack, Slot, Block, or BlockData.
 	 * @return a Keyed array corresponding to the input's type, or null if the input is null
-	 *         or if no corresponding Keyed value can be determined. ItemTypes may return multiple values,
-	 *         though everything else will return a single element array.
+	 * or if no corresponding Keyed value can be determined. ItemTypes may return multiple values,
+	 * though everything else will return a single element array.
 	 */
 	@Contract(value = "null -> null", pure = true)
 	public static @Nullable Keyed[] getKeyed(Object input) {
@@ -109,7 +116,8 @@ public class TagModule extends HierarchicalAddonModule {
 			return null;
 		if (input instanceof Entity entity) {
 			value = entity.getType();
-		} if (input instanceof EntityData<?> data) {
+		}
+		if (input instanceof EntityData<?> data) {
 			value = EntityUtils.toBukkitEntityType(data);
 		} else if (input instanceof ItemType itemType) {
 			values = itemType.getMaterials();

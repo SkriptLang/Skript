@@ -15,7 +15,10 @@ public class PropertiesModule extends HierarchicalAddonModule {
 
 	@Override
 	protected void loadSelf(SkriptAddon addon) {
-		register(addon, PropExprScale::register);
+		register(addon,
+			PropExprKey::register,
+			PropExprScale::register
+		);
 		if (SkriptConfig.useTypeProperties.value()) { // not using canLoad since this should only gate old properties, not new ones
 			register(addon,
 				PropCondContains::register,

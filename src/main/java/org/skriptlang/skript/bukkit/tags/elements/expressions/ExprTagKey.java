@@ -13,7 +13,7 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 @Description("The namespaced key of a minecraft tag. This takes the form of \"namespace:key\", e.g. \"minecraft:dirt\".")
 @Example("broadcast namespaced keys of the tags of player's tool")
 @Example("""
-	if the key of {_my-tag} is "minecraft:stone":
+	if the namespaced key of {_my-tag} is "minecraft:stone":
 		return true
 	""")
 @Since("2.10")
@@ -26,7 +26,7 @@ public class ExprTagKey extends SimplePropertyExpression<Tag<?>, String> {
 			infoBuilder(
 					ExprTagKey.class,
 					String.class,
-					"[namespace[d]] key[s]",
+					"namespace[d] key[s]",
 					"minecrafttags",
 					false
 				)

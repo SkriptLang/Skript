@@ -1,0 +1,44 @@
+test "key of minecraft tag":
+	set {_tag} to tag "dirt"
+	assert key of {_tag} is "minecraft:dirt" with "key of dirt tag was wrong, got '%key of {_tag}%'"
+	assert the key of tag "minecraft:dirt" is "minecraft:dirt" with "explicit namespaced dirt tag key was wrong"
+	assert {_tag}'s key is "minecraft:dirt" with "possessive tag key was wrong"
+
+	assert key of block tag "slabs" is "minecraft:slabs" with "block tag key was wrong"
+	assert key of entity tag "minecraft:skeletons" is "minecraft:skeletons" with "entity tag key was wrong"
+
+test "namespaced key of minecraft tag still works":
+	set {_tag} to tag "dirt"
+	assert namespaced key of {_tag} is "minecraft:dirt" with "namespaced key of dirt tag was wrong"
+	assert namespace key of {_tag} is "minecraft:dirt" with "namespace key of dirt tag was wrong"
+	assert namespaced key of {_tag} is key of {_tag} with "namespaced key and key property returned different values"
+
+test "keys of multiple tags":
+	set {_tags::*} to tag "dirt" and tag "sand"
+	set {_keys::*} to keys of {_tags::*}
+	assert {_keys::*} contains "minecraft:dirt" with "plural tag keys did not include dirt"
+	assert {_keys::*} contains "minecraft:sand" with "plural tag keys did not include sand"
+	assert size of {_keys::*} is 2 with "plural tag keys had the wrong size"
+
+test "key of custom tag":
+	register an item tag named "key_property_test" using oak log, stone, and podzol
+	assert key of custom tag "key_property_test" is "skript:key_property_test" with "custom tag key was wrong"
+
+test "key of type without key property":
+	parse:
+		set {_key} to key of "hello"
+	assert last parse logs is set with "key of a text should fail to parse"
+	assert last parse logs contain "key property" with "key of a text did not mention the missing key property"
+
+	parse:
+		set {_key} to key of 5
+	assert last parse logs is set with "key of a number should fail to parse"
+	assert last parse logs contain "key property" with "key of a number did not mention the missing key property"
+
+test "tag key cannot be changed":
+	set {_tag} to tag "dirt"
+	parse:
+		set key of {_tag} to "minecraft:stone"
+	assert last parse logs is set with "setting a tag key should fail to parse"
+	assert last parse logs contain "can't be set" with "setting a tag key did not report that it cannot be set"
+	assert key of {_tag} is "minecraft:dirt" with "tag key changed after a rejected set"
