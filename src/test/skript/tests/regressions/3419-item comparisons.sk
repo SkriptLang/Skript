@@ -170,3 +170,11 @@ test "item comparisons":
 	set {_a} to dirt named "<gradient:red:gold>Colorful Dirt"
 	set {_b} to dirt named "<gradient:red:gold>Colorful Dirt"
 	assert {_a} is {_b}
+
+	# itemstack based syntaxes changing meta
+	set {_a} to a written book
+	set {_b} to a written book
+	set title of {_b} to "alice"
+	assert {_b} is {_a} with "written book with a title is not a written book"
+	set title of {_a} to "bob"
+	assert {_b} is not {_a} with "written book with a title is a written book with a different title"

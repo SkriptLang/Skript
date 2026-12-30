@@ -25,6 +25,7 @@ import org.skriptlang.skript.bukkit.text.TextComponentParser;
 import java.io.NotSerializableException;
 import java.io.StreamCorruptedException;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 
 public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
@@ -71,6 +72,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 	 * ItemStack, which is used for everything but serialization.
 	 */
 	@Nullable ItemStack stack;
+	transient @Nullable ItemMeta originalMeta;
 
 	/**
 	 * When this ItemData represents a block, this contains information to
@@ -112,8 +114,10 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 
 	public ItemData(Material type, int amount) {
 		this.type = type;
-		if (type.isItem())
+		if (type.isItem()) {
 			this.stack = ItemStack.of(type, Math.abs(amount));
+			this.originalMeta = stack.getItemMeta();
+		}
 		this.blockValues = BlockCompat.INSTANCE.getBlockValues(type);
 	}
 
@@ -124,6 +128,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 
 	public ItemData(ItemStack stack, @Nullable BlockValues values) {
 		this.stack = stack;
+		this.originalMeta = stack.getItemMeta();
 		this.type = stack.getType();
 		this.blockValues = values;
 
@@ -147,8 +152,10 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 
 	public ItemData(BlockData blockData) {
 		this.type = blockData.getMaterial();
-		if (type.isItem())
+		if (type.isItem()) {
 			this.stack = new ItemStack(type);
+			this.originalMeta = stack.getItemMeta();
+		}
 		this.blockValues = BlockCompat.INSTANCE.getBlockValues(blockData);
 	}
 
@@ -316,6 +323,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 	 * @return If this item has the flag.
 	 */
 	private boolean hasFlag(int flag) {
+		checkForMetaChange();
 		return (itemFlags & flag) != 0;
 	}
 
@@ -365,6 +373,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 	 * @return True if is an alias or unmodified clone
 	 */
 	public boolean isAlias() {
+		checkForMetaChange();
 		return isAlias || (itemFlags == 0 && blockValues == null);
 	}
 
@@ -387,6 +396,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 		}
 		if (itemData.stack != null) {
 			itemData.stack = itemData.stack.clone();
+			itemData.originalMeta = itemData.stack.getItemMeta();
 		}
 		return itemData;
 	}
@@ -418,6 +428,21 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 		itemFlags |= ItemFlags.CHANGED_TAGS;
 	}
 
+	private void checkForMetaChange() {
+		if (stack == null) {
+			return;
+		}
+		// we can exit early if this stack is already marked as changed
+		// otherwise, compare against original meta
+		// stack may not have meta so we check for null too
+		if ((itemFlags & ItemFlags.CHANGED_TAGS) != 0 || Objects.equals(originalMeta, stack.getItemMeta())) {
+			return;
+		}
+		isAlias = false;
+		plain = false;
+		itemFlags |= ItemFlags.CHANGED_TAGS;
+	}
+
 	public int getDurability() {
 		if (stack == null)
 			return 0; // no damage?
@@ -439,6 +464,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 	 * @return Whether this item type is 'plain'
 	 */
 	public boolean isPlain() {
+		checkForMetaChange();
 		return plain;
 	}
 
@@ -511,6 +537,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 		data.itemForm = itemForm;
 		if (stack != null) {
 			data.stack = new ItemStack(type, 1);
+			data.originalMeta = data.stack.getItemMeta();
 			// note: there is a bulk copy method, but we need to be sure a change is actually applied
 			//noinspection rawtypes
 			for (DataComponentType.Valued type : COPYABLE_FOR_BASE) {
