@@ -77,7 +77,11 @@ public class ExprParticleWithData extends SimpleExpression<ParticleEffect> {
 	protected ParticleEffect @Nullable [] get(Event event) {
 		Object data = effectInfo.dataSupplier().getData(event, expressions, parseResult);
 		if (data == null) {
-			error("Could not obtain required data for " + ParticleEffect.toString(effectInfo.effect(), 0));
+			if (effectInfo.effect() == Particle.TRAIL) {
+				error("The trail particle needs a target location, but none was provided at runtime.");
+			} else {
+				error("Could not obtain required data for " + ParticleEffect.toString(effectInfo.effect(), 0));
+			}
 			return null;
 		}
 		ParticleEffect effect = ParticleEffect.of(effectInfo.effect());
