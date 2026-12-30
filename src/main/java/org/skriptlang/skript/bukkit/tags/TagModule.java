@@ -29,6 +29,8 @@ import org.skriptlang.skript.bukkit.tags.elements.expressions.ExprTagsOf;
 import org.skriptlang.skript.bukkit.tags.elements.expressions.ExprTagsOfType;
 import org.skriptlang.skript.lang.comparator.Comparators;
 import org.skriptlang.skript.lang.comparator.Relation;
+import org.skriptlang.skript.lang.properties.Property;
+import org.skriptlang.skript.lang.properties.handlers.base.ExpressionPropertyHandler;
 
 public class TagModule extends HierarchicalAddonModule {
 
@@ -70,7 +72,11 @@ public class TagModule extends HierarchicalAddonModule {
 				public String toVariableNameString(Tag<?> tag) {
 					return toString(tag, 0);
 				}
-			}));
+			})
+			.property(Property.KEY,
+				"The namespaced key of a Minecraft tag, as text. Cannot be changed.",
+				addon,
+				ExpressionPropertyHandler.of(tag -> tag.getKey().toString(), String.class)));
 
 		// compare tags by keys, not by object instance.
 		Comparators.registerComparator(Tag.class, Tag.class, (a, b) -> Relation.get(a.getKey().equals(b.getKey())));

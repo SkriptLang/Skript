@@ -317,6 +317,13 @@ public record Property<Handler extends PropertyHandler<?>>(
 		Skript.instance(),
 		ExpressionPropertyHandler.class);
 
+	public static final Property<ExpressionPropertyHandler<?,?>> KEY = Property.of(
+		"key",
+		"The key of something.",
+		"INSERT VERSION",
+		Skript.instance(),
+		ExpressionPropertyHandler.class);
+
 	/**
 	 * Register all Skript's default properties. Should be done prior to loading classinfos.
 	 */
@@ -325,6 +332,7 @@ public record Property<Handler extends PropertyHandler<?>>(
 		CONTAINS.register();
 		DISPLAY_NAME.register();
 		IS_EMPTY.register();
+		KEY.register();
 		NAME.register();
 		NUMBER.register();
 		PROGRESS.register();
