@@ -1,0 +1,39 @@
+test "equip effect with equipment in abnormal slots":
+	spawn a zombie at test-location:
+		set {_entity} to entity
+		unequip entity's equipment
+
+	equip {_entity} with a saddle
+	assert the helmet slot of {_entity} is a saddle with "Equip effect did not place saddle in head slot when the entity was not a horselike"
+	unequip a saddle from {_entity}
+	assert the helmet slot of {_entity} is air with "Equip effect did not unequip saddle from zombie's head slot"
+	equip {_entity} with a wolf armor
+	assert the helmet slot of {_entity} is a wolf armor with "Equip effect did not place wolf armor in head slot when the entity was not a wolf"
+	unequip a wolf armor from {_entity}
+	assert the helmet slot of {_entity} is air with "Equip effect did not unequip wolf armor from zombie's head slot"
+	equip {_entity} with a diamond chestplate
+	unequip golden chestplate from {_entity}
+	assert the chestplate of {_entity} is diamond chestplate with "Equip effect unequipped chestplate due to spurious item comparison"
+	equip {_entity} with a diamond chestplate
+	unequip diamond chestplate named "cleetus" from {_entity}
+	assert the chestplate of {_entity} is diamond chestplate with "Equip effect wrongly unequipped chestplate due to the unequip expression sharing an item type"
+	unequip {_entity}'s equipment
+	set {_entity}'s head slot to iron chestplate
+	unequip iron chestplate from {_entity}
+	assert the head slot of {_entity} is air with "Equip effect failed to remove chestplate from head slot "
+	kill {_entity}
+
+	set {_saddle} to a saddle named "custom name"
+	spawn a horse at test-location:
+		set {_entity} to entity
+
+	equip {_entity} with {_saddle}
+	assert {_entity}'s saddle slot is saddle named "custom name" with "Equip effect did not maintain saddle item data when equipping to horse"
+	kill {_entity}
+
+	spawn a pig at test-location:
+		set {_entity} to entity
+	equip {_entity} with {_saddle}
+	assert {_entity}'s saddle slot is saddle named "custom name" with "Equip effect did not maintain saddle item data when equipping to pig"
+	kill {_entity}
+
