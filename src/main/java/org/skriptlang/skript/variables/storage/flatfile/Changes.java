@@ -22,12 +22,20 @@ import java.util.TreeSet;
  */
 final class Changes {
 
-	// the last row for each name, or null if it was deleted last. Sorted, to be merged with the compacted rows.
-	// only the row's line is kept, since that's a lot smaller than a split row. it's split again when passed on
+	/**
+	 * The pending rows for each name. We only keep the last one to prevent overwrites from ballooning changes.
+	 * If it was deleted, the value is null.
+	 */
 	private final TreeMap<String, @Nullable String> rows = new TreeMap<>();
-	// the prefixes of deleted lists, only keeping the superset of lists (a::* clear means a::b::* clear doesn't need tracking)
+
+	/**
+	 * the prefixes of deleted lists, only keeping the superset of lists (a::* clear means a::b::* clear doesn't need tracking)
+	 */
 	private final TreeSet<String> cleared = new TreeSet<>();
-	// how many valid rows were read
+
+	/**
+	 * how many valid rows were read
+	 */
 	private long count;
 
 	/**
