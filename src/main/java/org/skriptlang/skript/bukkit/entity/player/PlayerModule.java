@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerRespawnEvent;
 import org.skriptlang.skript.addon.AddonModule;
 import org.skriptlang.skript.addon.HierarchicalAddonModule;
 import org.skriptlang.skript.addon.SkriptAddon;
+import org.skriptlang.skript.bukkit.BukkitModule;
 import org.skriptlang.skript.bukkit.entity.player.elements.effects.*;
 import org.skriptlang.skript.bukkit.entity.player.elements.events.*;
 import org.skriptlang.skript.bukkit.entity.player.elements.expressions.*;
@@ -30,7 +31,13 @@ public class PlayerModule extends HierarchicalAddonModule {
 			CondRespawnLocation::register,
 			EffBan::register,
 			EffKick::register,
-			syntaxRegistry -> EvtPlayerGameModeChange.register(syntaxRegistry, eventValueRegistry),
+			EvtAttemptAttack::register,
+			EvtPlayerCommandSend::register,
+			EvtPlayerEnterChunk::register,
+			EvtPlayerFirstJoin::register,
+			EvtPlayerLevelChange::register,
+			EvtPlayerSignBook::register,
+			EvtResourcePackResponse::register,
 			ExprChatFormat::register,
 			ExprChatMessage::register,
 			ExprChatRecipients::register,
@@ -44,6 +51,13 @@ public class PlayerModule extends HierarchicalAddonModule {
 			ExprQuitMessage::register,
 			ExprRespawnLocation::register
 		);
+
+		BukkitModule.register(moduleRegistry(addon), eventValueRegistry,
+			EvtClick::register,
+			EvtPlayerEditBook::register,
+			EvtPlayerGameModeChange::register
+		);
+
 		if (Skript.classExists("io.papermc.paper.event.player.PlayerPickBlockEvent")) {
 			register(addon,
 				EvtPlayerPickItem::register,
