@@ -22,7 +22,6 @@ import java.util.function.Function;
  */
 final class VariableRefresher {
 
-
 	private static final long TIME_BETWEEN_PASSES = TimeUnit.MINUTES.toNanos(5);
 	private static final int CHECK_EVERY = 32; // how often to check the budget
 	private SavedVariableHashes saved = new SavedVariableHashes(0); // what's saved, as of the last pass

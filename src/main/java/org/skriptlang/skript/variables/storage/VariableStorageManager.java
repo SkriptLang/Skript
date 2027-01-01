@@ -110,8 +110,7 @@ public final class VariableStorageManager {
 	 * @param names       the names users can give as the {@code type}, such as {@code csv}; matched ignoring case
 	 * @param <T>         the class of the storages it creates
 	 * @return true if the type was registered, false if one of its names is already used by another type
-	 * @throws IllegalArgumentException if this class, a subclass or a superclass of it is already registered,
-	 *                                  or no names (or blank ones) are given
+	 * @throws IllegalArgumentException if no names (or blank ones) are given
 	 * @throws IllegalStateException    if storages have already been set up, so the type could never be used
 	 */
 	public synchronized <T extends VariableStorage> boolean register(SkriptAddon addon, Class<T> storage,
@@ -120,13 +119,6 @@ public final class VariableStorageManager {
 		if (started || loading)
 			throw new IllegalStateException("Storage types must be registered before variables are loaded: " + storage.getName());
 		StorageType<T> type = new StorageType<>(addon, storage, constructor, names); // checks the names
-		for (StorageType<?> registered : types) {
-			Class<?> other = registered.storageClass();
-			if (other.isAssignableFrom(storage) || storage.isAssignableFrom(other)) {
-				throw new IllegalArgumentException("Can't register " + storage.getName() + " as a storage type, since "
-					+ (other == storage ? "it is" : "the related class " + other.getName() + " is") + " already registered");
-			}
-		}
 		for (StorageType<?> registered : types) {
 			if (registered.sharesNameWith(type))
 				return false;

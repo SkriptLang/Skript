@@ -16,7 +16,7 @@ import static org.junit.Assert.*;
 public class VariableStorageManagerRegistrationTest {
 
 	/**
-	 * A subclass of {@link RecordingStorage}, to check that related classes can't both be registered.
+	 * A subclass of {@link RecordingStorage}, to check that related classes can both be registered.
 	 */
 	static class SubRecordingStorage extends RecordingStorage {
 	}
@@ -52,22 +52,30 @@ public class VariableStorageManagerRegistrationTest {
 		assertEquals(OtherStorageUnrelated.class, types.get(1).storageClass());
 	}
 
-	@Test(expected = IllegalArgumentException.class)
-	public void theSameClassTwiceThrows() {
-		manager.register(null, RecordingStorage.class, unused(), "csv");
-		manager.register(null, RecordingStorage.class, unused(), "other");
+	@Test
+	public void theSameClassCanBeRegisteredUnderDifferentNames() {
+		RecordingStorage first = new RecordingStorage(), second = new RecordingStorage();
+		assertTrue(manager.register(null, RecordingStorage.class, (addon, type) -> first, "csv"));
+		assertTrue(manager.register(null, RecordingStorage.class, (addon, type) -> second, "other"));
+		// each name uses the constructor it was registered with
+		assertSame(first, manager.typeFor("csv").create("csv"));
+		assertSame(second, manager.typeFor("other").create("other"));
 	}
 
-	@Test(expected = IllegalArgumentException.class)
-	public void aSubclassOfARegisteredClassThrows() {
-		manager.register(null, RecordingStorage.class, unused(), "csv");
-		manager.register(null, SubRecordingStorage.class, unused(), "other");
+	@Test
+	public void aSubclassOfARegisteredClassCanBeRegistered() {
+		assertTrue(manager.register(null, RecordingStorage.class, unused(), "csv"));
+		assertTrue(manager.register(null, SubRecordingStorage.class, unused(), "other"));
+		assertEquals(RecordingStorage.class, manager.typeFor("csv").storageClass());
+		assertEquals(SubRecordingStorage.class, manager.typeFor("other").storageClass());
 	}
 
-	@Test(expected = IllegalArgumentException.class)
-	public void aSuperclassOfARegisteredClassThrows() {
-		manager.register(null, SubRecordingStorage.class, unused(), "csv");
-		manager.register(null, RecordingStorage.class, unused(), "other");
+	@Test
+	public void aSuperclassOfARegisteredClassCanBeRegistered() {
+		assertTrue(manager.register(null, SubRecordingStorage.class, unused(), "csv"));
+		assertTrue(manager.register(null, RecordingStorage.class, unused(), "other"));
+		assertEquals(SubRecordingStorage.class, manager.typeFor("csv").storageClass());
+		assertEquals(RecordingStorage.class, manager.typeFor("other").storageClass());
 	}
 
 	@Test

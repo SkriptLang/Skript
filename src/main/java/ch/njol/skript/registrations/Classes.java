@@ -739,17 +739,10 @@ public abstract class Classes {
 		// temporary
 		assert Bukkit.isPrimaryThread();
 
-		// one serializer is reused on the main thread, unless a value's serializer serializes another value
-		boolean reuse = !mainThreadSerializerInUse && Bukkit.getServer() != null && Bukkit.isPrimaryThread();
-		ClassesBufferedSerializer serializer;
-		if (reuse) {
-			if (mainThreadSerializer == null)
-				mainThreadSerializer = new ClassesBufferedSerializer();
-			serializer = mainThreadSerializer;
-			mainThreadSerializerInUse = true;
-		} else {
+		ClassesBufferedSerializer serializer = SERIALIZER.get();
+		if (serializer.inUse) // a value's serializer is serializing another value
 			serializer = new ClassesBufferedSerializer();
-		}
+		serializer.inUse = true;
 		try {
 			if (!serializer.serialize(object)) // value cannot be saved
 				return null;
@@ -757,14 +750,12 @@ public abstract class Classes {
 			assert roundTrips(object, value);
 			return value;
 		} finally {
-			if (reuse)
-				mainThreadSerializerInUse = false;
+			serializer.inUse = false;
 		}
 	}
 
-	// reused by serialize(Object) on the main thread, so saving a value allocates no buffer or stream
-	private static @Nullable ClassesBufferedSerializer mainThreadSerializer;
-	private static boolean mainThreadSerializerInUse;
+	private static final ThreadLocal<ClassesBufferedSerializer> SERIALIZER =
+		ThreadLocal.withInitial(ClassesBufferedSerializer::new);
 
 	/**
 	 * Checks that a serialized value deserializes back to what was saved. Only called in an assert.

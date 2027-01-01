@@ -26,6 +26,7 @@ public final class ClassesBufferedSerializer implements BufferedSerializer {
 	// a buffer grown bigger than this by one large value is dropped afterwards, rather than kept forever
 	private static final int MAX_KEPT_CAPACITY = 64 * 1024;
 
+	boolean inUse;
 	private Buffer buffer = new Buffer();
 	private @Nullable DefaultYggdrasilOutputStream stream; // created when first needed, once Yggdrasil is set up
 	// what is stripped off the front of each value's bytes, per class info

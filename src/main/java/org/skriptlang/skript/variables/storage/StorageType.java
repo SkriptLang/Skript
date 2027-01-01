@@ -80,6 +80,8 @@ record StorageType<T extends VariableStorage>(SkriptAddon addon, Class<T> storag
 
 	@Override
 	public boolean equals(Object o) {
+		if (o == this)
+			return true;
 		return o instanceof StorageType<?> other && addon == other.addon && storageClass == other.storageClass
 			&& constructor == other.constructor && Arrays.equals(names, other.names);
 	}

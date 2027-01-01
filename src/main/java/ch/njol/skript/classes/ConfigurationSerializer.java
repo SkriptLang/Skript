@@ -1,15 +1,14 @@
 package ch.njol.skript.classes;
 
-import java.io.NotSerializableException;
-import java.io.StreamCorruptedException;
-
+import ch.njol.yggdrasil.Fields;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.jetbrains.annotations.Nullable;
 
-import ch.njol.yggdrasil.Fields;
+import java.io.NotSerializableException;
+import java.io.StreamCorruptedException;
 
 /**
  * Uses strings for serialisation because the whole ConfigurationSerializable interface is badly documented, and especially DelegateDeserialization doesn't work well with
@@ -57,9 +56,9 @@ public class ConfigurationSerializer<T extends ConfigurationSerializable> extend
 	public static String serializeCS(final ConfigurationSerializable o) {
 		if (mainThreadYamlInUse || Bukkit.getServer() == null || !Bukkit.isPrimaryThread())
 			return saveToString(new YamlConfiguration(), o);
+		if (mainThreadYaml == null)
+			mainThreadYaml = new YamlConfiguration();
 		YamlConfiguration y = mainThreadYaml;
-		if (y == null)
-			mainThreadYaml = y = new YamlConfiguration();
 		mainThreadYamlInUse = true;
 		try {
 			return saveToString(y, o);

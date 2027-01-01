@@ -108,7 +108,7 @@ public class Variables {
 	 * @param names       the names users can give as the {@code type}, such as {@code csv}; matched ignoring case
 	 * @param <T>         the class of the storages it creates
 	 * @return true if the type was registered, false if one of its names is already used by another type
-	 * @throws IllegalArgumentException if the class, or a related one, is already registered, or no names are given
+	 * @throws IllegalArgumentException if no names (or blank ones) are given
 	 * @throws IllegalStateException    if variables have already been loaded
 	 */
 	public static <T extends VariableStorage> boolean registerStorage(SkriptAddon addon, Class<T> storage,
