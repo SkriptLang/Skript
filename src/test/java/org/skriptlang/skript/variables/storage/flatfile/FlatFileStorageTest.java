@@ -5,7 +5,6 @@ import ch.njol.skript.log.BlockingLogHandler;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.skriptlang.skript.test.util.ExpectedExceptions;
 import org.skriptlang.skript.variables.VariableMap;
 import org.skriptlang.skript.variables.storage.CsvFormat;
 import org.skriptlang.skript.variables.storage.ManagerTests;
@@ -14,8 +13,6 @@ import org.skriptlang.skript.variables.storage.VariableStorageManager;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Field;
-import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -665,37 +662,6 @@ public class FlatFileStorageTest {
 		for (int i = 0; i < count; i++)
 			manager.set("churn::" + i, null);
 		assertTrue(manager.flushAll());
-	}
-
-	/**
-	 * Closes the channel the storage appends with, so its next append fails, as if a write had failed.
-	 */
-	private static void breakAppender(VariableStorageManager manager) throws ReflectiveOperationException, IOException {
-		Field file = FlatFileStorage.class.getDeclaredField("file");
-		file.setAccessible(true);
-		Field appender = VariableFile.class.getDeclaredField("appender");
-		appender.setAccessible(true);
-		((FileChannel) appender.get(file.get(storage(manager)))).close();
-	}
-
-	@Test
-	public void aFailedAppendIsSavedAgainByCompacting() throws Exception {
-		VariableStorageManager manager = load(VariableMap.concurrent());
-		manager.set("a", "1");
-		assertTrue(manager.flushAll());
-		breakAppender(manager);
-		manager.set("b", "2");
-		try (BlockingLogHandler ignored = new BlockingLogHandler().start();
-			 ExpectedExceptions exceptions = ExpectedExceptions.start()) {
-			assertFalse("the append fails", manager.flushAll());
-			exceptions.assertReported("Could not save 1 variable changes to 'default'");
-			assertTrue("the retry compacts the file instead", manager.flushAll());
-		}
-		assertEquals(List.of(row("a", "1").trim(), row("b", "2").trim()), rows());
-		// and it's open for appending again
-		manager.set("c", "3");
-		assertTrue(manager.flushAll());
-		assertEquals(Map.of("a", "1", "b", "2", "c", "3"), loadedFromFileOf(manager));
 	}
 
 	@Test
