@@ -2,6 +2,7 @@ package ch.njol.skript;
 
 import org.jetbrains.annotations.Unmodifiable;
 import org.skriptlang.skript.Skript;
+import org.skriptlang.skript.addon.AddonModule;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.localization.Localizer;
 import org.skriptlang.skript.registration.SyntaxRegistry;
@@ -90,6 +91,12 @@ final class ModernSkriptBridge {
 		public Localizer localizer() {
 			return unmodifiableSkript.localizer();
 		}
+
+		@Override
+		public void loadModules(AddonModule... modules) {
+			unmodifiableSkript.loadModules(modules);
+		}
+
 	}
 
 }

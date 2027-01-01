@@ -1,7 +1,6 @@
 package ch.njol.skript.skcommand;
 
 import ch.njol.skript.Skript;
-import ch.njol.skript.doc.Documentation;
 import ch.njol.skript.localization.Language;
 import ch.njol.skript.localization.PluralizingArgsMessage;
 import ch.njol.skript.test.runner.TestMode;
@@ -32,12 +31,9 @@ public class SkriptCommand implements TabExecutor {
 			new ListCommand(),
 			new InfoCommand(),
 			new UpdateCommand(),
-			new RestoreCommand()
+			new RestoreCommand(),
+			new GenDocsCommand()
 		));
-
-		if (TestMode.GEN_DOCS || Documentation.isDocsTemplateFound()) {
-			SUB_COMMANDS.add(new GenDocsCommand());
-		}
 
 		if (TestMode.DEV_MODE) {
 			SUB_COMMANDS.add(new TestCommand());
