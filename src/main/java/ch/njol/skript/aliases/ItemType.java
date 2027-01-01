@@ -576,12 +576,6 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 	 * @see #removeFrom(List...)
 	 */
 	public @Nullable ItemStack getRandom() {
-		if (isWrappingItemStack) {
-			ItemStack stack = types.getFirst().getStack();
-			assert stack != null;
-			stack.setAmount(getAmount());
-			return stack;
-		}
 		List<ItemData> datas = types.stream()
 			.filter(data -> data.stack != null)
 			.toList();
@@ -592,6 +586,20 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 		is = is.clone();
 		is.setAmount(getAmount());
 		return is;
+	}
+
+	/**
+	 * @return If this ItemType is marked as simply wrapping an ItemStack, it returns the live stack (be careful).
+	 * Otherwise, this method is equivalent to {@link #getRandom()}.
+	 */
+	public @Nullable ItemStack getSourceElseRandom() {
+		if (isWrappingItemStack) {
+			ItemStack stack = types.getFirst().getStack();
+			assert stack != null;
+			stack.setAmount(getAmount());
+			return stack;
+		}
+		return getRandom();
 	}
 
 	/**
@@ -1428,6 +1436,7 @@ public class ItemType implements Unit, Iterable<ItemData>, Container<ItemStack>,
 		for (ItemData data : types) {
 			copy.add_(data.getBaseCopy());
 		}
+		copy.isWrappingItemStack = this.isWrappingItemStack;
 		return copy;
 	}
 

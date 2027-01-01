@@ -65,7 +65,7 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 			.property(Property.TITLE,
 				"An item's title. This currently only applies to signed books.",
 				Skript.instance(),
-				new ItemTypeTitleHandler());
+				new ItemStackTitleHandler());
 	}
 
 	private static class ItemStackParser extends Parser<ItemStack> {
@@ -205,7 +205,7 @@ public class ItemStackClassInfo extends ClassInfo<ItemStack> {
 		//</editor-fold>
 	}
 
-	private static class ItemTypeTitleHandler implements ExpressionPropertyHandler<ItemStack, Component> {
+	private static class ItemStackTitleHandler implements ExpressionPropertyHandler<ItemStack, Component> {
 		//<editor-fold desc="item type title handler" defaultstate="collapsed">
 		@Override
 		public @Nullable Component convert(ItemStack item) {

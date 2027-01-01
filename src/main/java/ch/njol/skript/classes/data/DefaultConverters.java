@@ -127,7 +127,7 @@ public class DefaultConverters {
 		Converters.registerConverter(EntityData.class, EntityType.class, data -> new EntityType(data, -1));
 
 		// ItemType - ItemStack
-		Converters.registerConverter(ItemType.class, ItemStack.class, ItemType::getRandom);
+		Converters.registerConverter(ItemType.class, ItemStack.class, ItemType::getSourceElseRandom);
 		Converters.registerConverter(ItemStack.class, ItemType.class, ItemType::new);
 
 		// Experience - XpOrbData

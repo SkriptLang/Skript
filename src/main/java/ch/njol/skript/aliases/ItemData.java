@@ -388,6 +388,7 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 
 	@Override
 	public ItemData clone() {
+		checkForMetaChange();
 		ItemData itemData;
 		try {
 			itemData = (ItemData) super.clone();
@@ -396,7 +397,9 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 		}
 		if (itemData.stack != null) {
 			itemData.stack = itemData.stack.clone();
-			itemData.originalMeta = itemData.stack.getItemMeta();
+			if (itemData.originalMeta != null) {
+				itemData.originalMeta = itemData.originalMeta.clone();
+			}
 		}
 		return itemData;
 	}
@@ -519,6 +522,11 @@ public class ItemData implements Cloneable, YggdrasilExtendedSerializable {
 		}
 
 		fields.setFields(this); // Everything but ItemStack and Material
+		// set original meta if not marked as changed
+		// otherwise we can't recover it, but it doesn't matter then
+		if (this.stack != null && (itemFlags & ItemFlags.CHANGED_TAGS) == 0) {
+			this.originalMeta = stack.getItemMeta();
+		}
 	}
 
 	private static final DataComponentType.Valued<?>[] COPYABLE_FOR_BASE = new DataComponentType.Valued[]{
