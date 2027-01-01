@@ -34,6 +34,7 @@ public class ExprWorldSeed extends PropertyExpression<World, Long> {
 				    "%worlds%'[s] seed[s]"
 				)
 				.supplier(ExprWorldSeed::new)
+				.priority(PropertyExpression.DEFAULT_PRIORITY)
 				.build()
 		);
 	}

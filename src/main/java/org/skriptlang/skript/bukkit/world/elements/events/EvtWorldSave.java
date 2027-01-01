@@ -5,7 +5,6 @@ import ch.njol.skript.lang.LiteralList;
 import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxStringBuilder;
-import org.bukkit.World;
 import org.bukkit.event.Event;
 import org.bukkit.event.world.WorldSaveEvent;
 import org.jetbrains.annotations.Nullable;
@@ -18,7 +17,7 @@ public class EvtWorldSave extends SkriptEvent {
 		syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY, BukkitSyntaxInfos.Event.builder(EvtWorldSave.class, "World Save")
 			.supplier(EvtWorldSave::new)
 			.addEvent(WorldSaveEvent.class)
-			.addPatterns("world sav(e|ing) [of %-worlds%]")
+			.addPatterns("world sav(e|ing) [of %-strings%]")
 			.addDescription("""
 				Called when a world is saved to disk.
 				Usually all worlds are saved simultaneously, \
@@ -37,14 +36,14 @@ public class EvtWorldSave extends SkriptEvent {
 			.build());
 	}
 
-	private @Nullable Literal<World> world;
+	private @Nullable Literal<String> worldName;
 
 	@Override
 	@SuppressWarnings("unchecked")
 	public boolean init(Literal<?>[] args, int matchedPattern, ParseResult parseResult) {
 		if (args[0] != null) {
-			world = (Literal<World>) args[0];
-			if (world.getAnd() && world instanceof LiteralList<World> list)
+			worldName = (Literal<String>) args[0];
+			if (worldName.getAnd() && worldName instanceof LiteralList<String> list)
 				list.invertAnd();
 		}
 		return true;
@@ -52,19 +51,19 @@ public class EvtWorldSave extends SkriptEvent {
 
 	@Override
 	public boolean check(Event event) {
-		if (world == null)
+		if (worldName == null)
 			return true;
 
 		WorldSaveEvent worldEvent = (WorldSaveEvent) event;
 
-		return world.check(event, world -> world.equals(worldEvent.getWorld()));
+		return worldName.check(event, worldName -> worldName.equals(worldEvent.getWorld().getName()));
 	}
 
 	@Override
 	public String toString(@Nullable Event event, boolean debug) {
 		return new SyntaxStringBuilder(event, debug)
 			.append("world save")
-			.appendIf(world != null,"of", world)
+			.appendIf(worldName != null,"of", worldName)
 			.toString();
 	}
 

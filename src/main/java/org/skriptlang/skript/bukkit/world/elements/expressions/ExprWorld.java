@@ -17,6 +17,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
 import org.skriptlang.skript.registration.SyntaxRegistry;
 
 @Name("World")
@@ -62,9 +63,9 @@ public class ExprWorld extends PropertyExpression<Object, World> {
 			// - the source expr was the event-value
 			// check the event anyway since it casts for us
 			if (event instanceof PlayerTeleportEvent playerEvent) {
-				if (getTime() == 1) {
+				if (getTime() == EventValue.Time.FUTURE.value()) {
 					return playerEvent.getTo().getWorld();
-				} else if (getTime() == -1) {
+				} else if (getTime() == EventValue.Time.PAST.value()) {
 					return playerEvent.getFrom().getWorld();
 				}
 			}
