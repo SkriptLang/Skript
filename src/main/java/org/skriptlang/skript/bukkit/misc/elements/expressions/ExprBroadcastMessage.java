@@ -27,7 +27,7 @@ import org.skriptlang.skript.registration.SyntaxRegistry;
 		set broadcast message to "<light green>[BROADCAST] %broadcast message%"
 	""")
 @Since("2.10")
-@Events("broadcast")
+@Events("broadcast message")
 public class ExprBroadcastMessage extends SimpleExpression<Component> implements EventRestrictedSyntax {
 
 	public static void register(SyntaxRegistry syntaxRegistry) {

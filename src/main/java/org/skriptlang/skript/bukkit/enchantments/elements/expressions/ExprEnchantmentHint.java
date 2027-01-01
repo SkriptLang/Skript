@@ -1,6 +1,5 @@
 package org.skriptlang.skript.bukkit.enchantments.elements.expressions;
 
-import ch.njol.skript.classes.Changer;
 import ch.njol.skript.classes.Changer.ChangeMode;
 import ch.njol.skript.doc.Description;
 import ch.njol.skript.doc.Events;
@@ -30,7 +29,7 @@ import static org.skriptlang.skript.registration.DefaultSyntaxInfos.Expression.b
 	on enchant:
 		send "You got at least %the enchantment hint%!"
 	""")
-@Events("enchant")
+@Events("item enchant")
 @Since("2.16")
 public class ExprEnchantmentHint extends SimpleExpression<Enchantment> implements EventRestrictedSyntax {
 

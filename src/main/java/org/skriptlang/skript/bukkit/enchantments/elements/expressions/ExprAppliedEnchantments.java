@@ -30,7 +30,7 @@ import static org.skriptlang.skript.registration.DefaultSyntaxInfos.Expression.b
     on enchant:
     	set the applied enchantments to sharpness 10 and fire aspect 5
     """)
-@Events("enchant")
+@Events("item enchant")
 @Since("2.5")
 public class ExprAppliedEnchantments extends SimpleExpression<EnchantmentType> implements EventRestrictedSyntax {
 
