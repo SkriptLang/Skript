@@ -6,6 +6,7 @@ import org.skriptlang.skript.addon.HierarchicalAddonModule;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.common.elements.effects.*;
 import org.skriptlang.skript.common.elements.expressions.*;
+import org.skriptlang.skript.common.options.OptionsModule;
 import org.skriptlang.skript.common.properties.PropertiesModule;
 import org.skriptlang.skript.common.types.*;
 
@@ -16,6 +17,7 @@ public class CommonModule extends HierarchicalAddonModule {
 	@Override
 	public Iterable<AddonModule> children() {
 		return List.of(
+			new OptionsModule(this),
 			new PropertiesModule(this)
 		);
 	}

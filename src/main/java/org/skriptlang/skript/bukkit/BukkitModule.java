@@ -14,6 +14,7 @@ import org.skriptlang.skript.bukkit.damagesource.DamageSourceModule;
 import org.skriptlang.skript.bukkit.enchantments.EnchantmentModule;
 import org.skriptlang.skript.bukkit.entity.EntityModule;
 import org.skriptlang.skript.bukkit.fishing.FishingModule;
+import org.skriptlang.skript.bukkit.globals.GlobalsModule;
 import org.skriptlang.skript.bukkit.input.InputModule;
 import org.skriptlang.skript.bukkit.item.ItemModule;
 import org.skriptlang.skript.bukkit.itemcomponents.ItemComponentModule;
@@ -48,6 +49,7 @@ public class BukkitModule extends HierarchicalAddonModule {
 			new EnchantmentModule(this),
 			new EntityModule(this),
 			new FishingModule(this),
+			new GlobalsModule(this),
 			new InputModule(this),
 			new ItemModule(this),
 			new ItemComponentModule(this),

@@ -47,7 +47,8 @@ public class TestModule implements AddonModule {
 			StructTestCase::register,
 			StructParse::register,
 			StructTestEntryContainer::register,
-			StructTestSubValidators::register
+			StructTestSubValidators::register,
+			StructGlobalOptions::register
 		);
 	}
 

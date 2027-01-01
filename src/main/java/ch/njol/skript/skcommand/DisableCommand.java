@@ -31,6 +31,7 @@ class DisableCommand extends SubCommand {
 
 	public DisableCommand() {
 		super("disable");
+		args("all", "<script>");
 	}
 
 	@Override

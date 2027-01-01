@@ -131,6 +131,7 @@ class ScriptCommandUtils {
 				options.add("config");
 				options.add("aliases");
 				options.add("scripts");
+				options.add("globals");
 			}
 		}
 		return options;
