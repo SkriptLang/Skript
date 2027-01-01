@@ -30,7 +30,7 @@ import static org.skriptlang.skript.registration.DefaultSyntaxInfos.Expression.b
 	on enchant:
 		send "Cost: %the displayed enchanting cost%" to player
 	""")
-@Events("enchant")
+@Events("item enchant")
 @Since("2.5")
 public class ExprEnchantingExpCost extends SimpleExpression<Integer> implements EventRestrictedSyntax {
 
