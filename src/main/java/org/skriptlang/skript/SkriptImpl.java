@@ -127,11 +127,6 @@ final class SkriptImpl implements Skript {
 		return addon.localizer();
 	}
 
-	@Override
-	public void loadModules(AddonModule... modules) {
-		addon.loadModules(modules);
-	}
-
 	private static final class SkriptAddonImpl implements SkriptAddon {
 
 		private final Skript skript;
