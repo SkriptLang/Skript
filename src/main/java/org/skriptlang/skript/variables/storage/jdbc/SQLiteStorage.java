@@ -24,6 +24,7 @@ import java.util.Locale;
  * file open, like a database browser, instead of failing the save right away.
  */
 public class SQLiteStorage extends JdbcStorage {
+
 	/**
 	 * @param registeringAddon the addon that registered this storage's type
 	 * @param type             the type name the config picked this storage with, such as {@code sqlite}
@@ -57,18 +58,24 @@ public class SQLiteStorage extends JdbcStorage {
 	protected List<String> schemaSql(String table, String metaTable) {
 		return List.of(
 			// make the main table (name, type, value, version)
-			"CREATE TABLE IF NOT EXISTS " + table + " (name TEXT NOT NULL PRIMARY KEY, type TEXT, value BLOB, "
-				+ "version INTEGER NOT NULL) WITHOUT ROWID",
+			"""
+				CREATE TABLE IF NOT EXISTS %s (\
+				name TEXT NOT NULL PRIMARY KEY, \
+				type TEXT, \
+				value BLOB, \
+				version INTEGER NOT NULL\
+				) WITHOUT ROWID""".formatted(table),
 			// make the meta table (overall version tracker, basically), with initial values 0,0
-			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)",
-			"INSERT OR IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
+			"CREATE TABLE IF NOT EXISTS %s (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)".formatted(metaTable),
+			"INSERT OR IGNORE INTO %s (id, version) VALUES (0, 0)".formatted(metaTable));
 	}
 
 	@Override
 	protected String upsertSql(String table) {
-		return "INSERT INTO " + table + " (name, type, value, version) VALUES (?, ?, ?, ?) "
-			+ "ON CONFLICT(name) DO UPDATE SET "
-			+ "type = excluded.type, value = excluded.value, version = excluded.version";
+		return """
+			INSERT INTO %s (name, type, value, version) VALUES (?, ?, ?, ?) \
+			ON CONFLICT(name) DO UPDATE SET \
+			type = excluded.type, value = excluded.value, version = excluded.version""".formatted(table);
 	}
 
 	@Override
@@ -82,4 +89,5 @@ public class SQLiteStorage extends JdbcStorage {
 	protected boolean requiresFile() {
 		return true;
 	}
+
 }

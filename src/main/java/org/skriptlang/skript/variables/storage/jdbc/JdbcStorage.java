@@ -129,7 +129,7 @@ public abstract class JdbcStorage extends VariableStorage {
 		if (connection == null) {
 			connection = connect();
 			try {
-				setUp(connection);              // autocommit still on: SQLite can't switch to WAL inside a transaction
+				setUp(connection); // autocommit still on: SQLite can't switch to WAL inside a transaction
 				connection.setAutoCommit(false);
 			} catch (SQLException e) {
 				closeQuietly(connection);
