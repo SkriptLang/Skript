@@ -105,12 +105,12 @@ repositories {
 }
 
 dependencies {
-	compileOnly("org.skriptlang:skript:2.18.0")
+    compileOnly("org.skriptlang:skript:2.18.0")
 }
 
 // For 2.17.2 and older
 dependencies {
-	compileOnly("com.github.SkriptLang:Skript:2.17.2")
+    compileOnly("com.github.SkriptLang:Skript:2.17.2")
 }
 ```
 
