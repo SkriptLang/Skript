@@ -26,6 +26,7 @@ public class WorldModule extends HierarchicalAddonModule {
 		super(parentModule);
 	}
 
+	@Override
 	public Iterable<AddonModule> children() {
 		return List.of(new WorldBorderModule(this));
 	}
