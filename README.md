@@ -65,11 +65,13 @@ Information about every syntax, tutorials, and API docs are available at **[docs
 
 Need help with a script? Start with the [docs](#documentation), then ask:
 
+- [Official Skript Discord](https://discord.gg/ZPsZAg6ygu)
 - [skUnity Forums](https://forums.skunity.com)
 - [skUnity Discord](https://discord.gg/0l3WlzBPKX7WNjkf)
 - [Skript Chat Discord](https://discord.gg/V4qFVnh)
 
 Looking for documentation about addons?
+
 - [skUnity Docs](https://docs.skunity.com/)
 - [SkriptHub Docs](https://skripthub.net/docs)
 - [skdocs](https://skdocs.org/)
@@ -176,7 +178,7 @@ Running the tests is easy:
 ```
 
 `quickTest` runs the test suite on newest supported server version.\
-`skriptTestJava21` (1.21.5+) runs the tests on Java 21 supported versions.\
+`skriptTestJava21` (1.21.7+) runs the tests on Java 21 supported versions.\
 `skriptTestJava25` (26.1+) runs the tests on Java 25 supported versions.\
 `skriptTest` runs the tests on all versions.
 
