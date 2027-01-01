@@ -105,7 +105,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.github.SkriptLang:Skript:2.17.1")
+	compileOnly("org.skriptlang:skript:2.18.0")
+}
+
+// For 2.17.2 and older
+dependencies {
+	compileOnly("com.github.SkriptLang:Skript:2.17.2")
 }
 ```
 
@@ -120,9 +125,17 @@ dependencies {
 </repositories>
 
 <dependency>
+    <groupId>org.skriptlang</groupId>
+    <artifactId>skript</artifactId>
+    <version>2.18.0</version>
+    <scope>provided</scope>
+</dependency>
+
+<!-- For 2.17.2 and older -->
+<dependency>
     <groupId>com.github.SkriptLang</groupId>
     <artifactId>Skript</artifactId>
-    <version>2.17.1</version>
+    <version>2.17.2</version>
     <scope>provided</scope>
 </dependency>
 ```
