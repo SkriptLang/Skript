@@ -59,11 +59,15 @@ public class SQLiteStorage extends JdbcStorage {
 	protected List<String> schemaSql(String table, String metaTable) {
 		return List.of(
 			// make the main table (name, type, value)
-			"CREATE TABLE IF NOT EXISTS " + table + " (name TEXT NOT NULL PRIMARY KEY, type TEXT NOT NULL, "
-				+ "value BLOB NOT NULL) WITHOUT ROWID",
+			"""
+				CREATE TABLE IF NOT EXISTS %s (\
+				name TEXT NOT NULL PRIMARY KEY, \
+				type TEXT NOT NULL, \
+				value BLOB NOT NULL\
+				) WITHOUT ROWID""".formatted(table),
 			// the meta table holds the version counter with id 0
-			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)",
-			"INSERT OR IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
+			"CREATE TABLE IF NOT EXISTS %s (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)".formatted(metaTable),
+			"INSERT OR IGNORE INTO %s (id, version) VALUES (0, 0)".formatted(metaTable));
 	}
 
 	@Override
@@ -71,8 +75,11 @@ public class SQLiteStorage extends JdbcStorage {
 		StringJoiner updates = new StringJoiner(", ");
 		for (String column : columns.subList(1, columns.size()))
 			updates.add(column + " = excluded." + column);
-		return "INSERT INTO " + table + " (" + String.join(", ", columns) + ") VALUES " + upsertValues(columns.size(), rows)
-			+ " ON CONFLICT(" + columns.get(0) + ") DO UPDATE SET " + updates;
+		return """
+			INSERT INTO %s (%s) VALUES %s \
+			ON CONFLICT(%s) DO UPDATE SET %s""".formatted(
+				table, String.join(", ", columns), upsertValues(columns.size(), rows),
+				columns.get(0), updates);
 	}
 
 	@Override

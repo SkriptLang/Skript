@@ -390,7 +390,7 @@ public abstract class JdbcStorage extends VariableStorage {
 			}
 			// value length check
 			if (change.value != null && change.value.data.length > maxValueLength()) {
-				skipUnsavable(change.name, "its value is " + change.value.data.length + " bytes, and it only accepts up to "
+				skipUnsavable(change.name, "its value is " + change.value.data.length + " bytes, but it only accepts up to "
 					+ maxValueLength());
 				continue;
 			}
@@ -447,7 +447,7 @@ public abstract class JdbcStorage extends VariableStorage {
 
 	private void skipUnsavable(String name, String reason) {
 		if (reportedUnsavable.add(name))
-			Skript.error("The variable '" + name + "' can't be saved to the database '" + getName() + "', since " + reason
+			Skript.error("The variable '" + name + "' can't be saved to the database '" + getName() + "', because " + reason
 				+ ". It's kept until the server stops");
 	}
 

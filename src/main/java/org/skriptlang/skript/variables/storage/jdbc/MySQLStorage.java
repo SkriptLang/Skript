@@ -146,8 +146,9 @@ public class MySQLStorage extends JdbcStorage {
 		// pick a collation that compares names exactly, without ignoring trailing spaces
 		String found = null;
 		try (Statement statement = connection.createStatement();
-		     ResultSet result = statement.executeQuery("SELECT COLLATION_NAME FROM information_schema.COLLATIONS "
-			     + "WHERE COLLATION_NAME IN ('utf8mb4_0900_bin', 'utf8mb4_nopad_bin')")) {
+		     ResultSet result = statement.executeQuery("""
+			     SELECT COLLATION_NAME FROM information_schema.COLLATIONS \
+			     WHERE COLLATION_NAME IN ('utf8mb4_0900_bin', 'utf8mb4_nopad_bin')""")) {
 			while (result.next()) {
 				String name = result.getString(1);
 				if (found == null || name.equals("utf8mb4_0900_bin"))
@@ -199,14 +200,15 @@ public class MySQLStorage extends JdbcStorage {
 		return List.of(
 			// binary, no-pad collation: names compare exactly, so 'a' and 'a ' are different variables,
 			// and a list's names sort together, which the range query for clears relies on
-			"CREATE TABLE IF NOT EXISTS " + table + " ("
-				+ "name VARCHAR(" + MAX_NAME_LENGTH + ") CHARACTER SET utf8mb4 COLLATE " + collation + " NOT NULL PRIMARY KEY, "
-				+ "type VARCHAR(255) CHARACTER SET utf8mb4 COLLATE " + collation + " NOT NULL, "
-				+ "value LONGBLOB NOT NULL"
-				+ ") ENGINE=InnoDB",
-			"CREATE TABLE IF NOT EXISTS " + metaTable + " (id INT NOT NULL PRIMARY KEY, version BIGINT NOT NULL) ENGINE=InnoDB",
+			"""
+				CREATE TABLE IF NOT EXISTS %s (\
+				name VARCHAR(%s) CHARACTER SET utf8mb4 COLLATE %s NOT NULL PRIMARY KEY, \
+				type VARCHAR(255) CHARACTER SET utf8mb4 COLLATE %s NOT NULL, \
+				value LONGBLOB NOT NULL\
+				) ENGINE=InnoDB""".formatted(table, MAX_NAME_LENGTH, collation, collation),
+			"CREATE TABLE IF NOT EXISTS %s (id INT NOT NULL PRIMARY KEY, version BIGINT NOT NULL) ENGINE=InnoDB".formatted(metaTable),
 			// the version counter
-			"INSERT IGNORE INTO " + metaTable + " (id, version) VALUES (0, 0)");
+			"INSERT IGNORE INTO %s (id, version) VALUES (0, 0)".formatted(metaTable));
 	}
 
 	@Override
@@ -216,8 +218,11 @@ public class MySQLStorage extends JdbcStorage {
 			// MySQL 8.0.19+: VALUES() in the update is deprecated there. MariaDB, and MySQL before 8.0.19, only have VALUES()
 			updates.add(column + (aliasUpsert ? " = new." + column : " = VALUES(" + column + ")"));
 		}
-		return "INSERT INTO " + table + " (" + String.join(", ", columns) + ") VALUES " + upsertValues(columns.size(), rows)
-			+ (aliasUpsert ? " AS new" : "") + " ON DUPLICATE KEY UPDATE " + updates;
+		return """
+			INSERT INTO %s (%s) VALUES %s%s \
+			ON DUPLICATE KEY UPDATE %s""".formatted(
+				table, String.join(", ", columns), upsertValues(columns.size(), rows), aliasUpsert ? " AS new" : "",
+				updates);
 	}
 
 	@Override
