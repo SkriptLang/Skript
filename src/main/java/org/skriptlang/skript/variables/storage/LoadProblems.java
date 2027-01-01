@@ -18,7 +18,7 @@ import java.util.function.Supplier;
  * variable's name or a line number. The summary shows how many problems of each kind were found,
  * with a few examples of each. Not thread safe: use it from the thread that loads.
  */
-public final class LoadReport {
+public final class LoadProblems {
 
 	/**
 	 * Rows that can't be read at all.

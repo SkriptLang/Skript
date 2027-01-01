@@ -154,9 +154,9 @@ public class VariableStorageManagerLoadTest {
 		kills.failLoad = new IOException("corrupt file");
 
 		assertFalse(loadStorages(kills, all));
-		assertTrue(kills.loadFailed);
+		assertTrue(kills.disabled);
 		assertEquals(1, kills.closes.get());
-		assertFalse(all.loadFailed);
+		assertFalse(all.disabled);
 		assertEquals(List.of(kills, all), manager.storages()); // still decides who owns kills::
 		assertEquals("1", globals.getVariable("kills::steve")); // what it loaded before failing is kept
 
@@ -253,7 +253,7 @@ public class VariableStorageManagerLoadTest {
 			"""));
 		// it still saves every name, so the default after it saves nothing, as it would if the type was right
 		assertEquals(List.of("typo", "default"), storageNames());
-		assertTrue(manager.storages().get(0).loadFailed);
+		assertTrue(manager.storages().get(0).disabled);
 		assertNull(manager.storages().get(0).getPrefixes());
 		manager.set("a", "1");
 		assertEquals("1", globals.getVariable("a")); // only in the map
@@ -314,7 +314,7 @@ public class VariableStorageManagerLoadTest {
 			"""));
 		// which names it saves is unknown, so it keeps them all
 		assertEquals(List.of("bad", "default"), storageNames());
-		assertTrue(manager.storages().get(0).loadFailed);
+		assertTrue(manager.storages().get(0).disabled);
 		assertNull(manager.storages().get(0).getPrefixes());
 	}
 
@@ -328,7 +328,7 @@ public class VariableStorageManagerLoadTest {
 			\t\ttype: recording
 			"""));
 		assertEquals(List.of("a b", "A_b"), storageNames());
-		assertTrue(manager.storages().get(1).loadFailed);
+		assertTrue(manager.storages().get(1).disabled);
 	}
 
 	@Test

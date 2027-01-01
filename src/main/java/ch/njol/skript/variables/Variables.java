@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.skriptlang.skript.addon.SkriptAddon;
 import org.skriptlang.skript.lang.converter.Converters;
 import org.skriptlang.skript.variables.VariableMap;
-import org.skriptlang.skript.variables.storage.VariableRefreshTicker;
+import org.skriptlang.skript.variables.storage.VariableTicker;
 import org.skriptlang.skript.variables.storage.VariableStorage;
 import org.skriptlang.skript.variables.storage.VariableStorageManager;
 import org.skriptlang.skript.variables.storage.flatfile.FlatFileStorage;
@@ -34,6 +34,7 @@ import org.skriptlang.skript.variables.storage.jdbc.MySQLStorage;
 import org.skriptlang.skript.variables.storage.jdbc.SQLiteStorage;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 
@@ -170,7 +171,7 @@ public class Variables {
 		Skript.closeOnDisable(Variables::close);
 		registerBuiltInStorages();
 		boolean loaded = STORAGE_MANAGER.load(section);
-		Bukkit.getPluginManager().registerEvents(new VariableRefreshTicker(STORAGE_MANAGER), Skript.getInstance());
+		Bukkit.getPluginManager().registerEvents(new VariableTicker(STORAGE_MANAGER), Skript.getInstance());
 		return loaded;
 	}
 
@@ -443,7 +444,8 @@ public class Variables {
 	}
 
 	/**
-	 * Sets a variable.
+	 * Sets a variable. Prefer {@link #trySetVariable(String, Object, Event, boolean)} if you care whether the set
+	 * was successful.
 	 *
 	 * @param name the variable's name.
 	 *                Can be a "list variable::*", but only to delete it.
@@ -455,6 +457,24 @@ public class Variables {
 	 * @param local if this variable is a local or global variable.
 	 */
 	public static void setVariable(String name, @Nullable Object value, @Nullable Event event, boolean local) {
+		trySetVariable(name, value, event, local);
+	}
+
+	/**
+	 * Sets a variable, if allowed.
+	 *
+	 * @param name  the variable's name.
+	 *              Can be a "list variable::*", but only to delete it.
+	 *              Setting one to a value does nothing.
+	 * @param value The variable's value. Use {@code null}
+	 *              to delete the variable.
+	 * @param event if {@code local} is {@code true}, this is the event
+	 *              the local variable resides in.
+	 * @param local if this variable is a local or global variable.
+	 * @return false if the variable goes to a database that loads on demand and isn't loaded, in which case
+	 * nothing was changed; true otherwise, including for a list's name with a value, which is ignored
+	 */
+	public static boolean trySetVariable(String name, @Nullable Object value, @Nullable Event event, boolean local) {
 		if (caseInsensitiveVariables) {
 			name = name.toLowerCase(Locale.ENGLISH);
 		}
@@ -464,7 +484,7 @@ public class Variables {
 		if (value != null) {
 			// names are computed at runtime, so {a::%arg%} can end up as a list name
 			if (name.endsWith(Variable.LIST_SUFFIX))
-				return;
+				return true;
 
 			ClassInfo<?> ci = Classes.getSuperClassInfo(value.getClass());
 			Class<?> sas = ci.getSerializeAs();
@@ -482,8 +502,9 @@ public class Variables {
 			VariableMap map = getOrCreateLocals(event);
 			map.setVariable(name, value);
 		} else {
-			setVariable(name, value);
+			return setVariable(name, value);
 		}
+		return true;
 	}
 
 	/**
@@ -492,12 +513,29 @@ public class Variables {
 	 * @param name the variable name.
 	 * @param value the value, or {@code null} to delete the variable.
 	 */
-	static void setVariable(String name, @Nullable Object value) {
-		STORAGE_MANAGER.set(name, value);
+	static boolean setVariable(String name, @Nullable Object value) {
+		return STORAGE_MANAGER.set(name, value);
 	}
 
 	/**
 	 * Sets a list to the following keys and values, replacing the whole list at once.
+	 * This is two to three times as fast as deleting the list and calling
+	 * {@link #setVariable(String, Object, Event, boolean)} for each element.
+	 * For global variables, readers on other threads can briefly see a mix of the old list and the new one.
+	 * Prefer {@link #trySetList(String, String[], Object[], Event, boolean)} if you care whether the set
+	 * was successful.
+	 *
+	 * @param listName The full name of the list, without ::* on the end.
+	 * @param keys     The keys to use for the list's values, in any order. If a key repeats, the last value wins.
+	 * @param values   The values to use in the list, one per key. A null value leaves its key out of the list.
+	 *                 This array is not modified.
+	 */
+	public static void setList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
+		trySetList(listName, keys, values, event, local);
+	}
+
+	/**
+	 * Sets a list to the following keys and values, replacing the whole list at once, if allowed.
 	 * This is two to three times as fast as deleting the list and calling
 	 * {@link #setVariable(String, Object, Event, boolean)} for each element.
 	 * For global variables, readers on other threads can briefly see a mix of the old list and the new one.
@@ -506,8 +544,10 @@ public class Variables {
 	 * @param keys     The keys to use for the list's values, in any order. If a key repeats, the last value wins.
 	 * @param values   The values to use in the list, one per key. A null value leaves its key out of the list.
 	 *                 This array is not modified.
+	 * @return false if the list goes to a database that loads on demand and isn't loaded, in which case
+	 * nothing was changed; true otherwise
 	 */
-	public static void setList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
+	public static boolean trySetList(String listName, @NotNull String @NotNull [] keys, @Nullable Object @NotNull [] values, @Nullable Event event, boolean local) {
 		if (keys.length != values.length)
 			throw new SkriptAPIException("setList input length mismatch: " + keys.length + " keys, " + values.length + " values");
 		int nonNull = 0;
@@ -532,10 +572,13 @@ public class Variables {
 		// list names ending in : are the same, as a:: + b splits into a and :b, so that's really a different list.
 		// a key of * would be a value named like the list, which setVariable drops.
 		if (hasUnsupportedKey(keys) || listName.endsWith(":")) {
+			// checked before the clear, or a rejected set would delete the stored list
+			if (!isAccessible(listName + Variable.SEPARATOR, local))
+				return false;
 			setVariable(listName + Variable.LIST_SUFFIX, null, event, local);
 			for (int i = 0; i < keys.length; i++)
 				setVariable(listName + Variable.SEPARATOR + keys[i], values[i], event, local);
-			return;
+			return true;
 		}
 		if (caseInsensitiveVariables) {
 			listName = listName.toLowerCase(Locale.ENGLISH);
@@ -569,8 +612,9 @@ public class Variables {
 			assert event != null;
 			getOrCreateLocals(event).setList(listName, keys, values);
 		} else {
-			setGlobalList(listName, keys, values);
+			return setGlobalList(listName, keys, values);
 		}
+		return true;
 	}
 
 	/**
@@ -581,8 +625,88 @@ public class Variables {
 	 * @param keys the keys, already lowercased if needed and without separators.
 	 * @param values the values, already converted with {@link ClassInfo#getSerializeAs()}.
 	 */
-	private static void setGlobalList(String listName, String[] keys, Object[] values) {
-		STORAGE_MANAGER.setList(listName, keys, values);
+	private static boolean setGlobalList(String listName, String[] keys, Object[] values) {
+		return STORAGE_MANAGER.setList(listName, keys, values);
+	}
+
+	/**
+	 * Whether a variable can be read and changed. Global variables that go to a database that loads on demand
+	 * can only be used while they're loaded; reading them otherwise gives nothing, and changing them does nothing.
+	 *
+	 * @param name  the variable's name, or a list's prefix such as {@code a::} to ask about the whole list
+	 * @param local whether the variable is local
+	 * @return whether the variable can be read and changed. Always true for local variables
+	 */
+	public static boolean isAccessible(String name, boolean local) {
+		if (local || !STORAGE_MANAGER.hasOnDemandStorages())
+			return true;
+		if (caseInsensitiveVariables)
+			name = name.toLowerCase(Locale.ENGLISH);
+		return STORAGE_MANAGER.isAccessible(name);
+	}
+
+	/**
+	 * Place a hold on a list of variable names, loading them from databases that load on demand.
+	 * Each hold must be matched by a {@link #release(Collection)}, or the variables are never unloaded.
+	 * Does nothing if no database loads on demand. Main thread only!
+	 *
+	 * @param roots The variable names to load: `a`, `b::*`. Lowercased here if variables are case-insensitive.
+	 * @return A future that completes on the main thread when all of the roots are loaded, or fails if any of them
+	 * couldn't be. Already complete if nothing had to be read.
+	 */
+	public static CompletableFuture<Void> hold(Collection<String> roots) {
+		if (!STORAGE_MANAGER.hasOnDemandStorages())
+			return CompletableFuture.completedFuture(null);
+		return STORAGE_MANAGER.hold(normalizeRoots(roots));
+	}
+
+	/**
+	 * Release one hold on each of a list of variable names. Once a name's last hold is released, its variables are
+	 * saved and taken out of memory. Releasing a name that isn't held does nothing.
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release: `a`, `b::*`.
+	 */
+	public static void release(Collection<String> roots) {
+		if (STORAGE_MANAGER.hasOnDemandStorages())
+			STORAGE_MANAGER.release(normalizeRoots(roots));
+	}
+
+	/**
+	 * Release every hold on each of a list of variable names, whoever placed them, so they're unloaded.
+	 * The holders aren't told; their own releases later find nothing to release.
+	 * Main thread only!
+	 *
+	 * @param roots The variable names to release: `a`, `b::*`.
+	 */
+	public static void forceRelease(Collection<String> roots) {
+		if (STORAGE_MANAGER.hasOnDemandStorages())
+			STORAGE_MANAGER.forceRelease(normalizeRoots(roots));
+	}
+
+	/**
+	 * Hold and forcibly load a list of variable names, blocking the main thread until they're loaded or the timeout
+	 * is reached. On a timeout, the holds are kept and the loads finish in the background.
+	 * Main thread only!
+	 *
+	 * @param roots        The variable names to load: `a`, `b::*`. Lowercased here if variables are case-insensitive.
+	 * @param timeoutNanos How long to block at most
+	 * @return Whether every root is loaded once this returns. Always true if no database loads on demand.
+	 */
+	public static boolean forceLoad(Collection<String> roots, long timeoutNanos) {
+		if (!STORAGE_MANAGER.hasOnDemandStorages())
+			return true;
+		return STORAGE_MANAGER.forceLoad(normalizeRoots(roots), timeoutNanos);
+	}
+
+	// helper to lowercase the roots when variables are case-insensitive, like every other variable name
+	private static Collection<String> normalizeRoots(Collection<String> roots) {
+		if (!caseInsensitiveVariables)
+			return roots;
+		List<String> normalized = new ArrayList<>(roots.size());
+		for (String root : roots)
+			normalized.add(root.toLowerCase(Locale.ENGLISH));
+		return normalized;
 	}
 
 	private static boolean hasUnsupportedKey(String[] keys) {
