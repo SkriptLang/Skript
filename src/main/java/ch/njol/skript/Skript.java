@@ -4,7 +4,6 @@ import ch.njol.skript.aliases.Aliases;
 import ch.njol.skript.bukkitutil.BurgerHelper;
 import ch.njol.skript.classes.ClassInfo;
 import ch.njol.skript.classes.data.*;
-import ch.njol.skript.command.Commands;
 import ch.njol.skript.doc.Documentation;
 import ch.njol.skript.events.EvtSkript;
 import ch.njol.skript.expressions.arithmetic.ExprArithmetic;
@@ -21,13 +20,10 @@ import ch.njol.skript.registrations.Classes;
 import ch.njol.skript.registrations.EventValues;
 import ch.njol.skript.registrations.Feature;
 import ch.njol.skript.skcommand.SkriptCommand;
-import ch.njol.skript.test.runner.EffObjectives;
 import ch.njol.skript.test.runner.SkriptAsyncJUnitTest;
 import ch.njol.skript.test.runner.SkriptJUnitTest;
-import ch.njol.skript.test.runner.SkriptTestEvent;
 import ch.njol.skript.test.runner.TestMode;
 import ch.njol.skript.test.runner.TestTracker;
-import ch.njol.skript.test.runner.*;
 import ch.njol.skript.timings.SkriptTimings;
 import ch.njol.skript.update.ReleaseManifest;
 import ch.njol.skript.update.ReleaseStatus;
@@ -51,15 +47,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.server.PluginDisableEvent;
-import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnknownNullability;
 import org.jetbrains.annotations.Unmodifiable;
@@ -70,6 +65,7 @@ import org.junit.runner.notification.Failure;
 import org.skriptlang.skript.addon.AddonModule;
 import org.skriptlang.skript.bukkit.BukkitModule;
 import org.skriptlang.skript.bukkit.SkriptMetrics;
+import org.skriptlang.skript.bukkit.command.elements.effects.EffCommand;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
 import org.skriptlang.skript.bukkit.log.runtime.BukkitRuntimeErrorConsumer;
 import org.skriptlang.skript.bukkit.registration.BukkitSyntaxInfos;
@@ -87,7 +83,13 @@ import org.skriptlang.skript.lang.properties.PropertyRegistry;
 import org.skriptlang.skript.lang.script.Script;
 import org.skriptlang.skript.lang.structure.Structure;
 import org.skriptlang.skript.lang.structure.StructureInfo;
+import org.skriptlang.skript.log.runtime.ErrorSource;
+import org.skriptlang.skript.log.runtime.Frame.FrameOutput;
+import org.skriptlang.skript.log.runtime.RuntimeError;
+import org.skriptlang.skript.log.runtime.RuntimeErrorConsumer;
+import org.skriptlang.skript.log.runtime.RuntimeErrorFilter;
 import org.skriptlang.skript.log.runtime.RuntimeErrorManager;
+import org.skriptlang.skript.log.runtime.RuntimeErrorProducer;
 import org.skriptlang.skript.registration.DefaultSyntaxInfos;
 import org.skriptlang.skript.registration.SyntaxInfo;
 import org.skriptlang.skript.registration.SyntaxRegistry;
@@ -110,7 +112,6 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -347,7 +348,7 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @deprecated {@link ExperimentRegistry} is now a regular registry, and should be accessed as such.
 	 * See {@link org.skriptlang.skript.addon.SkriptAddon#registry(Class)}.
 	 */
-	@Deprecated(since = "INSERT VERSION", forRemoval = true)
+	@Deprecated(since = "2.17", forRemoval = true)
 	public static ExperimentRegistry experiments() {
 		// intentionally returning the modifiable view
 		return skript.registry(ExperimentRegistry.class);
@@ -555,13 +556,15 @@ public final class Skript extends JavaPlugin implements Listener {
 
 			@Override
 			public void load(org.skriptlang.skript.addon.SkriptAddon addon) {
-				try {
-					//noinspection removal
-					getAddonInstance().loadClasses("ch.njol.skript",
-						"conditions", "effects", "events", "expressions", "entity", "literals", "sections", "structures");
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
+				ClassLoader.builder()
+					.basePackage("ch.njol.skript")
+					.addSubPackages("conditions", "effects", "events", "expressions", "entity", "literals", "sections", "structures")
+					// filter out testing classes/inner classes
+					.filter(fqn -> !fqn.endsWith("Test") && !fqn.contains("Test$"))
+					.initialize(true)
+					.deep(true)
+					.build()
+					.loadClasses(Skript.class, getFile());
 				BukkitEventValues.register(eventValueRegistry);
 				new DefaultFunctions();
 				new DefaultOperations();
@@ -583,8 +586,6 @@ public final class Skript extends JavaPlugin implements Listener {
 		}
 
 		Aliases.load();
-
-		Commands.registerListeners();
 
 		if (logNormal())
 			info(" " + Language.get("skript.copyright"));
@@ -624,14 +625,15 @@ public final class Skript extends JavaPlugin implements Listener {
 				}
 				finishedLoadingHooks = true;
 
-				if (TestMode.ENABLED) {
-					info("Preparing Skript for testing...");
+				if (TestMode.ENABLED && !TestMode.GEN_DOCS) {
 					tainted = true;
 					try {
-						getAddonInstance().loadClasses("ch.njol.skript.test.runner");
-						if (TestMode.JUNIT)
-							getAddonInstance().loadClasses("org.skriptlang.skript.test.junit.registration");
-					} catch (IOException e) {
+						skript.loadModules(
+							(AddonModule) Class.forName("org.skriptlang.skript.test.TestModule")
+								.getConstructor().newInstance(),
+							(AddonModule) Class.forName("org.skriptlang.skript.bukkit.test.BukkitTestModule")
+								.getConstructor().newInstance());
+					} catch (Exception e) {
 						Skript.exception("Failed to load testing environment.");
 						Bukkit.getServer().shutdown();
 					}
@@ -853,14 +855,31 @@ public final class Skript extends JavaPlugin implements Listener {
 				errorCounter.stop();
 			}
 
-			Bukkit.getPluginManager().callEvent(new SkriptTestEvent());
+			final int[] runtimeErrorCount = {0};
+			var runtimeErrorConsumer = new RuntimeErrorConsumer() {
+				@Override
+				public void printError(RuntimeError error) {
+					if (error.level() == Level.SEVERE) {
+						runtimeErrorCount[0]++;
+					}
+				}
+				@Override
+				public void printFrameOutput(FrameOutput output, Level level) { }
+				@Override
+				public RuntimeErrorFilter getFilter() {
+					return RuntimeErrorFilter.NO_FILTER;
+				}
+			};
+			getRuntimeErrorManager().addConsumer(runtimeErrorConsumer);
+			TestTracker.runRegisteredTests();
+			getRuntimeErrorManager().removeConsumer(runtimeErrorConsumer);
 			if (errorCounter.getCount() > 0) {
 				TestTracker.testStarted("parse scripts");
 				TestTracker.testFailed(errorCounter.getCount() + " error(s) found");
 			}
-			if (errored) { // Check for exceptions thrown while script was executing
-				TestTracker.testStarted("run scripts");
-				TestTracker.testFailed("exception was thrown during execution");
+			if (runtimeErrorCount[0] > 0) {
+				TestTracker.testStarted("runtime errors");
+				TestTracker.testFailed(runtimeErrorCount[0] + " runtime error(s) found");
 			}
 			if (TestMode.JUNIT) {
 				AtomicLong milliseconds = new AtomicLong(0),
@@ -930,8 +949,8 @@ public final class Skript extends JavaPlugin implements Listener {
 			// Delay server shutdown to stop the server from crashing because the current tick takes a long time due to all the tests
 			Bukkit.getScheduler().runTaskLater(Skript.this, () -> {
 				info("Shutting down server.");
-				if (TestMode.JUNIT && !EffObjectives.isJUnitComplete())
-					EffObjectives.fail();
+				if (TestMode.JUNIT && !SkriptJUnitTest.isJUnitComplete())
+					SkriptJUnitTest.failTesting();
 
 				info("Collecting results to " + TestMode.RESULTS_FILE);
 				String results = new GsonBuilder()
@@ -1489,6 +1508,23 @@ public final class Skript extends JavaPlugin implements Listener {
 		return Origin.UNKNOWN;
 	}
 
+	private static final StackWalker STACK_WALKER =
+			StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
+	/**
+	 * Finds the first class outside of {@link Skript} in the current call stack,
+	 * which is the class that invoked a legacy registration method.
+	 * @param fallback The class to return if no such class is found.
+	 * @return The registering class, or {@code fallback}.
+	 */
+	private static Class<?> getRegisteringClass(Class<?> fallback) {
+		return STACK_WALKER.walk(frames -> frames
+				.map(StackWalker.StackFrame::getDeclaringClass)
+				.filter(declaringClass -> declaringClass != Skript.class)
+				.findFirst()
+				.orElse(fallback));
+	}
+
 	/**
 	 * Registers a {@link Condition}.
 	 *
@@ -1712,7 +1748,16 @@ public final class Skript extends JavaPlugin implements Listener {
 		checkAcceptRegistrations();
 		for (int i = 0; i < patterns.length; i++)
 			patterns[i] = BukkitSyntaxInfos.fixPattern(patterns[i]);
-		var legacy = new SkriptEventInfo.ModernSkriptEventInfo<>(name, patterns, eventClass, "", events);
+
+		// Event classes may be shared between addons (e.g. SimpleEvent), so the origin is
+		// determined from the class that registered the event rather than the event class.
+		Class<?> registeringClass = getRegisteringClass(eventClass);
+		Origin origin = getSyntaxOrigin(registeringClass);
+		if (origin == Origin.UNKNOWN)
+			origin = getSyntaxOrigin(eventClass);
+
+		var legacy = new SkriptEventInfo.ModernSkriptEventInfo<>(
+				name, patterns, eventClass, registeringClass.getName(), events, origin);
 		skript.syntaxRegistry().register(BukkitSyntaxInfos.Event.KEY, legacy);
 		return legacy;
 	}
@@ -1811,26 +1856,24 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @param sender
 	 * @param command
 	 * @return Whether the command was run
+	 * @deprecated There is no replacement for this method.
 	 */
-	public static boolean dispatchCommand(final CommandSender sender, final String command) {
-		try {
-			if (sender instanceof Player) {
-				final PlayerCommandPreprocessEvent e = new PlayerCommandPreprocessEvent((Player) sender, "/" + command);
-				Bukkit.getPluginManager().callEvent(e);
-				if (e.isCancelled() || !e.getMessage().startsWith("/"))
-					return false;
-				return Bukkit.dispatchCommand(e.getPlayer(), e.getMessage().substring(1));
-			} else {
-				final ServerCommandEvent e = new ServerCommandEvent(sender, command);
-				Bukkit.getPluginManager().callEvent(e);
-				if (e.getCommand().isEmpty() || e.isCancelled())
-					return false;
-				return Bukkit.dispatchCommand(e.getSender(), e.getCommand());
+	@Deprecated(since = "2.17", forRemoval = true)
+	public static boolean dispatchCommand(CommandSender sender, String command) {
+		return EffCommand.dispatchCommand(sender, command, new RuntimeErrorProducer() {
+			@Override
+			public @NotNull ErrorSource getErrorSource() {
+				throw new UnsupportedOperationException();
 			}
-		} catch (final Exception ex) {
-			ex.printStackTrace(); // just like Bukkit
-			return false;
-		}
+			@Override
+			public void error(String message) { }
+			@Override
+			public void error(String message, String highlight) { }
+			@Override
+			public void warning(String message) { }
+			@Override
+			public void warning(String message, String highlight) { }
+		});
 	}
 
 	// ================ LOGGING ================
@@ -1962,19 +2005,6 @@ public final class Skript extends JavaPlugin implements Listener {
 	private static boolean tainted = false;
 
 	/**
-	 * Set to true when an exception is thrown.
-	 */
-	private static boolean errored = false;
-
-	/**
-	 * Mark that an exception has occurred at some point during runtime.
-	 * Only used for Skript's testing system.
-	 */
-	public static void markErrored() {
-		errored = true;
-	}
-
-	/**
 	 * Used if something happens that shouldn't happen
 	 *
 	 * @param cause exception that shouldn't occur
@@ -1982,7 +2012,9 @@ public final class Skript extends JavaPlugin implements Listener {
 	 * @return an EmptyStacktraceException to throw if code execution should terminate.
 	 */
 	public static EmptyStacktraceException exception(@Nullable Throwable cause, @Nullable Thread thread, @Nullable TriggerItem item, String... info) {
-		errored = true;
+		if (testing()) { // needs to be here because TriggerItem catches exceptions
+			TestTracker.testFailed("A throwable was caught during execution.");
+		}
 
 		// Avoid re-throwing the same exception
 		if (cause instanceof EmptyStacktraceException) {

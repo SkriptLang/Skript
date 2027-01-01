@@ -1,7 +1,6 @@
 package ch.njol.skript.classes.data;
 
 import ch.njol.skript.Skript;
-import ch.njol.skript.bukkitutil.EntityUtils;
 import ch.njol.skript.classes.*;
 import ch.njol.skript.classes.registry.RegistryClassInfo;
 import ch.njol.skript.expressions.ExprDamageCause;
@@ -46,6 +45,7 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.metadata.Metadatable;
 import org.bukkit.util.CachedServerIcon;
 import org.jetbrains.annotations.Nullable;
+import org.skriptlang.skript.bukkit.entity.EntityUtils;
 import org.skriptlang.skript.bukkit.types.EntityClassInfo.EntityChanger;
 import org.skriptlang.skript.lang.properties.Property;
 import org.skriptlang.skript.lang.properties.handlers.base.ExpressionPropertyHandler;
@@ -62,18 +62,6 @@ public class BukkitClasses {
 	public BukkitClasses() {}
 
 	static {
-		Classes.registerClass(new ClassInfo<>(LivingEntity.class, "livingentity")
-				.user("living ?entit(y|ies)")
-				.name("Living Entity")
-				.description("A living <a href='#entity'>entity</a>, i.e. a mob or <a href='#player'>player</a>, " +
-						"not inanimate entities like <a href='#projectile'>projectiles</a> or dropped items.")
-				.usage("see <a href='#entity'>entity</a>, but ignore inanimate objects")
-				.examples("spawn 5 powered creepers",
-						"shoot a zombie from the creeper")
-				.since("1.0")
-				.defaultExpression(new EventValueExpression<>(LivingEntity.class))
-				.changer(new EntityChanger()));
-
 		Classes.registerClass(new ClassInfo<>(Projectile.class, "projectile")
 				.user("projectiles?")
 				.name("Projectile")
