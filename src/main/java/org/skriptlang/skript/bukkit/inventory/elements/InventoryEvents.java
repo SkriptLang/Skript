@@ -67,7 +67,7 @@ public class InventoryEvents {
 			.build());
 
 		eventValueRegistry.register(EventValue.builder(InventoryOpenEvent.class, Player.class)
-			.getter(event -> (Player) event.getPlayer())
+			.getter(event -> event.getPlayer() instanceof Player player ? player : null)
 			.build());
 
 		syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY, BukkitSyntaxInfos.Event.builder(SimpleEvent.class, "Player Inventory Close")
@@ -88,7 +88,7 @@ public class InventoryEvents {
 			.build());
 
 		eventValueRegistry.register(EventValue.builder(InventoryCloseEvent.class, Player.class)
-			.getter(event -> (Player) event.getPlayer())
+			.getter(event -> event.getPlayer() instanceof Player player ? player : null)
 			.build());
 
 		eventValueRegistry.register(EventValue.builder(InventoryCloseEvent.class, Reason.class)
