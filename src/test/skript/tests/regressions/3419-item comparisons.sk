@@ -165,3 +165,22 @@ test "item comparisons":
 	assert {_fire-resist} is not {_water-breathing} with "fire resist is water breathing"
 	assert {_fire-resist} is not {_water-bottle} with "fire resist is water bottle"
 	assert {_water-bottle} is not {_water-breathing} with "water bottle is water breathing"
+
+	# gradient name
+	set {_a} to dirt named "<gradient:red:gold>Colorful Dirt"
+	set {_b} to dirt named "<gradient:red:gold>Colorful Dirt"
+	assert {_a} is {_b}
+
+	# itemstack based syntaxes changing meta
+	set {_a} to a written book
+	set {_b} to a written book
+	set title of {_b} to "alice"
+	assert {_b} is {_a} with "written book with a title is not a written book"
+	set title of {_a} to "bob"
+	assert {_b} is not {_a} with "written book with a title is a written book with a different title"
+	# ensuring plain is handled right
+	set {_a} to a plain written book
+	set {_b} to a written book
+	assert {_b} is {_a} with "written book with a title is not a plain written book"
+	set title of {_a} to "fred"
+	assert {_b} is not {_a} with "written book with a title is a (previously plain) written book with a different title"

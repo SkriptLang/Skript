@@ -127,7 +127,7 @@ public class DefaultConverters {
 		Converters.registerConverter(EntityData.class, EntityType.class, data -> new EntityType(data, -1));
 
 		// ItemType - ItemStack
-		Converters.registerConverter(ItemType.class, ItemStack.class, ItemType::getRandom);
+		Converters.registerConverter(ItemType.class, ItemStack.class, ItemType::getSourceElseRandom);
 		Converters.registerConverter(ItemStack.class, ItemType.class, ItemType::new);
 
 		// Experience - XpOrbData
@@ -138,6 +138,11 @@ public class DefaultConverters {
 		Converters.registerConverter(Slot.class, ItemType.class, s -> {
 			ItemStack i = s.getItem();
 			return new ItemType(i != null ? i : new ItemStack(Material.AIR, 1));
+		});
+		// Slot - ItemStack
+		Converters.registerConverter(Slot.class, ItemStack.class, slot -> {
+			ItemStack item = slot.getItem();
+			return item == null ? new ItemStack(Material.AIR, 1) : item;
 		});
 
 		// Block - InventoryHolder
