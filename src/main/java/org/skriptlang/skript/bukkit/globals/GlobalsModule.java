@@ -16,11 +16,15 @@ public class GlobalsModule extends HierarchicalAddonModule {
 	}
 
 	@Override
-	protected void loadSelf(SkriptAddon addon) {
+	protected void initSelf(SkriptAddon addon) {
 		GlobalFileRegistry globalFileRegistry = new GlobalFileRegistry();
 		addon.storeRegistry(GlobalFileRegistry.class, globalFileRegistry);
 
 		globalFileRegistry.registerGlobal(new GlobalOptions(addon));
+	}
+
+	@Override
+	protected void loadSelf(SkriptAddon addon) {
 	}
 
 }
