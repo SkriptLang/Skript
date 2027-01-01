@@ -55,6 +55,27 @@ public class ChangeQueueTest {
 		}
 	}
 
+	/**
+	 * Applies a clear the storage reported, the way the manager does: Skript's variables are cleared,
+	 * but the clear is only recorded to drop local changes, not to be saved.
+	 */
+	private void externalClear(String prefix) {
+		long stamp = queue.lockExclusive();
+		try {
+			variables.keySet().removeIf(name -> name.startsWith(prefix));
+			queue.recordClear(prefix, false);
+		} finally {
+			queue.unlockExclusive(stamp);
+		}
+	}
+
+	/**
+	 * Applies a change the storage reported.
+	 */
+	private void report(String name, Value value) {
+		queue.externalWrite(name, () -> variables.put(name, value));
+	}
+
 	@Test
 	public void writesToOneNameKeepTheLast() {
 		Value last = value(3);
@@ -169,10 +190,23 @@ public class ChangeQueueTest {
 	public void externalWriteDropsTheLocalChange() {
 		set("x", value(1));
 		Value external = value(2);
-		queue.externalWrite("x", () -> variables.put("x", external));
+		report("x", external);
 
 		assertEquals(external, variables.get("x"));
 		assertTrue(queue.drain().isEmpty());
+	}
+
+	@Test
+	public void externalWriteStillAppliesUnderALocalClear() {
+		clear("a::");
+		Value external = value(1);
+		report("a::1", external);
+
+		assertEquals(external, variables.get("a::1"));
+		// the clear is still saved after the reported change
+		Batch batch = queue.drain();
+		assertEquals(List.of("a::"), batch.clears());
+		assertTrue(batch.changes().isEmpty());
 	}
 
 	@Test
@@ -200,7 +234,7 @@ public class ChangeQueueTest {
 			queue.unlockExclusive(stamp);
 		}
 		Value external = value(3);
-		queue.externalWrite("z", () -> variables.put("z", external));
+		report("z", external);
 
 		assertEquals(after, variables.get("x"));
 		assertEquals(external, variables.get("z"));
@@ -213,13 +247,7 @@ public class ChangeQueueTest {
 		Value kept = value(2);
 		set("a::1", value(1));
 		set("b::1", kept);
-		long stamp = queue.lockExclusive();
-		try {
-			variables.keySet().removeIf(name -> name.startsWith("a::"));
-			queue.recordClear("a::", false);
-		} finally {
-			queue.unlockExclusive(stamp);
-		}
+		externalClear("a::");
 
 		Batch batch = queue.drain();
 		assertTrue(batch.clears().isEmpty());

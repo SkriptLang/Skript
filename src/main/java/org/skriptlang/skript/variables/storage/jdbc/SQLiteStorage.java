@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
 
 /**
  * Saves variables to an SQLite database: a single file on this server, plus the {@code -wal} and {@code -shm} files
@@ -57,25 +58,28 @@ public class SQLiteStorage extends JdbcStorage {
 	@Override
 	protected List<String> schemaSql(String table, String metaTable) {
 		return List.of(
-			// make the main table (name, type, value, version)
+			// make the main table (name, type, value)
 			"""
 				CREATE TABLE IF NOT EXISTS %s (\
 				name TEXT NOT NULL PRIMARY KEY, \
-				type TEXT, \
-				value BLOB, \
-				version INTEGER NOT NULL\
+				type TEXT NOT NULL, \
+				value BLOB NOT NULL\
 				) WITHOUT ROWID""".formatted(table),
-			// make the meta table (overall version tracker, basically), with initial values 0,0
+			// the meta table holds the version counter with id 0
 			"CREATE TABLE IF NOT EXISTS %s (id INTEGER NOT NULL PRIMARY KEY, version INTEGER NOT NULL)".formatted(metaTable),
 			"INSERT OR IGNORE INTO %s (id, version) VALUES (0, 0)".formatted(metaTable));
 	}
 
 	@Override
-	protected String upsertSql(String table) {
+	protected String upsertSql(String table, List<String> columns, int rows) {
+		StringJoiner updates = new StringJoiner(", ");
+		for (String column : columns.subList(1, columns.size()))
+			updates.add(column + " = excluded." + column);
 		return """
-			INSERT INTO %s (name, type, value, version) VALUES (?, ?, ?, ?) \
-			ON CONFLICT(name) DO UPDATE SET \
-			type = excluded.type, value = excluded.value, version = excluded.version""".formatted(table);
+			INSERT INTO %s (%s) VALUES %s \
+			ON CONFLICT(%s) DO UPDATE SET %s""".formatted(
+				table, String.join(", ", columns), upsertValues(columns.size(), rows),
+				columns.get(0), updates);
 	}
 
 	@Override
