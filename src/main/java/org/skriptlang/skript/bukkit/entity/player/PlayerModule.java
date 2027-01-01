@@ -59,8 +59,8 @@ public class PlayerModule extends HierarchicalAddonModule {
 				.name("Chat")
 				.description("""
 					Called whenever a player chats.
-					Use <a href='#ExprChatFormat'>chat format</a> to change message format.
-					Use <a href='#ExprChatRecipients'>chat recipients</a> to edit chat recipients.
+					Use the [chat format](docs:Skript/ExprChatFormat) expression to change the message format.
+					Use the [chat recipients](docs:Skript/ExprChatRecipients) expression to edit chat recipients.
 					""")
 				.addExample("""
 					on chat:
@@ -79,7 +79,7 @@ public class PlayerModule extends HierarchicalAddonModule {
 			.build());
 
 		syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY, BukkitSyntaxInfos.Event.builder(SimpleEvent.class, "Respawn")
-			.addDescription("Called when a player respawns via death or entering the end portal in the end. You should prefer this event over the <a href='#death'>death event</a> as the player is technically alive when this event is called.")
+			.addDescription("Called when a player respawns via death or entering the end portal in the end. You should prefer this event over the [death](docs:Skript/EvtDeath) event as the player is technically alive when this event is called.")
 			.addExample("on respawn:")
 			.addSince("1.0")
 			.addPattern("[player] respawn[ing]")
@@ -88,7 +88,7 @@ public class PlayerModule extends HierarchicalAddonModule {
 			.build());
 
 		syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY, BukkitSyntaxInfos.Event.builder(SimpleEvent.class, "After Respawn")
-			.addDescription("Called after a player respawns via death or entering the end portal in the end. You should prefer this event over the <a href='#respawn'>respawn event</a> if you need to ensure your changes to the player stick after they respawn.")
+			.addDescription("Called after a player respawns via death or entering the end portal in the end. You should prefer this event over the [respawn](docs:Skript/EvtRespawn) event if you need to ensure your changes to the player stick after they respawn.")
 			.addExample("""
 				after respawn:
 					if respawn location is a bed:
