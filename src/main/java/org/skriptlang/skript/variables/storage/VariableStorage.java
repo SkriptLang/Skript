@@ -645,8 +645,7 @@ public abstract class VariableStorage implements Closeable {
 	 * @return whether a resave was requested since the last call
 	 */
 	final boolean takeResaveRequest() {
-		// read first, so the usual case of no request doesn't write to the flag every tick
-		return resaveRequested.get() && resaveRequested.getAndSet(false);
+		return resaveRequested.compareAndSet(true, false);
 	}
 
 	/**
