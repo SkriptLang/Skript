@@ -108,6 +108,9 @@ public class ExprTime extends PropertyExpression<Object, Time> {
 		Object[] objects = getExpr().getArray(event);
 		for (Object object : objects) {
 			if (object instanceof World world) {
+				if (world.getFullTime() == 0)
+					continue; // the world doesn't have a world clock, can't modify time
+
 				switch (mode) {
 					case ADD -> world.setTime(world.getTime() + ticks);
 					case REMOVE -> world.setTime(world.getTime() - ticks);
