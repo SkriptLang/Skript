@@ -335,6 +335,26 @@ public class BlockEvents {
 			.getter(VaultDisplayItemEvent::getDisplayItem)
 			.registerChanger(ChangeMode.SET, VaultDisplayItemEvent::setDisplayItem)
 			.build());
+
+		syntaxRegistry.register(BukkitSyntaxInfos.Event.KEY, BukkitSyntaxInfos.Event.builder(SimpleEvent.class, "Block Damage Abort")
+			.addEvent(BlockDamageAbortEvent.class)
+			.addPatterns(
+				"[player] (stop[ping]|abort[ing]) (damag(e|ing)|break(ing)) [a] block",
+				"block (break|damage) (interrupt|stop|abort)",
+				"block (break|damage) being (interrupted|stopped|aborted)"
+			)
+			.addDescription("Called when a player stops breaking a block.")
+			.addExample("""
+				on stop breaking block:
+					send "Hey! You have to finish what you started!" to player
+				""")
+			.addSince("INSERT VERSION")
+			.supplier(() -> new SimpleEvent("block damage abort"))
+			.build());
+
+		eventValueRegistry.register(EventValue.simple(BlockDamageAbortEvent.class, Player.class, BlockDamageAbortEvent::getPlayer));
+
+		eventValueRegistry.register(EventValue.simple(BlockDamageAbortEvent.class, ItemStack.class, BlockDamageAbortEvent::getItemInHand));
 	}
 
 }
