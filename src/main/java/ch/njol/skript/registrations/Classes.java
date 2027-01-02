@@ -8,7 +8,7 @@ import ch.njol.skript.classes.Parser;
 import ch.njol.skript.classes.PatternedParser;
 import ch.njol.skript.classes.Serializer;
 import ch.njol.skript.command.Commands;
-import ch.njol.skript.entity.EntityData;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import ch.njol.skript.lang.DefaultExpression;
 import ch.njol.skript.lang.ParseContext;
 import ch.njol.skript.localization.Language;
@@ -26,7 +26,6 @@ import ch.njol.yggdrasil.Yggdrasil;
 import ch.njol.yggdrasil.YggdrasilInputStream;
 import ch.njol.yggdrasil.YggdrasilOutputStream;
 import com.google.common.base.Preconditions;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
@@ -115,12 +114,8 @@ public abstract class Classes {
 	/**
 	 * Sorts the class infos according to sub/superclasses and relations set with {@link ClassInfo#before(String...)} and {@link ClassInfo#after(String...)}.
 	 */
-	@SuppressFBWarnings("LI_LAZY_INIT_STATIC")
 	private static void sortClassInfos() {
 		assert classInfos == null;
-
-		if (!Skript.testing() && SkriptConfig.addonSafetyChecks.value())
-			removeNullElements();
 
 		// merge before, after & sub/supertypes in after
 		for (final ClassInfo<?> ci : tempClassInfos) {
@@ -163,7 +158,7 @@ public abstract class Classes {
 				}
 			}
 			ci.after().removeAll(s);
-			if (!s.isEmpty() && Skript.testing())
+			if (!s.isEmpty() && Skript.debug())
 				Skript.warning(s.size() + " dependency/ies could not be resolved for " + ci + ": " + StringUtils.join(s, ", "));
 		}
 
@@ -209,16 +204,6 @@ public abstract class Classes {
 			Skript.info("All registered classes in order: " + b.toString());
 		}
 
-	}
-
-	@SuppressWarnings({"null", "unused"})
-	private static void removeNullElements() {
-		Iterator<ClassInfo<?>> it = tempClassInfos.iterator();
-		while (it.hasNext()) {
-			ClassInfo<?> ci = it.next();
-			if (ci.getC() == null)
-				it.remove();
-		}
 	}
 
 	private static void checkAllowClassInfoInteraction() {
@@ -833,7 +818,7 @@ public abstract class Classes {
 			in = Variables.yggdrasil.newInputStream(value);
 			return in.readObject();
 		} catch (final IOException e) { // i.e. invalid save
-			if (Skript.testing())
+			if (Skript.debug())
 				e.printStackTrace();
 			return null;
 		} finally {
