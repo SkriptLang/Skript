@@ -2,7 +2,6 @@ package org.skriptlang.skript.bukkit.block.elements.events;
 
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.data.DefaultComparators;
-import ch.njol.skript.entity.EntityData;
 import ch.njol.util.coll.CollectionUtils;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
@@ -19,6 +18,7 @@ import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxStringBuilder;
 import org.bukkit.event.Event;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue.Time;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
@@ -83,8 +83,9 @@ public class EvtBlockBreak extends SkriptEvent {
 
 	@Override
 	public boolean check(Event event) {
-		if (event instanceof BlockBreakEvent blockEvent && mine)
-			return !blockEvent.getBlock().getDrops(blockEvent.getPlayer().getInventory().getItemInMainHand()).isEmpty();
+		if (mine && event instanceof BlockBreakEvent blockEvent
+			&& blockEvent.getBlock().getDrops(blockEvent.getPlayer().getInventory().getItemInMainHand()).isEmpty())
+			return false;
 
 		if (types == null)
 			return true;
@@ -101,13 +102,6 @@ public class EvtBlockBreak extends SkriptEvent {
 				Block block = playerEvent.getBlockClicked();
 				item = new ItemType(block);
 				blockData = block.getBlockData();
-			}
-			case PlayerBucketEmptyEvent playerEvent -> {
-				if (playerEvent.getItemStack() != null) {
-					item = new ItemType(playerEvent.getItemStack());
-				} else {
-					item = new ItemType();
-				}
 			}
 			case HangingEvent hangingEvent -> {
 				EntityData<?> data = EntityData.fromEntity(hangingEvent.getEntity());

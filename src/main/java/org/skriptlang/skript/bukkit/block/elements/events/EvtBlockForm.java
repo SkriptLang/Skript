@@ -1,7 +1,9 @@
 package org.skriptlang.skript.bukkit.block.elements.events;
 
+import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.util.BlockUtils;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.event.block.BlockFormEvent;
 import org.jetbrains.annotations.Nullable;
 import ch.njol.skript.lang.Literal;
@@ -48,7 +50,17 @@ public class EvtBlockForm extends SkriptEvent {
 		if (types == null)
 			return true;
 
-		return BlockUtils.checkEvent(event, types);
+		BlockFormEvent blockEvent  = (BlockFormEvent) event;
+
+		ItemType item = new ItemType(blockEvent.getNewState().getBlock());
+		return types.check(event, object -> {
+			if (object instanceof ItemType itemType) {
+				return itemType.isSupertypeOf(item);
+			} else if (object instanceof BlockData blockData) {
+				return blockEvent.getBlock().getBlockData().matches(blockData);
+			}
+			return false;
+		});
 	}
 
 	@Override

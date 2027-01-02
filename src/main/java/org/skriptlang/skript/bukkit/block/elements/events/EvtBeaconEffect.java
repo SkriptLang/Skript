@@ -85,9 +85,9 @@ public class EvtBeaconEffect extends SkriptEvent {
 	@Override
 	public String toString(@Nullable Event event, boolean debug) {
 		return new SyntaxStringBuilder(event, debug)
-			.appendIf(primaryCheck != null, primaryCheck ? "primary " : "secondary ")
+			.appendIf(primaryCheck != null, Boolean.TRUE.equals(primaryCheck) ? "primary " : "secondary ")
 			.append("beacon effect")
-			.appendIf(potionTypes != null, potionTypes)
+			.appendIf(potionTypes != null, "of", potionTypes)
 			.toString();
 	}
 

@@ -21,6 +21,7 @@ import org.bukkit.event.block.BlockEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * TODO !Update with every version [blocks] - also update aliases-*.sk
@@ -160,9 +161,10 @@ public class BlockUtils {
 		if (!(event instanceof BlockEvent blockEvent))
 			return false;
 
+		ItemType item = new ItemType(blockEvent.getBlock());
 		return literal.check(event, object -> {
 			if (object instanceof ItemType itemType) {
-				return itemType.isSupertypeOf(new ItemType(blockEvent.getBlock()));
+				return itemType.isSupertypeOf(item);
 			} else if (object instanceof BlockData blockData) {
 				return blockEvent.getBlock().getBlockData().matches(blockData);
 			}

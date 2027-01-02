@@ -260,10 +260,11 @@ public class EvtGrow extends SkriptEvent {
 	public String toString(@Nullable Event event, boolean debug) {
 		return new SyntaxStringBuilder(event, debug)
 			.append("grow")
-			.appendIf(actionRestriction == FROM || actionRestriction == FROM_INTO, "from", fromTypes)
-			.appendIf(actionRestriction == INTO || actionRestriction == FROM_INTO, "into", toTypes)
-			.appendIf(actionRestriction == OF, "of", fromTypes)
+			.appendIf(fromTypes != null && (actionRestriction == FROM || actionRestriction == FROM_INTO), "from", fromTypes)
+			.appendIf(toTypes != null && (actionRestriction == INTO || actionRestriction == FROM_INTO), "into", toTypes)
+			.appendIf(fromTypes != null && actionRestriction == OF, "of", fromTypes)
 			.toString();
+
 	}
 
 }

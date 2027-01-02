@@ -1,12 +1,18 @@
 package org.skriptlang.skript.bukkit.text;
 
+import ch.njol.skript.Skript;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.ClickEvent.Payload;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.tag.Tag;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
 import org.junit.Test;
+import org.skriptlang.skript.bukkit.text.TextComponentParser.LinkParseMode;
 
 import java.util.Set;
 
@@ -86,6 +92,41 @@ public class TextComponentParserTest {
 		assertEquals(parser.parse("<#ffff11>hello"), parser.parse("<#ffff11>hello"));
 		assertEquals(parser.parse("<#FFFF11>hello"), parser.parse("<##FFFF11>hello"));
 		assertEquals(parser.parse("<#ffff11>hello"), parser.parse("<##FFFF11>hello"));
+		// an even number of preceding backslashes are kept
+		assertEquals("\\\\<#123456>hello", parser.reformatText("\\\\<##123456>hello"));
+		assertEquals("\\\\\\<##123456>hello", parser.escape("\\\\<##123456>hello"));
+	}
+
+	@Test
+	public void testSafeColorsCauseReset() {
+		TextComponentParser parser = new TextComponentParser();
+		parser.colorsCauseReset(true);
+		parser.setSafeTags("");
+		assertEquals(Component.text("<red>hello"), parser.parseSafe("<red>hello"));
+		assertEquals(Component.text("<#123456>hello"), parser.parseSafe("<#123456>hello"));
+	}
+
+	@Test
+	public void testUnregisterOverride() {
+		TextComponentParser parser = new TextComponentParser();
+		Component expected = parser.parse("<link:'https://skriptlang.org/'>site");
+		TagResolver override = parser.registerResolver(Set.of("link"),
+			(arguments, context) -> Tag.selfClosingInserting(Component.text("overridden")));
+		assertEquals(Component.text("overridden"), parser.parse("<link:'https://skriptlang.org/'>"));
+		parser.unregisterResolver(override);
+		assertEquals(expected, parser.parse("<link:'https://skriptlang.org/'>site"));
+	}
+
+	@Test
+	public void testURLValidation() {
+		TextComponentParser parser = new TextComponentParser();
+		parser.linkParseMode(LinkParseMode.STRICT);
+		// Example: forgot to allow all formatting, so tag is not parsed, but URL is attempted to be automatically formatted
+		ClickEvent<?> result = parser.parseSafe("<url:'https://skriptlang.org/'>My Website").children().getFirst().clickEvent();
+		assertNotNull(result);
+		if (Skript.methodExists(ClickEvent.class, "payload")) { // TODO remove when supporting 1.21.6+
+			assertEquals("https://skriptlang.org/'", ((Payload.Text) result.payload()).value());
+		}
 	}
 
 }

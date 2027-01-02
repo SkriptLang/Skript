@@ -2,7 +2,6 @@ package org.skriptlang.skript.bukkit.block.elements.events;
 
 import ch.njol.skript.aliases.ItemType;
 import ch.njol.skript.classes.data.DefaultComparators;
-import ch.njol.skript.entity.EntityData;
 import ch.njol.skript.util.BlockStateBlock;
 import ch.njol.skript.util.Direction;
 import ch.njol.util.coll.CollectionUtils;
@@ -11,6 +10,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.BlockEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -21,6 +21,7 @@ import ch.njol.skript.lang.SkriptEvent;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.skript.lang.SyntaxStringBuilder;
 import org.bukkit.event.Event;
+import org.skriptlang.skript.bukkit.entity.EntityData;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValue.Time;
 import org.skriptlang.skript.bukkit.lang.eventvalue.EventValueRegistry;
@@ -73,6 +74,11 @@ public class EvtBlockPlace extends SkriptEvent {
 
 		eventValueRegistry.register(EventValue.builder(BlockPlaceEvent.class, Block.class)
 			.getter(event -> new BlockStateBlock(event.getBlockReplacedState()))
+			.build());
+
+		eventValueRegistry.register(EventValue.builder(BlockPlaceEvent.class, Block.class)
+			.getter(BlockEvent::getBlock)
+			.time(Time.PAST)
 			.build());
 
 		eventValueRegistry.register(EventValue.builder(BlockPlaceEvent.class, Direction.class)
